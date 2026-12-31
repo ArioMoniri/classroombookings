@@ -219,6 +219,15 @@ def fallback(label: str, url: str) -> str:
     )
 
 
+def text_link(url: str, label: str) -> str:
+    """A second action under the button; 44 px high for touch."""
+    return (
+        f'<p style="margin:-8px 0 16px 0;font-family:{FONT};font-size:15px;line-height:22px;"><a href="{url}" '
+        f'class="em-link" style="display:inline-block;padding:11px 0;color:{L["link"]};text-decoration:underline;">'
+        f"{label}</a></p>"
+    )
+
+
 def page(p: Page) -> str:
     fg, bg = tone_colours(p.tone)
     pre_pad = "&#8199;&#65279;&#847;" * 90

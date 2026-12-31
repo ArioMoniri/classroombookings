@@ -8,7 +8,7 @@ describe("buildSheet", () => {
   it("academician: the four academician cards, no 'Ayrıca'", () => {
     const m = buildSheet(makeState())!;
     expect(m.primary).toBe("academician");
-    expect(m.cards.map((c) => c.key)).toEqual(["quick_reserve", "my_requests", "my_bookings", "calendar"]);
+    expect(m.cards.map((c) => c.key)).toEqual(["my_classes", "quick_reserve", "my_requests", "my_bookings", "calendar"]);
     expect(m.cards.some((c) => c.also)).toBe(false);
   });
 
@@ -30,6 +30,12 @@ describe("buildSheet", () => {
     const m = buildSheet(makeState({ audiences: ["staff", "approver"], primary: "staff", show: { kind: "delta", audiences: ["approver"] } }))!;
     expect(m.kind).toBe("delta");
     expect(m.cards.map((c) => `${c.audience}:${c.key}`)).toEqual(["approver:approvals_inbox"]);
+  });
+
+  it("delta: a card the server left out (the person cannot open its page) does not come back (#445)", () => {
+    const cards = [{ key: "users_roles", audience: "admin" }, { key: "rooms_access", audience: "admin" }];
+    const m = buildSheet(makeState({ audiences: ["admin", "staff"], primary: "admin", show: { kind: "delta", audiences: ["admin"] }, sheet: { cards } }))!;
+    expect(m.cards.map((c) => c.key)).toEqual(["users_roles", "rooms_access"]);
   });
 
   it("server cards win and carry the admin's overrides", () => {
@@ -100,7 +106,7 @@ describe("copy helpers", () => {
   it("first name skips titles and initials", () => {
     expect(firstNameOf(undefined, "Dr. A. Tekin")).toBe("Tekin");
     expect(firstNameOf(undefined, "Doç. Dr. Ayşe Tekin")).toBe("Ayşe");
-    expect(firstNameOf(makeState({ first_name: "Fatih" }), "x")).toBe("Fatih");
+    expect(firstNameOf(makeState({ first_name: "Behçet" }), "x")).toBe("Behçet");
   });
   it("excluded routes never call the API", () => {
     for (const p of ["/setup", "/login", "/welcome", "/reset-password", "/public/rooms/1"]) expect(isExcludedRoute(p, null)).toBe(true);

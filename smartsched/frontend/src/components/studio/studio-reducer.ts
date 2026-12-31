@@ -170,7 +170,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       // removes the placement only; an unlock / seats / tags fix on the same class stays
       const prev = l.pins.find((p) => p.event_id === action.eventId);
       if (!prev) return state;
-      const rest: Pin | null = hasOverrides(prev) ? { ...prev, room_ids: [], day: null, start_period: null } : null;
+      const rest: Pin | null = hasOverrides(prev) ? { ...prev, room_ids: [], day: null, start_period: null, reason: undefined } : null;
       return edit(state, { ...l, pins: replacePin(l.pins, action.eventId, rest) }, "pins");
     }
     case "dropOverrides": {
@@ -379,8 +379,8 @@ export interface SummaryView {
   weeks: number[];
   /** weeks the plan spans: the term's week_count for a whole-term plan, else the chosen weeks */
   weekCount: number;
-  /** week rows that carry dates (the chips); fewer than weekCount when a term is half-set-up */
-  datedWeeks: number;
+  /** the plan's weeks that the imported board has a sheet for (#191); fewer than weekCount on a half-filled board */
+  sheetWeeks: number;
   holidayWeeks: number[];
   must: number;
   tryTo: number;
@@ -389,9 +389,19 @@ export interface SummaryView {
   readiness: Readiness | "unknown" | "checking";
   problems: number;
   topIssues: Precheck["items"];
-  estimate: { low: number; high: number } | null;
+  /** null = not loaded yet; low / high null = too few earlier runs of this size */
+  estimate: RunEstimate | null;
   lastGoodRunId: number | null;
   stability: boolean;
+}
+
+/**
+ * True when classes, rooms, rules or holidays changed after the pre-check, in another tab or by another planner: a
+ * summary fetched after the check was made from other data. A summary older than the check proves nothing.
+ */
+export function precheckOutdated(precheck: Precheck | null, precheckAt: number, summary: Pick<StudioSummary, "draft_id" | "data_version"> | null | undefined, summaryAt: number): boolean {
+  if (!precheck?.data_version || !summary?.data_version || precheck.draft_id !== summary.draft_id) return false;
+  return summaryAt > precheckAt && precheck.data_version !== summary.data_version;
 }
 
 export function deriveSummary(i: SummaryInput): SummaryView {
@@ -419,9 +429,9 @@ export function deriveSummary(i: SummaryInput): SummaryView {
     // null until the selected term's summary is in: the scope sentence shows "counting", never "0 derslikte" (R1-S-21)
     rooms: i.summary?.counts.rooms ?? null,
     weeks,
-    // a whole-term plan spans the term's week_count even when only some week rows carry dates (Güz: 2 of 14, R1-S-22)
+    // a whole-term plan spans the term's week_count even when it has fewer week rows (R1-S-22)
     weekCount: i.local.horizon === "TERM" ? Math.max(weeks.length, i.summary?.counts.weeks ?? 0) : weeks.length,
-    datedWeeks: weeks.length,
+    sheetWeeks: weeks.length - i.termWeeks.filter((w) => w.no_sheet && weeks.includes(w.index)).length,
     holidayWeeks: weeks.filter((w) => holidays.has(w)),
     must,
     tryTo,
@@ -442,8 +452,15 @@ export function contentVersion(sameContent: Readonly<Record<number, number>> | u
   return cur;
 }
 
-/** Rounded words for an estimate in seconds ("under a minute", "about 2 minutes (at most 5)"). */
-export function estimateWords(est: { low: number; high: number }, t: (key: "under" | "aboutOne" | "about" | "atMost", vars?: Record<string, number>) => string): string {
+export interface RunEstimate {
+  low: number | null;
+  high: number | null;
+}
+
+/** Rounded words for an estimate in seconds ("under a minute", "about 2 minutes (at most 5)"), or that there is no
+ *  history to take one from. */
+export function estimateWords(est: RunEstimate, t: (key: "none" | "under" | "aboutOne" | "about" | "atMost", vars?: Record<string, number>) => string): string {
+  if (est.low === null || est.high === null) return t("none");
   if (est.high < 60) return t("under");
   const mid = (est.low + est.high) / 2;
   const minutes = Math.max(1, Math.round(mid / 60));

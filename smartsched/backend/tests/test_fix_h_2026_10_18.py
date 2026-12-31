@@ -192,3 +192,34 @@ async def test_per_f09_derslerim_lists_my_published_classes_of_the_week(env):  #
     assert first["date"] == WEEK5_MON.isoformat() and first["rooms"]
     assert first["start"] < first["end"]
     assert all("2026-03-02" <= c["date"] <= "2026-03-08" for c in week["classes"])
+
+
+async def test_the_week_reads_its_days_only_and_lists_what_the_feed_lists(env, monkeypatch):  # noqa: F811
+    """Every page of an academician asks for the week (the sidebar): it must not work out the whole term's feed, and
+    the occurrences (uid included) must stay those of the feed."""
+    from datetime import date, timedelta
+
+    from app.core.db import get_session_factory
+    from app.services import calendar_classes as cc
+
+    p = await psy262(env)
+    uid, ayse = await env.user("ayse.hafta@uni.edu.tr", full_name="Ayşe Hafta")
+    await link_instructor(uid, p.instructor_id)
+    async with get_session_factory()() as s:
+        feed = await cc.select_classes(s, cc.ScopeFilter(), date(2026, 1, 1), date(2026, 12, 31), grace_days=0)
+        everything = sorted((o for o, _ in feed.live), key=lambda o: (o.start, o.uid))
+        assert everything
+        monday = everything[0].start.date() - timedelta(days=everything[0].start.weekday())
+        while monday <= everything[-1].start.date():
+            sunday = monday + timedelta(days=6)
+            week = await cc.live_occurrences(s, cc.ScopeFilter(), monday, sunday)
+            want = [o for o in everything if monday <= o.start.date() <= sunday]
+            assert sorted(week, key=lambda o: (o.start, o.uid)) == want, monday
+            monday += timedelta(days=7)
+
+    async def whole_term(*_a, **_k):
+        raise AssertionError("the week view worked out the whole term")
+
+    monkeypatch.setattr(cc, "snapshots", whole_term)
+    r = await env.client.get("/api/v1/me/classes/week", params={"date": "2026-03-04"}, headers=ayse)
+    assert r.status_code == 200 and r.json()["classes"], r.text

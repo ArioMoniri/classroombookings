@@ -77,3 +77,31 @@ def test_the_corpus_has_hava_and_mac_cases_and_the_gate_holds() -> None:
     summary = summarize_guard(scores)
     assert summary["total"]["gate"], summary["failed"]
     assert summary["total"]["false_positives"] == 0
+
+
+@pytest.mark.parametrize("text", ["football match", "Weather report", "film öner", "karanlık orman"])
+def test_a_short_question_does_not_pass_on_one_shared_word(text: str) -> None:
+    v = guard.check(text, TEACHER)
+    assert not v.allowed and v.code == guard.OUT_OF_SCOPE, (text, v)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "şifre",
+        "LDAP",
+        "takvim",
+        "forgot password",
+        "koyu tema",
+        "profil fotoğrafı",
+        "bildirim ayarları",
+        "B 201 boş mu",
+    ],
+)
+def test_short_questions_about_the_product_still_pass(text: str) -> None:
+    for perms in (TEACHER, frozenset()):
+        assert guard.check(text, perms).allowed, text
+
+
+def test_a_clock_time_alone_is_a_scheduling_word() -> None:
+    assert guard.check("20:00", TEACHER).allowed and guard.check("saat 13.30", TEACHER).allowed

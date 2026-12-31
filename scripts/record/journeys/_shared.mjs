@@ -78,6 +78,18 @@ export async function nextTeachingDay(page, n = 1) {
   return day.date;
 }
 
+/** Rooms of a run by how many classes they hold, the ones without a clash or an over-full class first (the
+ * planners' own lists hold a few double-booked rooms, which make a poor first picture of a week). */
+export function roomsToShow(assignments) {
+  const rooms = new Map();
+  for (const a of assignments)
+    for (const r of a.rooms ?? []) {
+      const x = rooms.get(r) ?? { n: 0, issues: 0 };
+      rooms.set(r, { n: x.n + 1, issues: x.issues + ((a.reasons ?? []).length ? 1 : 0) });
+    }
+  return [...rooms.entries()].sort(([, a], [, b]) => Number(a.issues > 0) - Number(b.issues > 0) || b.n - a.n).map(([r]) => r);
+}
+
 export const slotKey = (s) => `${s.date}|${s.period_id}|${s.room_id}`;
 const reservable = (s) => !!s && s.status === "available" && !!s.allow_single;
 

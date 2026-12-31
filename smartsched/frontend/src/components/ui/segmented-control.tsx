@@ -17,14 +17,24 @@
 // transitions `transform` only, on the --spring-glass-morph linear() curve (CSS mirror of springs.glassMorph,
 // ≤ 300 ms); a new target mid-flight re-targets from the current position (interruptible). Reduced motion:
 // the global rule zeroes the duration (the thumb jumps; the label weight/colour change carries the state).
+// Glisse sprint (2026-12-25): held, the thumb lifts into a CSS lens and goes to the segment under the pointer; a sideways
+// drag carries it and the segment it is let go over is selected by that segment's own click (glisse/press.ts). The drag
+// is an extra `translate` that is empty at rest, so the resting place above is unchanged. Reduced motion: dragging still
+// selects, the label under the pointer lights up and the thumb jumps on release.
 // Touch (T-R2-05, R2-S-03 / R2-M-23): on coarse pointers the track is at least 44 px tall with no vertical padding, so every
 // segment is a REAL 44 px box (the thumb keeps its 3 px inset); the ::after hit area (ui/hit-area.ts) only widens narrow
 // segments. Round 1 relied on the ::after alone, which the recurring date table and card lists clipped (MOBILE.md M-02).
 // The select fallback is a NativeSelect, so it has 16 px text on phones.
+// Root font (F-MA-1 / F-MB-3, perf round 1 2026-12-23): the natural width is kept in rem, not px. At a 32 px root
+// (200 % text zoom, a large-font OS setting) the labels double but a px threshold measured at 16 px did not, so the
+// track stayed and ran 150–260 px past a phone screen (/generate, /my-bookings, /find-room, /analytics/heatmap).
+// In rem the container query, the CSS var and the intrinsic size follow the root font and the select takes over.
 // Purpose sentence: "When the user picks a segment, the thumb travels to it so they see which view is now on."
 import * as React from "react"
 import { cn } from "cn"
 
+import { holdSegments } from "@/components/ui/glisse/press"
+import "@/components/ui/glisse/controls.css"
 import { coarseHitArea } from "@/components/ui/hit-area"
 import { NativeSelect } from "@/components/ui/native-select"
 
@@ -71,17 +81,30 @@ const heights = {
 
 /** Shared track and thumb look (ui/tabs' default variant uses the same classes). */
 export const segmentedTrack =
-  "relative isolate inline-grid min-w-max grid-flow-col auto-cols-fr items-stretch rounded-full bg-fill-2 p-[3px] pointer-coarse:min-h-11 pointer-coarse:py-0 whitespace-nowrap shadow-[inset_0_0_0_1px_var(--hairline)]"
+  "relative isolate inline-grid touch-pan-y min-w-max grid-flow-col auto-cols-fr items-stretch rounded-full bg-fill-2 p-[3px] pointer-coarse:min-h-11 pointer-coarse:py-0 whitespace-nowrap shadow-[inset_0_0_0_var(--line)_var(--hairline)]"
+/* its face and lens are drawn by [data-lens=segment] in glisse/controls.css */
 export const segmentedThumb =
-  "pointer-events-none absolute inset-y-[3px] left-[3px] -z-10 rounded-full bg-(--mat-thick-solid) shadow-[inset_0_1px_0_0_var(--specular),0_0_0_1px_var(--hairline),0_1px_3px_0_rgba(0,0,0,0.12)] transition-transform duration-(--spring-glass-morph-ms) ease-(--spring-glass-morph)"
+  "pointer-events-none absolute inset-y-[3px] left-[3px] -z-10 rounded-full transition-transform duration-(--spring-glass-morph-ms) ease-(--spring-glass-morph)"
 export const segmentedItem =
-  "relative inline-flex min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-(--dur-fast) hover:text-label-1 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-45 aria-checked:text-label-1 aria-selected:text-label-1 [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.75] " + coarseHitArea
+  "relative inline-flex min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-(--dur-fast) hover:text-label-1 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-45 aria-checked:text-label-1 aria-selected:text-label-1 data-over:text-label-1 [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.75] " + coarseHitArea
 
 function textOf(node: React.ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node)
   if (Array.isArray(node)) return node.map(textOf).join("")
   if (React.isValidElement<{ children?: React.ReactNode }>(node)) return textOf(node.props.children)
   return ""
+}
+
+/** The root font size in px (16 when it cannot be read, e.g. before layout or in jsdom). */
+export function rootFontPx(): number {
+  if (typeof document === "undefined") return 16
+  const v = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  return Number.isFinite(v) && v > 0 ? v : 16
+}
+
+/** rem value for a CSS string: 4 decimals, no trailing zeros (18.75 → "18.75", 17 → "17"). */
+export function rem(v: number): string {
+  return String(Math.round(v * 10000) / 10000)
 }
 
 export function SegmentedControl<V extends string>({
@@ -108,7 +131,8 @@ export function SegmentedControl<V extends string>({
   const estimate = Math.ceil(
     6 + options.length * (24 + Math.max(...labels.map((l) => l.length), 1) * (size === "sm" ? 7 : 7.6) + (options.some((o) => o.icon) ? 20 : 0)),
   )
-  const [natural, setNatural] = React.useState(estimate)
+  // the natural width in rem (the estimate assumes the 16 px default root)
+  const [natural, setNatural] = React.useState(estimate / 16)
   const labelKey = labels.join("\u0001")
   React.useLayoutEffect(() => {
     const el = trackRef.current
@@ -124,7 +148,7 @@ export function SegmentedControl<V extends string>({
     const w = el.offsetParent === null ? 0 : Math.ceil(el.getBoundingClientRect().width)
     el.style.width = prev
     el.style.display = prevDisplay
-    if (w > 0) setNatural(w)
+    if (w > 0) setNatural(w / rootFontPx())
   }, [labelKey, size])
 
   const select = (v: V) => {
@@ -156,12 +180,12 @@ export function SegmentedControl<V extends string>({
       data-seg={name}
       className={cn("min-w-0 max-w-full shrink", fill && "w-full", className)}
       style={{
-        "--seg-w": `${natural}px`,
+        "--seg-w": `${rem(natural)}rem`,
         containerType: collapse ? "inline-size" : undefined,
         containerName: collapse ? name : undefined,
         // size containment hides the track from intrinsic sizing; this gives content-sized parents the natural width
         // back, while min-width:0 still lets grid / flex parents shrink it (then the select fallback engages)
-        containIntrinsicInlineSize: collapse ? `${natural}px` : undefined,
+        containIntrinsicInlineSize: collapse ? `${rem(natural)}rem` : undefined,
       } as React.CSSProperties}
     >
       <div
@@ -173,11 +197,13 @@ export function SegmentedControl<V extends string>({
         data-part="track"
         data-testid={testId}
         onKeyDown={onKeyDown}
+        onPointerDown={holdSegments}
         className={cn(segmentedTrack, heights[size], fill && "w-full")}
       >
         <span
           aria-hidden
           data-slot="segmented-thumb"
+          data-lens="segment"
           className={cn(segmentedThumb, index < 0 && "hidden")}
           style={{ width: `calc((100% - 6px) / ${options.length})`, transform: `translateX(${Math.max(0, index) * 100}%)` }}
         />
@@ -224,7 +250,7 @@ export function SegmentedControl<V extends string>({
               </option>
             ))}
           </NativeSelect>
-          <style>{`@container ${name} (max-width: ${natural - 1}px){[data-seg="${name}"]>[data-part="track"]{display:none}[data-seg="${name}"]>[data-slot="native-select"]{display:inline-flex}}`}</style>
+          <style>{`@container ${name} (max-width: ${rem(natural - 1 / 16)}rem){[data-seg="${name}"]>[data-part="track"]{display:none}[data-seg="${name}"]>[data-slot="native-select"]{display:inline-flex}}`}</style>
         </>
       ) : null}
     </div>

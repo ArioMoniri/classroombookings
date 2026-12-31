@@ -5,6 +5,7 @@
  * (chat panel, rules from text, upload): `role="status"` near the threshold, `role="alert"` at the limit. A user
  * without any AI use or limit sees nothing (the section stays hidden instead of a block of zeros).
  */
+import { Settling } from "@/components/common/settle-stack";
 import { Alert } from "@/components/admin/kit";
 import { Card } from "@/components/ui/card";
 import { useMyAiUsage } from "@/lib/api/ai-admin";
@@ -17,8 +18,8 @@ export function MyAiUsage() {
   const labels = useAiLabels();
   const q = useMyAiUsage();
   const d = q.data;
-  if (!d) return null;
-  if (!d.month_tokens && !d.daily_limit && !d.monthly_limit) return null;
+  if (!d) return <Settling when={q.isLoading} />;
+  if (!d.month_tokens && !d.daily_limit && !d.monthly_limit && !d.blocked) return null;
   return (
     <Card className="gap-3 px-4 py-4" data-testid="my-ai-usage">
       <h2 className="type-headline text-label-1">{t("aiAdmin.me.title")}</h2>
@@ -47,7 +48,7 @@ export function MyAiUsage() {
           }
         />
       </div>
-      <p className="type-footnote text-label-2">{d.daily_limit || d.monthly_limit ? t("aiAdmin.me.resets", { day: resetDate("day", locale), month: resetDate("month", locale) }) : t("aiAdmin.me.none")}</p>
+      <p className="type-footnote text-label-2">{d.blocked ? t("aiAdmin.me.blocked") : d.daily_limit || d.monthly_limit ? t("aiAdmin.me.resets", { day: resetDate("day", locale), month: resetDate("month", locale) }) : t("aiAdmin.me.none")}</p>
       {d.month_audio_s ? (
         <p className="type-footnote text-label-2" data-testid="my-ai-audio">
           {t("voice.admin.me.line", {
@@ -76,6 +77,13 @@ export function AiUsageBanner() {
   if (!d) return null;
   const monthly = (d.monthly_pct ?? 0) >= (d.daily_pct ?? 0);
   const date = resetDate(monthly ? "month" : "day", locale);
+  // an administrator entered 0: nothing was used up and nothing resets
+  if (d.blocked)
+    return (
+      <Alert tone="error" testId="ai-banner-blocked">
+        {t("aiAdmin.me.blocked")}
+      </Alert>
+    );
   if (d.state === "hard")
     return (
       <Alert tone="error" testId="ai-banner-at">

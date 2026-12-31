@@ -10,7 +10,7 @@ export function PageHeader({ title, subtitle, actions, className }: { title: str
         <h1 tabIndex={-1} className="type-large-title text-label-1 outline-hidden">
           {title}
         </h1>
-        {subtitle ? <p className="mt-1 type-callout text-label-2">{subtitle}</p> : null}
+        {subtitle ? <div className="mt-1 type-callout text-label-2">{subtitle}</div> : null}
       </div>
       {/* F-MB-1: below lg a page-actions capsule is fixed above the tab bar; its wrapper must not add the column's
           12 px gap when the actions arrive with the data (it pushed the page down, /exams/invigilation at 390) */}

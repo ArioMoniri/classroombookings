@@ -193,7 +193,7 @@ async def available(session: AsyncSession, user: User) -> list[dict[str, Any]]:
                     "label_en": spec.label_en,
                     "link": "department",
                     "content_mode": cfg.content_mode,
-                    "department_target": await targets.for_department(session, kind, user.department_id) is not None,
+                    "department_target": await targets.any_for(session, kind),
                 }
             )
     return out

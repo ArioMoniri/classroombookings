@@ -37,6 +37,8 @@ export interface SlotDisplay {
   /** quick reserve lengths in the unit (periods or blocks): min_length … quick_span */
   min_length: number;
   quick_span: number;
+  /** people may choose their own density and opening view (slot-override.ts) */
+  user_override: boolean;
 }
 
 export const SLOT_KEY_PREFIX = "booking.slot_display.";
@@ -61,6 +63,7 @@ export const DEFAULT_SLOT_DISPLAY: SlotDisplay = {
   default_view_phone: "free_slots",
   min_length: 1,
   quick_span: 1,
+  user_override: true,
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (typeof v === "string" && (allowed as readonly string[]).includes(v) ? (v as T) : fallback);
@@ -89,6 +92,7 @@ export function parseSlotDisplay(raw: unknown): SlotDisplay {
     default_view_phone: pick(r.default_view_phone, PHONE_VIEWS, "free_slots"),
     min_length: min,
     quick_span: Math.max(min, intIn(r.quick_span, 1, LENGTH_MAX, 1)),
+    user_override: r.user_override !== false,
   };
 }
 

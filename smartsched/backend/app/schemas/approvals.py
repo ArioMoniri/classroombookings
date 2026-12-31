@@ -25,8 +25,8 @@ class RuleIn(BaseModel):
     name: str | None = Field(default=None, max_length=100)
     entity_type: Literal["room", "room_group", "tag"]
     entity_id: int | None = None
-    #: room type (solver tag), e.g. TIP, PC, AMPHI
-    tag: str | None = Field(default=None, max_length=16)
+    #: room type: the code (TIP, PC) or its label; stored as the code (#284)
+    tag: str | None = Field(default=None, max_length=120)
     term_id: int | None = None
     steps: list[Step] = Field(default_factory=lambda: [Step()], min_length=1, max_length=5)
     hold_minutes: int = Field(default=0, ge=0, le=10080)
@@ -55,6 +55,8 @@ class RuleOut(BaseModel):
     expires_before_start_minutes: int
     allow_self_approve: bool
     active: bool
+    #: a room-type rule: how many rooms have the type (0 = the rule never applies, #284)
+    matching_rooms: int | None = None
     created_by: int | None
     created_at: str | None
 
@@ -63,7 +65,7 @@ class ScopeIn(BaseModel):
     #: all = every room; room / room_group = ``id``; tag = room type such as TIP or PC
     type: Literal["all", "room", "room_group", "tag"]
     id: int | None = None
-    tag: str | None = Field(default=None, max_length=16)
+    tag: str | None = Field(default=None, max_length=120)
 
 
 class ApproverIn(BaseModel):
@@ -92,12 +94,18 @@ class DecideIn(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
     #: reject: why (free text; required when ``reason_code`` is missing or "other"); wins over ``note``
     reason: str | None = Field(default=None, max_length=1000)
-    #: reject: room_unavailable | capacity | policy | other (validated by the service, 422 in Turkish and English)
+    #: reject: room_unavailable | room_closed | capacity | policy | other (validated by the service, 422 in Turkish
+    #: and English)
     reason_code: str | None = Field(default=None, max_length=32)
     #: approve: "approve in another room / time"; reject: the suggestion shown to the requester
     alternative: AlternativeIn | None = None
-    #: recurring requests: approve only these dates (the others are declined)
+    #: recurring requests: approve only these dates (the others are declined), or reject only these (the others wait on)
     instances: list[dt.date] | None = Field(default=None, max_length=200)
+
+
+class SuggestionIn(BaseModel):
+    #: one of the rooms suggested with the rejection
+    room_id: int
 
 
 class RuleCheckOut(BaseModel):
@@ -149,9 +157,25 @@ class EventPrefOut(BaseModel):
     channels: dict[str, bool]
 
 
+class QuietHoursOut(BaseModel):
+    enabled: bool
+    start: str
+    end: str
+
+
 class NotificationPrefsOut(BaseModel):
+    quiet: QuietHoursOut
+    digest: Literal["off", "daily", "weekly"]
     channels: list[ChannelPrefOut]
     events: list[EventPrefOut]
+
+
+class QuietHoursIn(BaseModel):
+    """Omitted fields keep their value; times as ``22:00`` or ``22.00`` (institution time)."""
+
+    enabled: bool | None = None
+    start: str | None = Field(default=None, max_length=8)
+    end: str | None = Field(default=None, max_length=8)
 
 
 class NotificationPrefsIn(BaseModel):
@@ -160,3 +184,6 @@ class NotificationPrefsIn(BaseModel):
 
     channels: dict[str, bool] = Field(default_factory=dict, max_length=20)
     events: dict[str, dict[str, bool]] = Field(default_factory=dict, max_length=50)
+    quiet: QuietHoursIn | None = None
+    #: one summary a day or a week, in the app and by e-mail
+    digest: Literal["off", "daily", "weekly"] | None = None

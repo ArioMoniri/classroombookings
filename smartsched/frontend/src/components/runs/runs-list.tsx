@@ -11,7 +11,9 @@ import { Button } from "@/components/ui/button";
 import { DataTable, StatusDot, type DataColumn } from "@/components/ui/data-table";
 import { useMe, useRuns } from "@/lib/api/hooks";
 import type { ScheduleRun } from "@/lib/api/schemas";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { runName } from "@/lib/run-name";
 import { isBaselineRun } from "@/lib/api/council";
 import dynamic from "next/dynamic";
 
@@ -27,6 +29,7 @@ export { RUN_STATUS_KIND, partialCounts, runStatusBadge };
 import { isImportBoard } from "./run-kinds";
 import { coarseHitArea } from "@/components/ui/hit-area";
 import { cn } from "@/lib/utils";
+import { serverDate } from "@/lib/server-time";
 export { isImportBoard };
 
 
@@ -38,7 +41,7 @@ export function horizonLabel(r: ScheduleRun, t: (k: "generate.week" | "generate.
 
 function seconds(r: ScheduleRun): number | null {
   if (!r.finished_at) return null;
-  return Math.max(0, Math.round((new Date(r.finished_at).getTime() - new Date(r.created_at).getTime()) / 1000));
+  return Math.max(0, Math.round((serverDate(r.finished_at).getTime() - serverDate(r.created_at).getTime()) / 1000));
 }
 
 /** "44 sn" / "1 dk 12 sn" in Turkish, "44 s" / "1 min 12 s" in English. */
@@ -53,7 +56,7 @@ export function useDuration() {
 
 export function durationLabel(r: ScheduleRun): string {
   if (!r.finished_at) return "—";
-  const s = Math.max(0, Math.round((new Date(r.finished_at).getTime() - new Date(r.created_at).getTime()) / 1000));
+  const s = Math.max(0, Math.round((serverDate(r.finished_at).getTime() - serverDate(r.created_at).getTime()) / 1000));
   return s >= 60 ? `${Math.floor(s / 60)} dk ${s % 60} sn` : `${s} sn`;
 }
 
@@ -77,7 +80,7 @@ export function RunsList() {
   const me = useMe();
   const runs = useRuns(term ? { term_id: term.id } : undefined);
   const duration = useDuration();
-  const dateFmt = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale]);
+  const dateFmt = useMemo(() => new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short" }), [locale]);
   const columns = useMemo<DataColumn<ScheduleRun>[]>(
     () => [
       {
@@ -88,15 +91,16 @@ export function RunsList() {
         minSize: 72,
         grow: 1,
         maxSize: 320,
-        text: (r) => (isBaselineRun(r) ? t("baseline.listName", { id: r.id }) : isImportBoard(r) ? t("glass.dashboard.importedBoard", { id: r.id }) : [`#${r.id}`, r.label?.trim()].filter(Boolean).join(" · ")) + (r.parent_run_id ? `  ${t("glass.report.childOf", { id: r.parent_run_id })}` : ""),
+        text: (r) => (isBaselineRun(r) ? t("baseline.listName", { id: r.id }) : isImportBoard(r) ? t("glass.dashboard.importedBoard", { id: r.id }) : [`#${r.id}`, runName(r.label, t)].filter(Boolean).join(" · ")) + (r.parent_run_id ? `  ${t("glass.report.childOf", { id: r.parent_run_id })}` : ""),
         sortValue: (r) => r.id,
         cell: (r) => (
           <span className="flex min-w-0 items-baseline gap-1.5">
-            <Link href={`/runs/${r.id}`} className={cn("relative truncate font-medium text-label-1 hover:underline focus-visible:outline-2 focus-visible:outline-(--focus)", coarseHitArea)} onClick={(e) => e.stopPropagation()}>
-              {isBaselineRun(r) ? t("baseline.listName", { id: r.id }) : isImportBoard(r) ? t("glass.dashboard.importedBoard", { id: r.id }) : `#${r.id}`}
+            <Link href={`/runs/${r.id}`} className={cn("relative min-w-0 font-medium text-label-1 hover:underline focus-visible:outline-2 focus-visible:outline-(--focus)", coarseHitArea)} onClick={(e) => e.stopPropagation()}>
+              {/* the name is cut in a box of its own: overflow hidden on the link also cut its 44 px hit area */}
+              <span className="block truncate">{isBaselineRun(r) ? t("baseline.listName", { id: r.id }) : isImportBoard(r) ? t("glass.dashboard.importedBoard", { id: r.id }) : `#${r.id}`}</span>
             </Link>
             {/* the planner's own name for the run (ScheduleRun.label); an import board already names its file */}
-            {!isImportBoard(r) && r.label?.trim() ? <span className="truncate type-callout text-label-2" data-testid="run-label">{r.label.trim()}</span> : null}
+            {!isImportBoard(r) && r.label?.trim() ? <span className="truncate type-callout text-label-2" data-testid="run-label">{runName(r.label, t)}</span> : null}
             {r.parent_run_id ? <span className="truncate type-footnote text-label-3">{t("glass.report.childOf", { id: r.parent_run_id })}</span> : null}
             {/* PER-F06 (M-30): the published run is marked in the list */}
             {r.is_active ? <span className="shrink-0 rounded-full bg-status-feasible px-1.5 type-caption font-medium text-status-feasible-fg" data-testid="run-published">{t("runs.publish.published")}</span> : null}
@@ -142,9 +146,9 @@ export function RunsList() {
         id: "created",
         header: t("runs.created"),
         priority: 2,
-        text: (r) => dateFmt.format(new Date(r.created_at)),
+        text: (r) => dateFmt.format(serverDate(r.created_at)),
         sortValue: (r) => r.created_at,
-        cell: (r) => <time dateTime={r.created_at} className="truncate text-label-2">{dateFmt.format(new Date(r.created_at))}</time>,
+        cell: (r) => <time dateTime={r.created_at} className="truncate text-label-2">{dateFmt.format(serverDate(r.created_at))}</time>,
       },
     ],
     [t, duration, dateFmt],

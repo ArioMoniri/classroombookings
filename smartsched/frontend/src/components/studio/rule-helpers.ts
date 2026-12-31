@@ -19,6 +19,7 @@ export const FIELD_KEY: Record<string, MessageKey> = {
   earliest: "studio.field.earliest",
   tag: "studio.field.tag",
   rooms: "studio.field.rooms",
+  other_rooms: "studio.field.other_rooms",
   room: "studio.field.room",
   course: "studio.field.course",
   courses: "studio.field.courses",

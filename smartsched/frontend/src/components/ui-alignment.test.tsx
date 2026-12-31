@@ -94,7 +94,7 @@ describe("one control height and icon size per toolbar row", () => {
       </I18nProvider>,
     );
     expect(screen.getByTestId("date-picker-trigger")).toHaveAttribute("data-size", "md");
-    expect(lineOf("components/bookings/bookings-view.tsx", "{g ? <DatePicker {...datePickerProps(g)} size=\"sm\" />")).toContain("h-(--control-h-sm)");
+    expect(lineOf("components/bookings/bookings-view.tsx", "{g ? <DatePicker {...datePickerProps(g)} size=\"sm\" onToday={goToday} />")).toContain("h-(--control-h-sm)");
   });
   it("SelectField passes fieldSize to the NativeSelect (the toolbar's room and session pickers are sm, the sheet's md)", () => {
     render(

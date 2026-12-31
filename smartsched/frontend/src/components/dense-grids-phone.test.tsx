@@ -10,7 +10,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import type { DashboardSummary } from "@/lib/api/schemas";
 
-const media = vi.hoisted(() => ({ phone: true }));
+const media = vi.hoisted(() => ({ phone: true, coarse: false }));
+vi.mock("@/components/ui/use-media-query", async (orig) => ({ ...(await orig<typeof import("@/components/ui/use-media-query")>()), useMediaQuery: (q: string) => q === "(pointer: coarse)" && media.coarse }));
 vi.mock("@/components/bookings/use-is-phone", () => ({ useIsPhone: () => media.phone, useIsCompact: () => media.phone }));
 
 const painter = vi.hoisted(() => ({
@@ -46,6 +47,7 @@ const wrap = (ui: ReactNode, locale: "tr" | "en" = "tr") => render(<I18nProvider
 
 beforeEach(() => {
   media.phone = true;
+  media.coarse = false;
 });
 
 /** Monday: a class P1–P2, a block P5; the rest free. Other days free. */
@@ -129,6 +131,25 @@ describe("/admin/sessions calendar (phones)", () => {
     expect(screen.getByTestId("painter-howto")).toHaveTextContent("dokunun");
   });
 
+  it("a tablet keeps the week numbers, paints by tap and scrolls under a finger; a mouse still drags (L2378)", () => {
+    media.phone = false;
+    media.coarse = true;
+    const view = wrap(<DatePainter session={session} />);
+    const cell = () => screen.getByRole("button", { name: /^2026-02-16,/ });
+    expect(cell()).not.toHaveClass("touch-none");
+    expect(screen.getAllByRole("button", { name: /haftasını boya/ }).length).toBeGreaterThan(0);
+    // R20 ADM-004: a month is as wide as eight 44 px cells need, so a 768 px tablet shows one per row
+    expect(cell().closest("[role=row]")).toHaveClass("pointer-coarse:grid-cols-[44px_repeat(7,minmax(44px,1fr))]");
+    expect(screen.getByTestId("painter")).toHaveClass("pointer-coarse:grid-cols-[repeat(auto-fill,minmax(min(100%,25rem),1fr))]");
+    expect(screen.getByTestId("painter-howto")).toHaveTextContent("dokunun");
+    fireEvent.pointerDown(cell()); // the start of a scroll paints nothing
+    expect(screen.getByTestId("painter-save")).toBeDisabled();
+    view.unmount();
+    media.coarse = false;
+    wrap(<DatePainter session={session} />);
+    expect(cell()).toHaveClass("touch-none");
+  });
+
   it("Gün paints one date, Hafta the whole week, Aralık the dates between two taps", async () => {
     wrap(<DatePainter session={session} />);
     const save = screen.getByTestId("painter-save");
@@ -197,10 +218,10 @@ describe("dashboard heat cells (phones)", () => {
     expect(days.map((d) => d.textContent)).toEqual(["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"]);
     await userEvent.click(days[1]);
     const links = within(screen.getByRole("list")).getAllByRole("link");
-    expect(links.map((l) => l.getAttribute("aria-label"))).toEqual(["C · Salı · 90%", "A · Salı · 40%", "B · Salı · 20%"]);
+    expect(links.map((l) => l.getAttribute("aria-label"))).toEqual(["C · Salı · %90", "A · Salı · %40", "B · Salı · %20"]);
     expect(links[0]).toHaveAttribute("href", "/timetable?day=2&building=C");
     expect(links[0]).toHaveClass("pointer-coarse:min-h-11");
-    expect(links[0]).toHaveTextContent("90%");
+    expect(links[0]).toHaveTextContent("%90");
   });
 
   it("keeps the heatmap from 640 px", () => {
@@ -268,7 +289,8 @@ describe("SegmentedControl measures even when the first-paint estimate folded it
     const { container } = render(<SegmentedControl fill aria-label="Gün" options={days.map((d) => ({ value: d, label: d }))} />);
     const wrapper = container.querySelector<HTMLElement>("[data-slot=segmented-control]")!;
     // the estimate (6 + 7 × (24 + 3 × 7.6) = 334 px) would have folded it on a 326 px card
-    expect(wrapper.style.getPropertyValue("--seg-w")).toBe("270px");
+    // in rem since perf round 1 (2026-12-23): 270 px at the 16 px root
+    expect(wrapper.style.getPropertyValue("--seg-w")).toBe("16.875rem");
     // the inline display used for the measurement is gone again (the container query decides)
     expect(container.querySelector<HTMLElement>("[data-part=track]")!.style.display).toBe("");
     rect.mockRestore();

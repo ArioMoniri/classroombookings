@@ -6,13 +6,18 @@
  * (Telegram, SMS / WhatsApp, browser push; docs/deploy/notification-channels.md) and the notification
  * preferences panel of the approval UI (components/notifications/preferences-panel.tsx).
  */
+import { SettleStack } from "@/components/common/settle-stack";
 import Link from "next/link";
 import { usePermissions } from "@/lib/api/shell-extra";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { landOnHref } from "@/components/common/hash-landing";
+import { coarseHitArea } from "@/components/ui/hit-area";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { BusyLabel } from "@/components/ui/busy-label";
+import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
 import { Input, useShake } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,7 +40,8 @@ import { HelperMemorySection } from "@/components/helper/memory/memory-section";
 import { MyStats } from "@/components/profile/my-stats";
 import { MyLoad } from "@/components/profile/my-load";
 import { ChartPatternsToggle } from "@/components/charts/chart-patterns-toggle";
-import { mfaErrorCode, usePasswordMinLength } from "@/lib/api/auth-security";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
+import { mfaErrorCode, mfaErrorText, usePasswordMinLength } from "@/lib/api/auth-security";
 import { refusalBody } from "@/lib/api/error-text";
 
 /** language names in themselves (Turkish, English); a legacy stored code (`de`) reads as English */
@@ -63,10 +69,16 @@ export function ProfileView() {
   const { t } = useI18n();
   const q = useProfile();
   const me = useCrbsMe();
-  // mobile-a fix 15: below lg (phones and tablets, where the tab bar shows) the save sits in the sticky bar
+  // mobile-a fix 15: below lg (phones and tablets, where the tab bar shows) the save sits in the details section's sticky bar
   const compact = useIsCompact();
+  // #265: /profile#calendar, also from an e-mail or a reload: the sections above it are still loading
+  useEffect(() => {
+    if (window.location.hash.length > 1) landOnHref(window.location.hash);
+  }, []);
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
+    // the long sections (notifications, privacy) took the place of short placeholders and pushed the password field out
+    // of sight while it was being tapped: the page fills from the top (settle-stack)
+    <SettleStack capMs={4000} className="flex max-w-2xl flex-col gap-8">
       <PageTitle title={t("crbs.profile.title")} subtitle={q.data ? [q.data.username ?? q.data.email, q.data.role_name ? roleLabel(t, { code: q.data.role, name: q.data.role_name }) : null].filter(Boolean).join(" · ") : undefined} />
       <ProfileSsoNotice />
       {q.isLoading ? <ProfileFormSkeleton phone={compact} /> : q.data ? <ProfileForm key={q.data.id} data={q.data} phone={compact} /> : <Alert tone="error">{bookingErrorMessage(crbsError(q.error), t)}</Alert>}
@@ -104,20 +116,11 @@ export function ProfileView() {
       <PrivacySection />
       <p className="type-callout text-label-2">
         {t("crbs.profile.calendar")}{" "}
-        <Link href="/my-bookings" className="font-medium text-tint-text underline-offset-4 hover:underline">
+        <Link href="/my-bookings" className={cn("relative font-medium text-tint-text underline-offset-4 hover:underline", coarseHitArea)}>
           {t("crbs.nav.myBookings")}
         </Link>
       </p>
-      {/* MOBILE M-05: on a phone the details form's save button stays in reach above the tab bar while the whole page
-          scrolls (the form itself is `#profile-form`); on wider screens it sits in the form */}
-      {compact && q.data ? (
-        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex px-4 py-2 glass-chrome" data-testid="profile-save-bar">
-          <Button type="submit" form="profile-form" data-testid="profile-save">
-            {t("crbs.common.save")}
-          </Button>
-        </div>
-      ) : null}
-    </div>
+    </SettleStack>
   );
 }
 
@@ -128,7 +131,7 @@ export function ProfileView() {
 function ProfileFormSkeleton({ phone }: { phone: boolean }) {
   const { t } = useI18n();
   return (
-    <section aria-labelledby="pf-details" aria-busy="true" data-testid="profile-skeleton">
+    <section data-settling aria-labelledby="pf-details" aria-busy="true" data-testid="profile-skeleton">
       <SectionTitle id="pf-details">{t("crbs.profile.details")}</SectionTitle>
       <Card variant="glass" className="gap-3 px-4">
         <span className="sr-only" role="status">{t("crbs.common.loading")}</span>
@@ -149,6 +152,7 @@ function ProfileFormSkeleton({ phone }: { phone: boolean }) {
 
 function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
   const { t, locale, setLocale } = useI18n();
+  const router = useRouter();
   const org = useOrgPublic();
   const qc = useQueryClient();
   // P18-LANG (TR + EN only): a stored legacy code (`de`, from a CRBS import) is shown as English and kept: the
@@ -173,11 +177,13 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
+            if (save.isPending) return;
             setError(null);
             save.mutate(undefined, {
               onSuccess: (p) => {
                 const shown = displayLocale(p.language);
                 if (shown) setLocale(shown);
+                if (shown && shown !== locale) router.refresh(); // the tab title is the server's (#306)
                 // round-1 R1-A-30: this closure's t() is the previous language's; a changed language is saved in its own
                 // (F-CH-1: its messages may still be loading; the toast waits for them)
                 if (shown && shown !== locale) void loadMessages(shown).then(() => toast.success(translate(shown, "crbs.common.saved")));
@@ -220,7 +226,9 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
           {error ? <Alert tone="error">{error}</Alert> : null}
           {phone ? null : (
             <div>
-              <Button type="submit" disabled={save.isPending} data-testid="profile-save" aria-busy={save.isPending || undefined}>
+              {/* #13 (T-R1-12 regression): never `disabled` while saving: a focused button that becomes disabled is blurred by
+                  desktop browsers and the focus falls to <body>; aria-disabled keeps it focusable, the click is ignored */}
+              <Button type="submit" {...busyProps(save.isPending)} data-testid="profile-save">
                 <BusyLabel busy={save.isPending} label={t("busy.saving")}>
                 {t("crbs.common.save")}</BusyLabel>
               </Button>
@@ -228,12 +236,23 @@ function ProfileForm({ data, phone }: { data: Profile; phone: boolean }) {
           )}
         </form>
       </Card>
+      {/* MOBILE M-05: below lg the save button stays in reach above the tab bar while this section is on screen, and leaves
+          with it (#225: fixed to the screen it lay over the privacy section and read as if it saved that) */}
+      {phone ? (
+        <div className="pointer-events-none sticky bottom-[calc(var(--shell-bottom-h)+0.75rem)] z-20 mt-3 flex justify-end" data-testid="profile-save-bar">
+          <div className="pointer-events-auto rounded-3xl glass-chrome p-1.5 shadow-elev-2 [--mat-chrome-filter:none] [--mat-chrome:var(--mat-chrome-solid)]">
+            <Button type="submit" form="profile-form" {...busyProps(save.isPending)} data-testid="profile-save">
+              <BusyLabel busy={save.isPending} label={t("busy.saving")}>{t("crbs.common.save")}</BusyLabel>
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
 
 function PasswordForm({ forced }: { forced: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -246,7 +265,7 @@ function PasswordForm({ forced }: { forced: boolean }) {
   const min = refusedMin ?? serverMin;
   const m = useCrbsMutation(() => crbs.auth.changePassword(forced ? current || null : current, next), [["crbs", "me"], ["me"]]);
   return (
-    <section aria-labelledby="pf-pw">
+    <section id="password" tabIndex={-1} aria-labelledby="pf-pw" className="scroll-mt-20 outline-hidden">
       <SectionTitle id="pf-pw">{t("crbs.profile.password")}</SectionTitle>
       <Card variant="glass" className="gap-3 px-4">
         {forced ? <Alert tone="warning">{t("crbs.profile.forced")}</Alert> : null}
@@ -270,6 +289,8 @@ function PasswordForm({ forced }: { forced: boolean }) {
                 setCurrent("");
                 setNext("");
                 setAgain("");
+                // R20 NAI-005: the button rests on the empty form, so the section takes the focus
+                focusWhenDrawn(() => document.getElementById("password"));
               },
               onError: (err) => {
                 if (mfaErrorCode(err) === "password_too_short") {
@@ -278,6 +299,7 @@ function PasswordForm({ forced }: { forced: boolean }) {
                   setError(t("auth.setPassword.short", { n: typeof need === "number" ? need : min }));
                   return shake();
                 }
+                if (mfaErrorCode(err)?.startsWith("password_") && mfaErrorText(err, locale)) return (setError(mfaErrorText(err, locale)), shake()); // #293
                 const ce = crbsError(err);
                 setError(ce.status === 403 ? t("crbs.profile.wrongCurrent") : ce.status === 422 ? t("crbs.profile.samePassword") : bookingErrorMessage(ce, t));
                 shake();
@@ -298,7 +320,7 @@ function PasswordForm({ forced }: { forced: boolean }) {
           </div>
           {error ? <Alert tone="error">{error}</Alert> : null}
           <div>
-            <Button type="submit" variant="outline" disabled={!next || m.isPending}>
+            <Button type="submit" variant="outline" disabled={!next} busy={m.isPending}>
               {t("crbs.profile.changePassword")}
             </Button>
           </div>

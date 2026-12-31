@@ -87,19 +87,20 @@ async def test_the_login_failure_cap_sees_the_forwarded_client(client, limits): 
     """app.core.ratelimit keys failed sign-ins on request.client: the rewritten scope reaches it, so one attacker's
     50 failures no longer lock out every password sign-in behind the frontend container."""
     from app.core import ratelimit
+    from app.core.db import get_session_factory
+    from app.models import LoginFailure
+    from sqlalchemy import select
 
-    ratelimit.reset()
-    try:
-        async with _client("172.18.0.4") as c:
-            r = await c.post(
-                "/api/v1/auth/login",
-                json={"email": "admin@example.com", "password": "wrong-password"},
-                headers={"x-forwarded-for": "203.0.113.77"},
-            )
-            assert r.status_code == 401
-        assert "ip:203.0.113.77" in ratelimit._fails and "ip:172.18.0.4" not in ratelimit._fails
-    finally:
-        ratelimit.reset()
+    async with _client("172.18.0.4") as c:
+        r = await c.post(
+            "/api/v1/auth/login",
+            json={"email": "admin@example.com", "password": "wrong-password"},
+            headers={"x-forwarded-for": "203.0.113.77"},
+        )
+        assert r.status_code == 401
+    async with get_session_factory()() as s:
+        keys = set((await s.execute(select(LoginFailure.key))).scalars())
+    assert ratelimit.address_key("203.0.113.77") in keys and ratelimit.address_key("172.18.0.4") not in keys
 
 
 def test_uvicorn_trusts_only_the_proxy_hops() -> None:

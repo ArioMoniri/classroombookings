@@ -131,7 +131,7 @@ function buildHero() {
     crossfadeMs: 500,
     lotties: [],
     scenes: [
-      takeScene({ id: "hero-run", captions: { 1: "A full-term solver run: every hard rule held" }, views: [{ take: T["launch-run"], steps: [1, 1], maxMs: 4200 }] }, g),
+      takeScene({ id: "hero-run", captions: { 1: "A full-term solver run: hard rules held, each exception named" }, views: [{ take: T["launch-run"], steps: [1, 1], maxMs: 4200 }] }, g),
       takeScene({ id: "hero-publish", views: [{ take: T["launch-run"], steps: [4, 5], maxMs: 4800 }] }, g),
       takeScene({ id: "hero-find", views: [{ take: C("find-room"), clip: "find-room", maxMs: 5600 }] }, g),
       takeScene({ id: "hero-reserve", views: [{ take: C("reserve-panel"), clip: "reserve-slot", maxMs: 5200 }] }, g),

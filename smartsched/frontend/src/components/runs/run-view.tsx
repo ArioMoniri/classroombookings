@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/chat/chat-panel";
 import { PageHeader } from "@/components/common/page-header";
+import { useFollowRunTerm } from "@/components/shell/term-switcher";
 import { useRememberRunOnView } from "@/components/shell/workspace";
 import { Button } from "@/components/ui/button";
 import { BusyGlyph } from "@/components/ui/busy-label";
@@ -25,8 +26,10 @@ import { api } from "@/lib/api/endpoints";
 import { qk, useApplyFix, useRun, useRuns } from "@/lib/api/hooks";
 import type { ScheduleRun } from "@/lib/api/schemas";
 import { useRunDataIssues, useRunSummary } from "@/lib/api/shell-extra";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { DiagnosisCard } from "./diagnosis-card";
+import { UnplacedList, cardsBeyondList } from "./unplaced-list";
 import { groupDiagnoses } from "./diagnosis-format";
 import { IssueGroups, LocalIssueGroups } from "./issue-groups";
 import { isImportBoard, partialCounts, runStatusBadge, useDuration } from "./runs-list";
@@ -41,8 +44,9 @@ import { ResolveRunButton } from "./resolve-run";
 import { isBaselineRun } from "@/lib/api/council";
 import { PublishRunButton } from "./publish-run";
 import { chatPrefill, publishRequested } from "@/lib/handover";
-import { BROKEN_RULE_TR, brokenText, problemCount, runIssueCounts, runOutcome, runTruth, summaryExtras, verdictExceptions, waiverOf, type RunOutcome, type RunTruth, type VerdictException } from "./run-truth";
+import { BROKEN_RULE_TR, brokenText, exceptionsShown, headlineOf, problemCount, tabProblemCount, runIssueCounts, runOutcome, runTruth, summaryExtras, verdictExceptions, waiverOf, type RunOutcome, type RunTruth, type VerdictException } from "./run-truth";
 import { useCalendarIndex } from "@/lib/api/calendar";
+import { serverDate } from "@/lib/server-time";
 
 /** Built-in rule names as the planner says them (the solver's codes are English). */
 const RULE_TR: Record<string, string> = { capacity: "kapasite", room_tags: "derslik özelliği", tags: "derslik özelliği", pins: "sabitlenen derslik", fixed_times: "sabit saat", forbids: "yasak derslik", locks: "kilitli derslik" };
@@ -73,33 +77,11 @@ export function BrokenRules({ truth, className }: { truth: RunTruth; className?:
   );
 }
 
-/** Every unplaced class the truth names (round-2 T-R2-26, R1-M-14: the report listed 19 of 28). Plain rows with
- * `content-visibility: auto`, so a long list costs nothing off screen; the count is the list's own length. */
-export function UnplacedList({ truth, className }: { truth: RunTruth; className?: string }) {
-  const { n, locale } = useI18n();
-  const tr = locale === "tr";
-  const weeksText = (weeks: number[]) => (tr ? (weeks.length === 1 ? `${weeks[0]}. hafta` : `${weeks.slice(0, -1).map((w) => `${w}.`).join(", ")} ve ${weeks[weeks.length - 1]}. haftalar`) : `week${weeks.length === 1 ? "" : "s"} ${weeks.join(", ")}`);
-  return (
-    <div className={className}>
-      <p className="type-footnote text-label-2">
-        {tr ? "Yerleşmeyen dersler" : "Unplaced classes"} <span className="tabular-nums" data-testid="unplaced-list-count">{n(truth.unplaced_count ?? truth.unplaced_list.length)}</span>
-      </p>
-      <ul className="mt-1 max-h-72 overflow-y-auto rounded-lg bg-fill-3 px-3 py-1.5 type-footnote text-label-1 [scrollbar-width:thin]" data-testid="unplaced-list">
-        {truth.unplaced_list.map((u) => (
-          <li key={u.id} className="flex flex-wrap items-baseline gap-x-2 py-0.5 [content-visibility:auto] [contain-intrinsic-size:auto_1.5rem]" data-event-id={u.id}>
-            <span className="font-medium">{u.label}</span>
-            {u.weeks ? <span className="text-label-2">{tr ? `${weeksText(u.weeks)}da yerleşmedi` : `not placed in ${weeksText(u.weeks)}`}</span> : null}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /** The verdict from the backend's one truth (planner-level check): the same sentence as the Studio card and the API. */
-function TruthVerdict({ truth }: { truth: RunTruth }) {
+function TruthVerdict({ truth, exam }: { truth: RunTruth; exam: boolean }) {
   const { n, locale } = useI18n();
-  const head = locale === "tr" ? truth.headline.tr : truth.headline.en || truth.headline.tr;
+  // round-3 #70: the headline's count is the sum of the groups listed under it, never a second number
+  const head = headlineOf(truth, locale === "tr" ? "tr" : "en");
   if (truth.verdict === "broken")
     return (
       <div className="flex items-start gap-2 text-status-infeasible-fg" data-testid="run-verdict" data-state="broken">
@@ -116,10 +98,12 @@ function TruthVerdict({ truth }: { truth: RunTruth }) {
         <AlertTriangle className="mt-1 size-5 shrink-0 stroke-[2]" aria-hidden />
         <div>
           <p className="type-title-3">{head}</p>
-          <ul className="mt-1 list-disc pl-5 type-callout text-label-1" data-testid="verdict-exceptions">
-            {truth.exceptions.map((e) => (
-              <li key={e.cause} data-key={e.cause}>
-                {locale === "tr" ? e.label.tr : e.label.en} · {n(e.classes)} {locale === "tr" ? "ders" : e.classes === 1 ? "class" : "classes"}
+          {/* round-5 #70 re-test (FL-R5-ADM-017): one `li` per group (`exception-group`, its count in `data-classes`), so the
+              groups can be added up by eye and by a probe; the ul's `data-total` is that sum, the headline's number */}
+          <ul className="mt-1 list-disc pl-5 type-callout text-label-1" data-testid="verdict-exceptions" data-total={exceptionsShown(truth).total}>
+            {exceptionsShown(truth).groups.map((e) => (
+              <li key={e.cause} data-key={e.cause} data-testid="exception-group" data-classes={e.classes}>
+                {locale === "tr" ? e.label.tr : e.label.en} · <span className="tabular-nums">{n(e.classes)}</span> {locale === "tr" ? (exam ? "sınav" : "ders") : `${exam ? "exam" : "class"}${e.classes === 1 ? "" : exam ? "s" : "es"}`}
               </li>
             ))}
           </ul>
@@ -149,7 +133,7 @@ export function Verdict({ r, headline, exceptions = [], truth = null, outcome }:
   const { t, n, locale } = useI18n();
   if (outcome.kind === "cancelled") {
     // round-1 R1-M-15: a cancelled run is "İptal edildi", by whom and when; it claims nothing about rules or preferences
-    const when = outcome.at ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(outcome.at)) : "";
+    const when = outcome.at ? new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short" }).format(serverDate(outcome.at)) : "";
     return (
       <div className="flex items-start gap-2 text-label-1" data-testid="run-verdict" data-state="cancelled">
         <XOctagon className="mt-1 size-5 shrink-0 stroke-[2] text-label-2" aria-hidden />
@@ -166,10 +150,10 @@ export function Verdict({ r, headline, exceptions = [], truth = null, outcome }:
     return (
       <p className="flex items-start gap-2 type-title-3 text-label-1" data-testid="run-verdict" data-state="imported">
         <Info className="mt-0.5 size-5 shrink-0 stroke-[2] text-label-2" aria-hidden />
-        <span>{t("glass.report.importedNoSolver")}</span>
+        <span>{t(r.kind === "EXAM" ? "glass.report.importedNoSolverExam" : "glass.report.importedNoSolver")}</span>
       </p>
     );
-  if (truth && truth.verdict !== "none" && WITH_TIMETABLE.has(r.status)) return <TruthVerdict truth={truth} />;
+  if (truth && truth.verdict !== "none" && WITH_TIMETABLE.has(r.status)) return <TruthVerdict truth={truth} exam={r.kind === "EXAM"} />;
   const partial = partialCounts(r);
   const complete = !partial && (r.status === "FEASIBLE" || r.status === "OPTIMAL");
   if ((partial || complete) && exceptions.length) {
@@ -179,7 +163,7 @@ export function Verdict({ r, headline, exceptions = [], truth = null, outcome }:
       <div className="flex items-start gap-2 text-status-warning-fg" data-testid="run-verdict" data-state="exceptions">
         <AlertTriangle className="mt-1 size-5 shrink-0 stroke-[2]" aria-hidden />
         <div>
-          <p className="type-title-3">{partial ? t("glass.report.partialHeld", { placed: n(partial.placed), total: n(partial.total) }) : t("glass.report.heldWithExceptions")}</p>
+          <p className="type-title-3">{partial ? t("glass.report.partialHeld", { placed: n(partial.placed), total: n(partial.total) }) : t(r.kind === "EXAM" ? "glass.report.heldWithExceptionsExam" : "glass.report.heldWithExceptions")}</p>
           <ul className="mt-1 list-disc pl-5 type-callout text-label-1" data-testid="verdict-exceptions">
             {exceptions.map((e) => (
               <li key={e.key} data-key={e.key}>{t(`glass.report.exc.${e.key}`, { n: n(e.n), rules: (e.rules ?? []).map(ruleName).join(", ") })}</li>
@@ -193,14 +177,14 @@ export function Verdict({ r, headline, exceptions = [], truth = null, outcome }:
     return (
       <p className="flex items-start gap-2 type-title-3 text-status-warning-fg" data-testid="run-verdict" data-state="partial">
         <AlertTriangle className="mt-0.5 size-5 shrink-0 stroke-[2]" aria-hidden />
-        <span>{headline || t("runs.partialRing", { placed: n(partial.placed), total: n(partial.total) })}</span>
+        <span>{headline || t(r.kind === "EXAM" ? "runs.partialRingExam" : "runs.partialRing", { placed: n(partial.placed), total: n(partial.total) })}</span>
       </p>
     );
   if (complete)
     return (
       <p className="flex items-start gap-2 type-title-3 text-status-feasible-fg" data-testid="run-verdict" data-state="complete">
         <CheckCircle2 className="mt-0.5 size-5 shrink-0 stroke-[2]" aria-hidden />
-        <span>{isImportBoard(r) ? t("glass.report.importedBoard") : t("glass.report.allPlaced")}</span>
+        <span>{isImportBoard(r) ? t(r.kind === "EXAM" ? "glass.report.importedBoardExam" : "glass.report.importedBoard") : t(r.kind === "EXAM" ? "glass.report.allPlacedExam" : "glass.report.allPlaced")}</span>
       </p>
     );
   return (
@@ -282,6 +266,7 @@ export function RunView({ id }: { id: number }) {
   // the index is the heaviest fetch of the page (1–3 MB), and the counts it gave changed with the viewport (R1-S-27)
   const index = useCalendarIndex(reportable && summary.isFetched && !truth ? id : null);
   useRememberRunOnView(r?.term_id, r?.id);
+  useFollowRunTerm(r?.id, r?.term_id);
   const [allUnplaced, setAllUnplaced] = useState(false);
   const sections = useMemo(() => (r ? groupDiagnoses(r.diagnosis, locale) : []), [r, locale]);
   const setTab = (next: string) => {
@@ -299,7 +284,8 @@ export function RunView({ id }: { id: number }) {
   const total = truth?.total ?? partial?.total ?? Number(r.stats.events_total ?? r.stats.events ?? 0);
   const unplaced = truth?.unplaced ?? (partial ? partial.total - partial.placed : Number(r.stats.unplaced ?? 0));
   const headline = summary.data?.headline ? (locale === "tr" ? summary.data.headline.tr : summary.data.headline.en) : undefined;
-  const unplacedCards = sections.find((s) => s.section === "unplaced");
+  // FL-R14-ADM-003: a class of the list shows its own reason and fix, so a card is only for what no row names
+  const unplacedCards = cardsBeyondList(sections.find((s) => s.section === "unplaced"), truth?.unplaced_list ?? [], r.diagnosis, locale);
   const ruleCards = sections.find((s) => s.section === "rules");
   const cardCount = (s: typeof unplacedCards) => (s ? [...s.codes.values()].reduce((a, rows) => a + rows.reduce((b, x) => b + x.count, 0), 0) : 0);
   const solverProblems = r.diagnosis.filter((d) => d.code !== "partial" && d.code !== "unplaced_summary").length;
@@ -312,6 +298,7 @@ export function RunView({ id }: { id: number }) {
   // the truth lists ('398 kabul edilmiş istisna' -> Sorun 398); the data notes are a labelled second line. Without a
   // truth (an imported board, an old run) the data notes stay the count
   const problems = truth ? problemCount(truth) : dataNotes;
+  const tabCount = tabProblemCount(truth, problems, hasTimetable || isImportBoard(r) ? unplaced : 0);
   // the report tab waits for the summary and the data checks together (each one changes which cards show)
   const reportPending = reportable && (summary.isPending || issues.isPending);
   const exceptions = verdictExceptions({
@@ -405,7 +392,7 @@ export function RunView({ id }: { id: number }) {
                         <span className="font-medium">{o.reason}</span>
                         {o.conflicts.length ? <span className="text-label-2"> · {o.conflicts.slice(0, 3).join("; ")}</span> : null}
                         {o.by_name ? <span className="text-label-2"> · {o.by_name}</span> : null}
-                        {o.at ? <time dateTime={o.at} className="text-label-2"> · {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(o.at))}</time> : null}
+                        {o.at ? <time dateTime={o.at} className="text-label-2"> · {new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short" }).format(serverDate(o.at))}</time> : null}
                       </li>
                     ))}
                   </ul>
@@ -425,7 +412,7 @@ export function RunView({ id }: { id: number }) {
                     {partial ? (
                       <p className="mt-1 type-callout text-label-2" data-testid="partial-hint">
                         {/* "every placed class keeps every rule" only when the truth says so (round-1 R1-M-04) */}
-                        {(truth ? truth.verdict === "clean" : !exceptions.length) ? t("glass.report.partialHint", { n: n(unplaced) }) : t("glass.report.partialHintUnplaced", { n: n(unplaced) })}
+                        {(truth ? truth.verdict === "clean" : !exceptions.length) ? t(r.kind === "EXAM" ? "glass.report.partialHintExam" : "glass.report.partialHint", { n: n(unplaced) }) : t(r.kind === "EXAM" ? "glass.report.partialHintUnplacedExam" : "glass.report.partialHintUnplaced", { n: n(unplaced) })}
                       </p>
                     ) : null}
                     <MissingWeeks runId={r.id} stats={r.stats_detail ?? r.stats} />
@@ -483,7 +470,7 @@ export function RunView({ id }: { id: number }) {
               <div className="max-w-full overflow-x-auto [scrollbar-width:none] pointer-coarse:-my-1.5 pointer-coarse:py-1.5" data-testid="run-tabs-scroller">
               <TabsList>
                 <TabsTrigger value="report" data-testid="tab-report">
-                  {t("glass.report.problemsTab")} <span className="text-label-3 tabular-nums">{n(problems)}</span>
+                  {t("glass.report.problemsTab")} <span className="text-label-3 tabular-nums">{n(tabCount)}</span>
                 </TabsTrigger>
                 <TabsTrigger value="grid" data-testid="tab-grid">{t("runs.grid")}</TabsTrigger>
                 <TabsTrigger value="constraints">
@@ -507,7 +494,7 @@ export function RunView({ id }: { id: number }) {
                   <Card>
                     <CardContent className="type-callout text-label-2" data-testid="no-problems-no-timetable">{t("glass.report.noProblemsNoTimetable")}</CardContent>
                   </Card>
-                ) : problems === 0 && dataNotes === 0 && (hasTimetable || isImportBoard(r)) ? (
+                ) : tabCount === 0 && dataNotes === 0 && (hasTimetable || isImportBoard(r)) ? (
                   <Card>
                     <CardContent className="flex items-center gap-2 type-callout text-status-feasible-fg">
                       <CheckCircle2 className="size-4" aria-hidden /> {t("runs.noDiagnosis")}
@@ -518,10 +505,12 @@ export function RunView({ id }: { id: number }) {
                   <Card data-testid="unplaced-section">
                     <CardContent>
                       <h3 className="type-headline text-label-1">
-                        {t("glass.report.unplacedTitle")} <span className="font-normal text-label-3 tabular-nums">{n(truth?.unplaced_list.length ? (truth.unplaced_count ?? truth.unplaced_list.length) : cardCount(unplacedCards))}</span>
+                        {t(r.kind === "EXAM" ? "glass.report.unplacedTitleExam" : "glass.report.unplacedTitle")} <span className="font-normal text-label-3 tabular-nums">{n(truth?.unplaced_list.length ? (truth.unplaced_count ?? truth.unplaced_list.length) : cardCount(unplacedCards))}</span>
                       </h3>
-                      <p className="type-footnote text-label-2">{t("glass.report.unplacedHint")}</p>
-                      {truth?.unplaced_list.length ? <UnplacedList truth={truth} className="mt-2" /> : null}
+                      <p className="type-footnote text-label-2">{t(r.kind === "EXAM" ? "glass.report.unplacedHintExam" : "glass.report.unplacedHint")}</p>
+                      {truth?.unplaced_list.length ? (
+                        <UnplacedList truth={truth} diagnosis={r.diagnosis} exam={r.kind === "EXAM"} termId={r.term_id} applying={applyFix.isPending} onApply={(d, sid) => void onApply(d.index ?? Number(d.id), sid)} className="mt-2" />
+                      ) : null}
                       <div className="mt-1">
                         {[...(unplacedCards?.codes.values() ?? [])].flat().slice(0, allUnplaced ? undefined : 8).map((row) => (
                           <DiagnosisCard key={row.d.id} d={row.d} section="unplaced" count={row.count} applying={applyFix.isPending} onApply={(sid) => void onApply(row.d.index ?? Number(row.d.id), sid)} onChat={() => setTab("chat")} />
@@ -554,7 +543,7 @@ export function RunView({ id }: { id: number }) {
                   <Card data-testid="data-notes-section">
                     <CardContent>
                       {truth ? <h3 className="mb-2 type-headline text-label-1">{locale === "tr" ? "Veri notları" : "Data notes"} <span className="font-normal text-label-3 tabular-nums">{n(dataNotes)}</span></h3> : null}
-                      {issues.data ? <IssueGroups runId={r.id} groups={issues.data.groups} /> : issues.isLoading ? <Skeleton className="h-24" /> : <LocalIssueGroups sections={sections} />}
+                      {issues.data ? <IssueGroups runId={r.id} groups={issues.data.groups} canEdit={canPlan} /> : issues.isLoading ? <Skeleton className="h-24" /> : <LocalIssueGroups sections={sections} />}
                     </CardContent>
                   </Card>
                 ) : null}

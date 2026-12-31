@@ -55,6 +55,8 @@ class UserOut(ORMModel):
     force_password_reset: bool = False
     auth_source: str = "local"
     permissions: list[str] = Field(default_factory=list)
+    #: ``GET /auth/me``: seconds until this session ends, so the page can warn before it does (#303)
+    session_ends_in: int | None = None
 
 
 class ChangePasswordIn(BaseModel):
@@ -72,6 +74,10 @@ class ResetConfirmIn(BaseModel):
     password: str = Field(min_length=8, max_length=256)
 
 
+#: appearance choices stored on the account (#54); null means "system" and is what a fresh account has
+THEMES = ("system", "light", "dark")
+
+
 class ProfileIn(BaseModel):
     email: str | None = None
     firstname: str | None = Field(default=None, max_length=255)
@@ -79,6 +85,8 @@ class ProfileIn(BaseModel):
     displayname: str | None = Field(default=None, max_length=255)
     ext: str | None = Field(default=None, max_length=32)
     language: str | None = Field(default=None, max_length=32)
+    #: ``system`` | ``light`` | ``dark`` | null; checked in the handler so the refusal carries TR / EN text
+    theme: str | None = Field(default=None, max_length=16)
 
 
 class ProfileOut(BaseModel):
@@ -90,6 +98,7 @@ class ProfileOut(BaseModel):
     displayname: str | None = None
     ext: str | None = None
     language: str | None = None
+    theme: str | None = None
     department_id: int | None = None
     role: str
     role_name: str | None = None

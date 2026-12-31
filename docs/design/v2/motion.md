@@ -74,11 +74,13 @@ Each table row is one moment: trigger → animation → token → reduced motion
 
 | Moment | Trigger | Animation | Token | Reduced motion | RT | Pattern |
 |---|---|---|---|---|---|---|
-| Route change | navigation | content rises 6 px. A veil (`app-backdrop`) fades 1 → 0. The old page leaves instantly | `smooth` + 180 ms veil | 100 ms veil fade, no rise | same | §13 |
+| Route change | navigation | the new page renders at once, in place. A veil of `--scene` above it clears from 70 %. No rise, no remount, none on the first load. `/admin/*` pages veil only the page, the section rail stays (`ui/transitions/route-fade.tsx`) | `--dur-base` `--ease-out` | no veil | same | §13 |
 | Sidebar active item | navigation | `glass-tint` pill morphs to the new row (`layoutId="nav-pill"`) | `glassMorph` | jump | pill is `--mat-thick-solid` | §2/§3 |
 | Sidebar collapse 272 → 56 px | `⌘\` / button | labels fade out (120 ms), then `aside` FLIPs to its new width with icons at `layout="position"`. Content area FLIPs too (`LayoutGroup`) | fade 120 + `glassMorph` | instant | same | §3 |
 | Capsule condense ("chrome-condense") | canvas scrolls > 24 px down. Expands on scroll up or at the top | capsules shrink 44 → 36 px, text labels fade, icons stay. One layout morph per state change, not scroll-linked | `glassMorph` | no condense | same | §3 |
 | Top bar / sticky header material | scroll 0 → 48 px | `glass-tint` layer opacity 0 → 1 plus a hairline (24 → 48 px). The blur is constant | scroll-linked | binary at 8 px, 180 ms fade | opaque always, hairline only | §15 |
+| Breadcrumb capsule (glisse sprint 2026-12, `v3/glisse-sprint-2026-12.md` §7) | content scrolls under the breadcrumbs | capsule fades in over the first 48 px | scroll-linked opacity | on / off at 8 px | always on, solid | §15 |
+| Action capsule (same spec) | content scrolls under the action capsule | tint thickens .35 → 1 (as before) | scroll-linked opacity | on / off at 8 px | always solid | §15 |
 | Mobile tab bar (< 768 px) | scroll down / up | minimises (inactive labels hide, bar narrows) / re-expands. Pill morph on tab change | `glassMorph` | no minimise, pill jumps | opaque bar | §3 |
 | Term switcher, user menu, popovers | open / close | scale 0.96 → 1 from the trigger, content blur 6 → 0 px, fade. Exit 120 ms at scale 0.98 | `--spring-glass-morph` (CSS) | 100 ms fade | `--mat-thick-solid` | §1 |
 | Command palette | `⌘K` | panel at the top third, y −8 → 0, scale 0.98 → 1, scrim fade 120 ms. The row pill glides with the selection | `glassMorph` (CSS) + `snappy` | 100 ms fade, pill jumps | solid panel, scrim 40 % black | §18 |
@@ -299,7 +301,7 @@ Purpose: switching entities and editing must feel instant (no motion). Motion is
 | New timeline entry after an edit (live) | inserts at the top of its term group with fade + 6 px drop and a tint highlight that fades after 2 s. Groups over 40 items: highlight only | `smooth`, highlight `--dur-base` | highlight static 2 s, then removed | — |
 | Inline edit open (popover from a row) | §1 materialise from the row's Düzenle button | `--spring-glass-morph` | fade | `--mat-thick-solid` |
 | `moderation.inline-edit-saved` | popover exits 120 ms. Row shows "Kaydedildi ✓" for 1 s. Toast with Undo. Focus returns to the row's Düzenle | §10 `bouncySubtle` | static ✓ | solid toast |
-| Inline edit rejected (validation / 409) | 422: §9 shake once on the field + message. 409 (changed by someone else): outline + "Fatih Bey değiştirdi · Yenile", **no shake** | shake 240 ms | outline + text | — |
+| Inline edit rejected (validation / 409) | 422: §9 shake once on the field + message. 409 (changed by someone else): outline + "Behçet Bey değiştirdi · Yenile", **no shake** | shake 240 ms | outline + text | — |
 | `moderation.staged-count-bump` ("12 değişiklik yayında değil") | badge bump 1 → 1.08 → 1 only on the user's own edit (§3.2 rule) | `bouncySubtle` | swap | — |
 | `moderation.selection-bar` | toolbar capsule → selection bar (§19) | `glassMorph` | swap | solid |
 | `moderation.recreate-start` (sheet → island) | the Recreate sheet's primary button morphs into the run island pill in the top bar: one `layoutId="run-island"` element, sheet exits 120 ms. Island shows "Yeniden çözüm · %38" (text, static dot) | `glassMorph` | island appears, sheet fades | solid island |
@@ -404,9 +406,13 @@ dropped frames, no `Layout` events per frame after the first, nothing > 300 ms i
 |---|---|---|---|---|
 | SegmentedControl value change ("the thumb travels to the view that is now on") | ONE thumb, resting place pure CSS (`translateX(index × 100%)` in equal columns); only `transform` transitions; re-targets mid-flight. Replaces the layoutId thumb, which rested ~16 px above its track in dark mode | `--spring-glass-morph` / `--spring-glass-morph-ms` (CSS mirror of `springs.glassMorph`) | duration 0 (global rule): the thumb jumps; label colour + `aria-selected`/`aria-checked` carry the state | solid `--mat-thick-solid` thumb (unchanged motion) |
 | Tabs (ui/tabs default variant) | Base UI `Tabs.Indicator` positioned by `--active-tab-left/width`; `transform` transitions, width snaps | same | jumps | same |
+| Press on a text button or chip ("the press landed here"; glisse sprint 2026-12-25, `ui/glisse/press.ts`) | light under the pointer at once, fades on release; default / outline / secondary and chips also grow about 4 px (8 on touch), stretch ≤ 4 px along a drag and spring back. Light only: ghost, destructive, icon buttons, menu triggers, anything in a table, grid or toolbar. Nothing: bare, link | in `--dur-fast`, out `--spring-glass-morph`, light out `--dur-slow` | light only, no change of shape, no fade | unchanged |
+| Hold / drag a segmented or tab thumb ("this is what you carry, it lands here") | the thumb lifts into a CSS lens (face fades, rim appears, scale 1.03 × 1.14), goes to the pressed segment, follows a sideways drag (50 ms linear) and settles on the segment it is let go over, which is then selected; the label under it lights up. Line tabs and vertical lists: glide only | `--spring-glass-morph` | no lift, no travel: the label lights up, the thumb jumps on release | the lifted thumb stays opaque |
+| Hold / drag a switch or slider thumb | the same lens (scale 1.35); the switch thumb follows the drag and lands on the side it is let go on | `--spring-glass-morph` | no lift, no travel; dragging still sets the value | opaque |
 | Column resize (DataTable, /classes) | none: direct manipulation follows the pointer 1:1 (frequent action, skill §2.1); keyboard steps 8 / 32 px | — | — | — |
 | "+N çakışma" chip → popover list | popover panel reveal (pattern 1) | Popover primitive (`glass-morph`) | opacity only | thick solid |
 | Forced-move reason dialog | Dialog open (pattern 1 / modal) | Dialog primitive | opacity 100 ms | opaque |
+| FadePanel: a section or a fresh result takes the place of the old one (`components/analytics/fade-panel.tsx`; heatmap, compare, invigilation plan) | enter only: opacity 0 → 1 and y 4 → 0; the old panel is gone at once, so nothing blocks input. Never on filters, sorting or cell focus | `springs.smooth` (settles ≈ 280 ms) | 100 ms opacity (`tween.reduced`), no travel | same |
 | BarList values, KPI numerals, heatmap | none on load (A9); a KPI that changes while open rolls (pattern 11) | `ticker` | final value | — |
 
 ### 3.18 Charts (`docs/design/v3/charts.md` §8; CH-02/CH-03, designer charts-p2-2026-10-17)
@@ -546,6 +552,46 @@ Blur budget: shell bar + helper sheet = 2 surfaces; nothing new blurs. The /impo
 musunuz?") uses the same instant OS-drag tint. Audit (queued for the e2e lane): add "drop → card", "chooser pick" and "hand-over" to
 `e2e/motion-audit.spec.ts`: ≤ 3 dropped frames, nothing over 300 ms except the reading shimmer, reduced motion = end
 state, reduced transparency opaque.
+
+### 3.23 Surfaces: enter, leave, hand over (glisse sprint 2026-12; `components/ui/glisse/{transitions.css,sheet-gesture.ts}`)
+
+Purpose: "this came from what you pressed, and it goes back there." One family: in = `--spring-glass-morph` (transform) with
+`--dur-base` (opacity), out = `--dur-fast` `--ease-in`. All are transitions, so closing or re-opening half way turns back from the
+current position. Ideas from 0kzh/glisse (MIT), re-implemented on our tokens.
+
+| Moment | Animation | Token | Reduced motion | Reduced transparency |
+|---|---|---|---|---|
+| Menu, select, popover, tooltip open | grows from the trigger (`--transform-origin`): scale .90 / .90 / .94 / .96 → 1 | in | in place, no fade | opaque |
+| … close | scale → .96 and fade | out | next frame | same |
+| One tooltip to the next | nothing moves (`data-instant`) | — | same | same |
+| ⌘K palette open (≥ 640 px) | grows down from its search field (origin top) | in | next frame | opaque |
+| Bottom sheet pulled (grabber; or a finger on content that is at its top) | 1:1 with the finger, the backdrop fades along; past its top it stretches ≤ 24 px from the bottom edge | — | 1:1, no stretch | same |
+| … let go | home on `--spring-sheet` started at the finger's speed; closes past 30 % or on a flick (> .5 px/ms) and leaves in 180 ms; a flick up keeps it; an owner that refuses to close gets it back | sampled `linear()` | next frame | same |
+| Content goes on past an edge (menus, sheet and dialog bodies, ⌘K list) | 20 px fade on the scroller's own scroll timeline, in place of the hairline; no mask when nothing scrolls | scroll-linked | same (it is not movement) | same |
+| Toasts | front toast only is glass, those behind it are solid | `smooth` in, `--dur-fast` out | cut | all solid |
+
+Not adopted: a sheet at half height (it would push the footer's primary action under the screen edge, MOBILE.md M-04, or animate
+height), glisse's 20-point menu morph with a lean (decoration, per-frame script), its progressive blur at edges (blur per scroller).
+
+### 3.24 Dialogs and side sheets: solid while they move, glass at rest (glisse last pass 2026-12; `components/ui/glisse/transitions.css`)
+
+Purpose: the opening says "this came up over your page". The glass says what it is made of, and that can wait until it stands still:
+the blur of a box that moves is worked out again on every frame.
+
+| Moment | Animation | Token | Reduced motion | Reduced transparency |
+|---|---|---|---|---|
+| Dialog opens (≥ 640 px) | as before, on the solid of its material, no filter; tint and blur arrive in one step when the spring has ended | `glass-morph`, then a step | next frame, glass at once | solid throughout |
+| Side sheet opens | same | `sheet`, then a step | same | same |
+| … closes | solid from its first frame | `--dur-fast` | same | same |
+| Phone sheet | unchanged: solid at all times | `sheet` | same | same |
+
+The step is a transition with a delay and no length on `--mat-*` (`allow-discrete`). On `backdrop-filter` itself the delay waits as
+`blur(0px)`, which costs as much as a real blur. A browser without `allow-discrete` shows the glass from the second frame, as before.
+
+Measured on the production build without a GPU, old and new CSS alternating on one page (12 openings each, host load 11 to 14, median,
+frames missed between `transitionrun` and `transitionend`): dialog 13 → 8 and 12.2 → 7.4 ms of drawing per frame, side sheet 18 → 12 and
+19.8 → 13.1 ms. Counting from the click instead says little: mounting the form is one long task before anything moves. With a 4×
+slower CPU: side sheet 47 → 35 (load 27), dialog 15 → 15 (load 12, no gain in frames, drawing 12.3 → 6.8 ms).
 
 ## 4. Key flows end to end
 

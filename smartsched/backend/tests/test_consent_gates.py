@@ -27,6 +27,7 @@ from sqlalchemy import select
 
 from tests.crbs_env import TODAY, env  # noqa: F401
 from tests.integrations_support import FakeGoogle, client_factory, kvkk_sign_off
+from tests.transfer_support import allow_transfer
 
 PANEL = "https://rezervasyon.uni.edu.tr"
 
@@ -207,7 +208,11 @@ async def _erase(env, who: dict) -> dict:  # type: ignore[type-arg]  # noqa: F81
         "/api/v1/me/data-requests", json={"kind": "erase", "note": "Kurumdan ayrıldım"}, headers=who
     )
     assert r.status_code == 201, r.text
-    r = await env.client.post(f"/api/v1/admin/dsr/{r.json()['id']}/complete", json={"note": "Tamam"}, headers=env.admin)
+    r = await env.client.post(
+        f"/api/v1/admin/dsr/{r.json()['id']}/complete",
+        json={"note": "Tamam", "confirm_word": "SİL"},
+        headers=env.admin,
+    )
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "DONE"
     await worker.wait_idle()
@@ -406,6 +411,7 @@ async def test_excluded_default_keeps_a_never_granted_instructor_out_of_the_prom
     uid, teacher = await env.user("gokce.sahin@uni.edu.tr", full_name="Gökçe Şahin")
     async with dbmod.get_session_factory()() as s:
         await ss.set_value(s, "anthropic_api_key", "sk-ant-" + "test-key-0000")
+        await allow_transfer(s)
         people = list((await s.execute(select(Instructor).order_by(Instructor.id))).scalars())
         inst = next(
             i

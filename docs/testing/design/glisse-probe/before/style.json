@@ -1,0 +1,380 @@
+{
+ "base": "http://127.0.0.1:3620",
+ "at": "2026-12-25T22:36:58.742Z",
+ "rows": [
+  {
+   "screen": "02-dashboard",
+   "who": "admin",
+   "vp": "desktop",
+   "radii": {
+    "5": 2,
+    "6": 28,
+    "10": 1,
+    "18": 6,
+    "23": 1,
+    "30": 1,
+    "pill": 12
+   },
+   "distinct": 7,
+   "outlined": 14,
+   "controls": 70
+  },
+  {
+   "screen": "02-dashboard",
+   "who": "admin",
+   "vp": "phone",
+   "radii": {
+    "30": 1,
+    "pill": 8
+   },
+   "distinct": 2,
+   "outlined": 6,
+   "controls": 18
+  },
+  {
+   "screen": "02-my-bookings",
+   "who": "academician",
+   "vp": "desktop",
+   "radii": {
+    "5": 2,
+    "18": 6,
+    "23": 1,
+    "pill": 12
+   },
+   "distinct": 4,
+   "outlined": 15,
+   "controls": 24
+  },
+  {
+   "screen": "02-my-bookings",
+   "who": "academician",
+   "vp": "phone",
+   "radii": {
+    "18": 5,
+    "23": 1,
+    "pill": 10
+   },
+   "distinct": 3,
+   "outlined": 14,
+   "controls": 14
+  },
+  {
+   "screen": "04-bookings",
+   "who": "admin",
+   "vp": "desktop",
+   "radii": {
+    "5": 10,
+    "18": 3,
+    "23": 1,
+    "pill": 21
+   },
+   "distinct": 4,
+   "outlined": 26,
+   "controls": 49
+  },
+  {
+   "screen": "04-bookings",
+   "who": "admin",
+   "vp": "phone",
+   "radii": {
+    "18": 1,
+    "23": 1,
+    "pill": 11
+   },
+   "distinct": 3,
+   "outlined": 8,
+   "controls": 16
+  },
+  {
+   "screen": "04-bookings",
+   "who": "academician",
+   "vp": "desktop",
+   "radii": {
+    "5": 10,
+    "18": 2,
+    "23": 1,
+    "pill": 14
+   },
+   "distinct": 4,
+   "outlined": 18,
+   "controls": 27
+  },
+  {
+   "screen": "04-bookings",
+   "who": "academician",
+   "vp": "phone",
+   "radii": {
+    "18": 1,
+    "23": 1,
+    "pill": 10
+   },
+   "distinct": 3,
+   "outlined": 7,
+   "controls": 15
+  },
+  {
+   "screen": "05-timetable",
+   "who": "admin",
+   "vp": "desktop",
+   "radii": {
+    "5": 2,
+    "6": 27,
+    "7": 1,
+    "10": 1,
+    "18": 2,
+    "23": 1,
+    "pill": 13
+   },
+   "distinct": 7,
+   "outlined": 15,
+   "controls": 81
+  },
+  {
+   "screen": "05-timetable",
+   "who": "admin",
+   "vp": "phone",
+   "radii": {
+    "10": 8,
+    "pill": 14
+   },
+   "distinct": 2,
+   "outlined": 8,
+   "controls": 30
+  },
+  {
+   "screen": "07-setup",
+   "who": "admin",
+   "vp": "desktop",
+   "radii": {
+    "5": 2,
+    "10": 1,
+    "15": 1,
+    "18": 4,
+    "23": 1,
+    "pill": 6
+   },
+   "distinct": 6,
+   "outlined": 9,
+   "controls": 43
+  },
+  {
+   "screen": "07-setup",
+   "who": "admin",
+   "vp": "phone",
+   "radii": {
+    "15": 1,
+    "18": 1,
+    "pill": 6
+   },
+   "distinct": 3,
+   "outlined": 6,
+   "controls": 21
+  },
+  {
+   "screen": "07-profile",
+   "who": "academician",
+   "vp": "desktop",
+   "radii": {
+    "5": 2,
+    "10": 1,
+    "15": 7,
+    "18": 3,
+    "23": 1,
+    "pill": 7
+   },
+   "distinct": 6,
+   "outlined": 13,
+   "controls": 26
+  },
+  {
+   "screen": "07-profile",
+   "who": "academician",
+   "vp": "phone",
+   "radii": {
+    "15": 6,
+    "18": 2,
+    "pill": 6
+   },
+   "distinct": 3,
+   "outlined": 12,
+   "controls": 15
+  },
+  {
+   "screen": "08-admin-ai",
+   "who": "admin",
+   "vp": "desktop",
+   "radii": {
+    "5": 2,
+    "15": 2,
+    "18": 4,
+    "23": 1,
+    "pill": 19
+   },
+   "distinct": 5,
+   "outlined": 13,
+   "controls": 50
+  },
+  {
+   "screen": "08-admin-ai",
+   "who": "admin",
+   "vp": "phone",
+   "radii": {
+    "15": 1,
+    "18": 1,
+    "23": 1,
+    "pill": 12
+   },
+   "distinct": 4,
+   "outlined": 9,
+   "controls": 16
+  },
+  {
+   "screen": "09-catalog-courses",
+   "who": "admin",
+   "vp": "desktop",
+   "radii": {
+    "5": 2,
+    "15": 2,
+    "18": 3,
+    "23": 1,
+    "pill": 11
+   },
+   "distinct": 5,
+   "outlined": 9,
+   "controls": 39
+  },
+  {
+   "screen": "09-catalog-courses",
+   "who": "admin",
+   "vp": "phone",
+   "radii": {
+    "15": 2,
+    "18": 1,
+    "23": 1,
+    "pill": 8
+   },
+   "distinct": 4,
+   "outlined": 8,
+   "controls": 23
+  },
+  {
+   "screen": "09-rooms",
+   "who": "academician",
+   "vp": "desktop",
+   "radii": {
+    "5": 2,
+    "18": 2,
+    "23": 1,
+    "pill": 16
+   },
+   "distinct": 4,
+   "outlined": 15,
+   "controls": 51
+  },
+  {
+   "screen": "09-rooms",
+   "who": "academician",
+   "vp": "phone",
+   "radii": {
+    "15": 1,
+    "18": 1,
+    "pill": 6
+   },
+   "distinct": 3,
+   "outlined": 6,
+   "controls": 18
+  },
+  {
+   "screen": "10-dialog",
+   "who": "admin",
+   "vp": "desktop",
+   "radii": {
+    "5": 2,
+    "10": 1,
+    "15": 7,
+    "18": 3,
+    "23": 1,
+    "30": 1,
+    "pill": 25
+   },
+   "distinct": 7,
+   "outlined": 18,
+   "controls": 85
+  },
+  {
+   "screen": "10-dialog",
+   "who": "admin",
+   "vp": "phone",
+   "radii": {
+    "15": 7,
+    "18": 1,
+    "23": 1,
+    "30": 1,
+    "pill": 16
+   },
+   "distinct": 5,
+   "outlined": 17,
+   "controls": 39
+  },
+  {
+   "screen": "11-sheet",
+   "who": "admin",
+   "vp": "phone",
+   "radii": {
+    "15": 3,
+    "18": 2,
+    "23": 1,
+    "30": 1,
+    "pill": 20
+   },
+   "distinct": 5,
+   "outlined": 20,
+   "controls": 30
+  },
+  {
+   "screen": "11-sheet",
+   "who": "admin",
+   "vp": "desktop",
+   "radii": {
+    "5": 2,
+    "15": 4,
+    "18": 3,
+    "23": 2,
+    "pill": 12
+   },
+   "distinct": 5,
+   "outlined": 12,
+   "controls": 45
+  },
+  {
+   "screen": "11-sheet",
+   "who": "academician",
+   "vp": "desktop",
+   "radii": {
+    "5": 2,
+    "10": 1,
+    "15": 3,
+    "18": 4,
+    "23": 2,
+    "pill": 14
+   },
+   "distinct": 6,
+   "outlined": 15,
+   "controls": 32
+  },
+  {
+   "screen": "11-sheet",
+   "who": "academician",
+   "vp": "phone",
+   "radii": {
+    "15": 3,
+    "18": 5,
+    "30": 1,
+    "pill": 13
+   },
+   "distinct": 4,
+   "outlined": 16,
+   "controls": 21
+  }
+ ]
+}

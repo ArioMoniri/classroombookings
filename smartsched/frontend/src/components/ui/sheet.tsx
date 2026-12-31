@@ -15,19 +15,47 @@
 // flick to close; it snaps back otherwise), phones get the opaque material (no blur pass under the slide), the bottom
 // inset follows Chrome's edge-to-edge pattern (max inset, pulled down by the live one) and --kb-inset (set by
 // ui/keyboard-clearance from the visual viewport) lifts the sheet above the iOS keyboard.
+// Flow-loop R1 #14 (MOBILE.md M-04): the bottom sheet grows from the bottom edge (transform-origin bottom, scale
+// 0.96 → 1 on the sheet spring; exit mirrors it) instead of sliding up 2.5 rem. The translate put the box, and the
+// footer's primary action, 40 px below the viewport for the first 270 ms of every open (the testers' "y 884 on 844"
+// readings); with the scale the box bottom equals the viewport bottom on every frame. Side sheets keep their slide.
+// Flow-loop R3 #65 (M-04 width): the scale is vertical only (scale-y from the bottom edge); a uniform 0.96 left 7 px
+// gutters on the first frame (376 of 390 px), the same first-frame reading that #14 made for the bottom edge.
+// Flow-loop R5 #124 (MOBILE.md M-12): a bottom sheet centres the focused text field in its scroller
+// (`useSheetFieldReveal`): the clearance's `block: "nearest"` only lifts a field clear of the sticky footer, so a field
+// in the lower half of a tall sheet (the priority note at y 704–748, the reset word at y 672–716 of 844) stayed at the
+// scroller's bottom edge, under a 40 % keyboard. Runs after the keyboard's first frame and again on every (visual)
+// viewport resize; side sheets are left to the clearance alone.
+// Glisse sprint (2026-12): the drag is glisse/sheet-gesture (0kzh/glisse, MIT): a finger pulls the sheet by its grabber or
+// by any content that is at its top, it stretches a little past its top, the release carries the finger's speed, and it
+// comes home when the owner keeps it open. A scrolling body fades at its edges in place of the footer's hairline
+// (glisse/transitions.css). The backdrop leaves in the popup's 120 ms (at 180 it was cut off when the popup unmounted).
 
 import * as React from "react"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
+import { usePressOnce } from "@/components/ui/press-once"
 import { Button } from "@/components/ui/button"
-import { KeyboardClearance } from "@/components/ui/keyboard-clearance"
+import { shouldDismissSheet, useSheetGesture } from "@/components/ui/glisse/sheet-gesture"
+import { KeyboardClearance, isTextField } from "@/components/ui/keyboard-clearance"
+import { useFooterLift } from "@/components/ui/footer-lift"
+import { useBackClosesRoot, type BackCloses } from "@/components/ui/use-back-closes"
 import { useFocusTrap } from "@/components/ui/focus-trap"
+import { LastShown, PanelOpenProvider } from "@/components/ui/last-shown"
+import { useSheetErrors } from "@/components/ui/sheet-errors"
 import { XIcon } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
+import "@/components/ui/glisse/transitions.css"
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+/** Browser / phone Back closes it like Esc (use-back-closes). `backCloses={false}`: only for one that ignores closing. */
+function Sheet({ open, defaultOpen, onOpenChange, actionsRef, backCloses, ...props }: SheetPrimitive.Root.Props & BackCloses) {
+  const root = useBackClosesRoot({ open, defaultOpen, onOpenChange, actionsRef, backCloses })
+  return (
+    <PanelOpenProvider open={open}>
+      <SheetPrimitive.Root data-slot="sheet" {...props} {...root} />
+    </PanelOpenProvider>
+  )
 }
 
 function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
@@ -47,7 +75,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
     <SheetPrimitive.Backdrop
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-(--overlay) transition-opacity duration-(--dur-slow) ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-ending-style:duration-(--dur-base)",
+        "fixed inset-0 z-50 bg-(--overlay) transition-opacity duration-(--dur-slow) ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-ending-style:duration-(--dur-fast)",
         className
       )}
       {...props}
@@ -61,57 +89,58 @@ function SheetCloseLabel() {
   return <span className="sr-only">{t("common.close")}</span>
 }
 
-/** mobile-a fix 9: a drag down closes the sheet past 30 % of its height, or on a downward flick (> 0.5 px/ms). */
-export function shouldDismissSheet(dy: number, height: number, velocity: number): boolean {
-  return dy > height * 0.3 || (dy > 24 && velocity > 0.5)
+/** mobile-a fix 9, now velocity-aware (glisse/sheet-gesture): the rule every bottom sheet closes by. */
+export { shouldDismissSheet }
+
+/** The bottom sheet's grabber and the hidden close its drag presses. Mounted inside the popup, so its ref is set. */
+function SheetGrabber({ popupRef }: { popupRef: React.RefObject<HTMLDivElement | null> }) {
+  const closeRef = React.useRef<HTMLButtonElement>(null)
+  useSheetGesture(popupRef, closeRef)
+  return (
+    <>
+      <div aria-hidden data-slot="sheet-grabber" className="relative mx-auto h-1 w-9 shrink-0 cursor-grab touch-none rounded-full bg-fill-1 after:absolute after:-inset-x-20 after:-inset-y-5 after:content-['']" />
+      <SheetPrimitive.Close ref={closeRef} hidden tabIndex={-1} aria-hidden data-slot="sheet-drag-close" />
+    </>
+  )
 }
 
-/** The open sheet's backdrop (the overlay rendered just before the popup in the same portal). */
-function backdropOf(el: HTMLElement): HTMLElement | null {
-  const all = el.ownerDocument.querySelectorAll<HTMLElement>("[data-slot=sheet-overlay]")
-  return all.length ? all[all.length - 1]! : null
-}
+/** ms between a focus inside a bottom sheet and the centring scroll: after the clearance's own 80 ms "nearest" pass. */
+export const SHEET_REVEAL_MS = 120
 
 /**
- * The grabber's pointer handlers: the popup follows the finger (no transition) and the backdrop fades with the offset
- * (HIG sheets), then it closes or snaps back. The snap-back uses the sheet's own spring transition, which the
- * reduced-motion tokens already shorten to an instant change.
+ * #124: on focus of a text field inside the popup (and on every viewport resize while one has focus) scroll it to
+ * the centre of its scroller, so the keyboard line never covers it. The sheet's own max-height already follows the
+ * visual viewport (--kb-inset), which makes the popup the scroller once the keyboard is up. The popup mounts in a
+ * portal after this render, so the focus side is a React handler on it and the ref is read when an event arrives.
  */
-function useSheetDrag(popupRef: React.RefObject<HTMLDivElement | null>, closeRef: React.RefObject<HTMLButtonElement | null>) {
-  const start = React.useRef<{ y: number; t: number; h: number } | null>(null)
-  const end = (e: React.PointerEvent) => {
-    const s = start.current
-    const el = popupRef.current
-    start.current = null
-    if (!s || !el) return
-    const dy = Math.max(0, e.clientY - s.y)
-    el.style.transition = ""
-    const backdrop = backdropOf(el)
-    if (shouldDismissSheet(dy, s.h, dy / Math.max(1, performance.now() - s.t))) closeRef.current?.click()
-    else el.style.translate = ""
-    if (backdrop) backdrop.style.opacity = ""
-  }
-  const handlers = {
-    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
-      const el = popupRef.current
-      if (!el) return
-      start.current = { y: e.clientY, t: performance.now(), h: el.getBoundingClientRect().height }
-      e.currentTarget.setPointerCapture?.(e.pointerId)
-      el.style.transition = "none"
+function useSheetFieldReveal(popupRef: React.RefObject<HTMLDivElement | null>, enabled: boolean) {
+  const timer = React.useRef<number | null>(null)
+  const reveal = React.useCallback(
+    (el: Element | null) => {
+      const root = popupRef.current
+      if (!enabled || !root || !isTextField(el) || !root.contains(el) || typeof el.scrollIntoView !== "function") return
+      if (timer.current !== null) window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => {
+        timer.current = null
+        el.scrollIntoView({ block: "center", inline: "nearest" })
+      }, SHEET_REVEAL_MS)
     },
-    onPointerMove: (e: React.PointerEvent) => {
-      const s = start.current
-      const el = popupRef.current
-      if (!s || !el) return
-      const dy = Math.max(0, e.clientY - s.y)
-      el.style.translate = `0 ${dy}px`
-      const backdrop = backdropOf(el)
-      if (backdrop) backdrop.style.opacity = Math.max(0, 1 - dy / Math.max(1, s.h)).toFixed(3)
-    },
-    onPointerUp: end,
-    onPointerCancel: end,
-  }
-  return handlers
+    [popupRef, enabled]
+  )
+  React.useEffect(() => {
+    if (!enabled) return
+    const onResize = () => reveal(document.activeElement)
+    const vv = window.visualViewport
+    vv?.addEventListener("resize", onResize)
+    window.addEventListener("resize", onResize)
+    return () => {
+      vv?.removeEventListener("resize", onResize)
+      window.removeEventListener("resize", onResize)
+      if (timer.current !== null) window.clearTimeout(timer.current)
+      timer.current = null
+    }
+  }, [enabled, reveal])
+  return (e: React.FocusEvent<HTMLElement>) => reveal(e.target)
 }
 
 function SheetContent({
@@ -119,6 +148,9 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  onFocus,
+  onClick,
+  onSubmitCapture,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: "top" | "right" | "bottom" | "left"
@@ -126,8 +158,8 @@ function SheetContent({
 }) {
   const popupRef = React.useRef<HTMLDivElement>(null)
   const trapTab = useFocusTrap(popupRef)
-  const closeRef = React.useRef<HTMLButtonElement>(null)
-  const grab = useSheetDrag(popupRef, closeRef)
+  const revealField = useSheetFieldReveal(popupRef, side === "bottom")
+  const watchErrors = useSheetErrors(popupRef)
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -137,19 +169,26 @@ function SheetContent({
         aria-modal="true"
         ref={popupRef}
         onKeyDown={trapTab}
+        onFocus={(e) => {
+          revealField(e)
+          onFocus?.(e)
+        }}
+        onClick={(e) => {
+          watchErrors(e)
+          onClick?.(e)
+        }}
+        onSubmitCapture={(e) => {
+          watchErrors(e)
+          onSubmitCapture?.(e)
+        }}
         className={cn(
-          "glass-chrome fixed z-50 flex flex-col gap-4 overflow-hidden text-sm text-label-1 scroll-pb-24 [&>*]:scroll-pb-24 transition-[translate,opacity] duration-(--spring-sheet-ms) ease-(--spring-sheet) data-ending-style:opacity-0 data-ending-style:duration-(--dur-fast) data-ending-style:ease-(--ease-in) data-starting-style:opacity-0 data-[side=bottom]:inset-x-2 data-[side=bottom]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] data-[side=bottom]:h-auto max-sm:data-[side=bottom]:inset-x-0 max-sm:data-[side=bottom]:bottom-[calc(var(--kb-inset,0px)+env(safe-area-inset-bottom,0px)-env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px)))] max-sm:data-[side=bottom]:[--mat-chrome:var(--mat-thick-solid)] max-sm:data-[side=bottom]:[--mat-chrome-filter:none] max-sm:data-[side=bottom]:rounded-b-none max-sm:data-[side=bottom]:border-b-[length:env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px))] max-sm:data-[side=bottom]:border-b-transparent data-[side=bottom]:max-h-[calc(100dvh-3rem-var(--kb-inset,0px))] data-[side=bottom]:rounded-3xl data-[side=bottom]:pt-2 data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=left]:inset-y-2 data-[side=left]:left-2 data-[side=left]:h-[calc(100%-1rem)] data-[side=left]:w-3/4 data-[side=left]:rounded-2xl data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-2 data-[side=right]:right-2 data-[side=right]:h-[calc(100%-1rem)] data-[side=right]:w-3/4 data-[side=right]:rounded-2xl data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-2 data-[side=top]:top-2 data-[side=top]:h-auto data-[side=top]:rounded-3xl data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
+          "glass-chrome fixed z-50 flex flex-col gap-4 overflow-hidden text-sm text-label-1 scroll-pb-24 [&>*]:scroll-pb-24 transition-[translate,scale,opacity] duration-(--spring-sheet-ms) ease-(--spring-sheet) data-ending-style:opacity-0 data-ending-style:duration-(--dur-fast) data-ending-style:ease-(--ease-in) data-starting-style:opacity-0 data-[side=bottom]:inset-x-2 data-[side=bottom]:mx-auto data-[side=bottom]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] data-[side=bottom]:h-auto max-sm:data-[side=bottom]:inset-x-0 max-sm:data-[side=bottom]:bottom-[calc(var(--kb-inset,0px)+env(safe-area-inset-bottom,0px)-env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px)))] max-sm:data-[side=bottom]:[--mat-chrome:var(--mat-thick-solid)] max-sm:data-[side=bottom]:[--mat-chrome-filter:none] max-sm:data-[side=bottom]:rounded-b-none max-sm:data-[side=bottom]:border-b-[length:env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px))] max-sm:data-[side=bottom]:border-b-transparent data-[side=bottom]:max-h-[calc(100dvh-3rem-var(--kb-inset,0px))] data-[side=bottom]:rounded-3xl data-[side=bottom]:pt-2 data-[side=bottom]:origin-bottom data-[side=bottom]:data-ending-style:scale-y-[0.96] data-[side=bottom]:data-starting-style:scale-y-[0.96] data-[side=left]:inset-y-2 data-[side=left]:left-2 data-[side=left]:h-[calc(100%-1rem)] data-[side=left]:w-3/4 data-[side=left]:rounded-2xl data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-2 data-[side=right]:right-2 data-[side=right]:h-[calc(100%-1rem)] data-[side=right]:w-3/4 data-[side=right]:rounded-2xl data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-2 data-[side=top]:top-2 data-[side=top]:h-auto data-[side=top]:rounded-3xl data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
           className
         )}
         {...props}
       >
-        {side === "bottom" ? (
-          <>
-            <div aria-hidden data-slot="sheet-grabber" {...grab} className="relative mx-auto h-1 w-9 shrink-0 cursor-grab touch-none rounded-full bg-fill-1 after:absolute after:-inset-x-20 after:-inset-y-5 after:content-['']" />
-            <SheetPrimitive.Close ref={closeRef} hidden tabIndex={-1} aria-hidden data-slot="sheet-drag-close" />
-          </>
-        ) : null}
-        {children}
+        {side === "bottom" ? <SheetGrabber popupRef={popupRef} /> : null}
+        <LastShown>{children}</LastShown>
         <KeyboardClearance />
         {showCloseButton && (
           <SheetPrimitive.Close
@@ -182,9 +221,14 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
+function SheetFooter({ className, ...props }: Omit<React.ComponentProps<"div">, "ref">) {
+  const ref = React.useRef<HTMLDivElement>(null)
+  useFooterLift(ref)
+  const pressOnce = usePressOnce() // a confirm that is double pressed counts once (press-once.ts)
   return (
     <div
+      ref={ref}
+      onClickCapture={pressOnce}
       data-slot="sheet-footer"
       className={cn("mt-auto flex flex-col gap-2 p-4 hairline-t", className)}
       {...props}
@@ -212,7 +256,7 @@ function SheetDescription({
   return (
     <SheetPrimitive.Description
       data-slot="sheet-description"
-      className={cn("type-callout leading-[18px] text-label-2", className)}
+      className={cn("type-callout leading-[1.125rem] text-label-2", className)}
       {...props}
     />
   )

@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { FieldSize } from "@/components/ui/field-styles";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { TINT_ONLY_BELOW_LG } from "@/components/shell/blur-budget";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
 
@@ -20,15 +21,23 @@ import { useT } from "@/lib/i18n/provider";
  *  above the tab bar (MOBILE.md M-05: the primary action of /admin/users, /admin/roles, /admin/departments, /admin/audit
  *  stays in thumb reach while the list scrolls), the same pattern as find-room's "Ara" and My bookings' bulk cancel.
  *  globals.css pads the shell's <main> for it (`main:has([data-slot="page-actions"])`). Round 2 sweeper 3. */
-export const pageActionsCapsule =
-  "flex flex-wrap items-center gap-2 max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)] max-lg:z-20 max-lg:justify-end max-lg:rounded-2xl max-lg:glass-chrome max-lg:p-1.5 max-lg:shadow-elev-2";
+/*  GLISSE-6: it is as wide as its buttons, at the thumb's side (an empty full-width plate covered a row of the page), solid
+ *  (no page text behind its labels, no third blur pass) and round around its pills (24 = 44 / 2 + the 6 px padding, less
+ *  the squircle factor). */
+export const pageActionsCapsule = cn(
+  "flex flex-wrap items-center gap-2 max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)] max-lg:z-20 max-lg:ml-auto max-lg:w-fit max-lg:justify-end max-lg:rounded-3xl max-lg:glass-chrome max-lg:p-1.5 max-lg:shadow-elev-2",
+  // 150 % text and more: the 44 px target stays 44 px (it is 2.75rem), the words grow in it; two rows of 88 px covered the page
+  "max-[18rem]:[&_[data-slot=button]]:min-h-[44px] max-[18rem]:p-2 max-[18rem]:gap-2",
+  TINT_ONLY_BELOW_LG,
+);
 
 export function PageTitle({ title, subtitle, actions, className }: { title: string; subtitle?: ReactNode; actions?: ReactNode; className?: string }) {
   return (
     <header className={cn("mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
         <h1 className="type-title-1 text-label-1 lg:type-large-title">{title}</h1>
-        {subtitle ? <p className="mt-1 type-callout text-label-2">{subtitle}</p> : null}
+        {/* a div, like PageHeader: /admin/ops puts a status pill in it, and a div inside a p is invalid */}
+        {subtitle ? <div data-slot="page-lead" className="mt-1 type-callout text-label-2 [overflow-wrap:anywhere]">{subtitle}</div> : null}
       </div>
       {actions ? (
         <div data-slot="page-actions" className={pageActionsCapsule}>
@@ -41,7 +50,7 @@ export function PageTitle({ title, subtitle, actions, className }: { title: stri
 
 export function SectionTitle({ children, actions, id }: { children: ReactNode; actions?: ReactNode; id?: string }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
+    <div className="mb-3 flex items-center justify-between gap-3 max-[18rem]:flex-wrap">
       <h2 id={id} className="type-title-3 text-label-1">
         {children}
       </h2>
@@ -75,7 +84,7 @@ export function Field({ label, hint, error, children, htmlFor, className }: { la
       </label>
       {children}
       {error ? (
-        <p className="type-footnote text-status-infeasible-fg" role="alert">
+        <p id={htmlFor ? `${htmlFor}-error` : undefined} className="type-footnote text-status-infeasible-fg" role="alert">
           {error}
         </p>
       ) : hint ? (
@@ -102,10 +111,11 @@ export function Alert({ testId, ...props }: ComponentProps<typeof UiAlert> & { t
   return <UiAlert data-testid={testId} {...props} />;
 }
 
+/** `data-settling`: in a SettleStack nothing is painted below it until its content is there (FL-R20-ADM-003). */
 export function Loading({ label, className }: { label?: string; className?: string }) {
   const t = useT();
   return (
-    <p className={cn("flex items-center gap-2 py-6 type-callout text-label-2", className)} role="status">
+    <p data-settling className={cn("flex items-center gap-2 py-6 type-callout text-label-2", className)} role="status">
       <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
       {label ?? t("crbs.common.loading")}
     </p>
@@ -147,7 +157,7 @@ export function ConfirmDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t("crbs.common.cancel")}
           </Button>
-          <Button variant={destructive ? "destructive" : "default"} onClick={onConfirm} disabled={busy} aria-busy={busy || undefined}>
+          <Button variant={destructive ? "destructive" : "default"} onClick={onConfirm} busy={busy}>
             <BusyLabel busy={!!busy} label={t("busy.working")}>
             {confirmLabel}</BusyLabel>
           </Button>
@@ -173,17 +183,5 @@ export function LimitInput({ value, onChange, label, id, placeholder }: { value:
       // 13ch: "Unlimited" / "Sınırsız" placeholders fit (UI/UX review: "Unlimitec")
       className="w-[13ch] tnum"
     />
-  );
-}
-
-/** Whether the shell (sidebar, ⌘K) should show the item; also used by AdminGate. */
-export function NoAccess({ title, body }: { title: string; body: string }) {
-  return (
-    <section aria-labelledby="no-access" className="max-w-xl py-10">
-      <h1 id="no-access" className="type-title-2 text-label-1">
-        {title}
-      </h1>
-      <p className="mt-2 type-body text-label-2">{body}</p>
-    </section>
   );
 }

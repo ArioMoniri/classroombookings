@@ -118,7 +118,7 @@ describe("MyChannels (Profile › Bağlı kanallar)", () => {
     expect(screen.getByTestId("linked-telegram")).toHaveTextContent("@ayse");
     expect(screen.getByTestId("linked-telegram")).toHaveTextContent("Etkin");
     expect(screen.getByTestId("linker-whatsapp")).toBeInTheDocument();
-    expect(screen.getByText(/bölümünüz için henüz kanal tanımlanmadı/)).toBeInTheDocument();
+    expect(screen.getByText(/henüz bir bölüm kanalı tanımlanmadı/)).toBeInTheDocument();
   });
 
   it("WhatsApp needs the institution-naming opt-in before a code is sent", async () => {
@@ -230,13 +230,13 @@ describe("Users identity cells", () => {
             daysLeft: 27,
             expiredAt: null,
           }}
-          inviterName="Fatih Demir"
+          inviterName="Behçet Orak"
         />
         <MethodCell m="microsoftInvite" />
       </>,
     );
     expect(screen.getByTestId("identity-status")).toHaveTextContent("Davet bekliyor");
-    expect(screen.getByTestId("identity-status")).toHaveTextContent("27 gün kaldı · Fatih Demir");
+    expect(screen.getByTestId("identity-status")).toHaveTextContent("27 gün kaldı · Behçet Orak");
     expect(screen.getByTestId("identity-method")).toHaveTextContent("Microsoft · davet");
     expect(screen.getByTestId("microsoft-logo")).toBeInTheDocument();
   });

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Loading } from "@/components/admin/kit";
-import { calendarExportApi, calendarExportKeys, useExportOptions, useRefreshCalendar, useSubscriptions, type PushChannel, type Subscription, type SubscriptionCreated, type ScopeKind, type SubscriptionsOut } from "@/lib/api/calendar-export";
+import { SCOPE_KINDS, calendarExportApi, calendarExportKeys, useExportOptions, useRefreshCalendar, useSubscriptions, type PushChannel, type Subscription, type SubscriptionCreated, type ScopeKind, type SubscriptionsOut } from "@/lib/api/calendar-export";
 import { errorText, wave1Error } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
 import { RETURN_PATH, legacyProviders, manageRows, nextFocus, pushAccounts, pushScope, relativeWhen } from "./model";
@@ -27,6 +27,8 @@ function rowTitle(r: Subscription, t: T, locale: string): string {
   // the backend names the scope itself ("Psikoloji bölümünün dersleri"); the sheet's words otherwise
   const own = locale === "tr" ? r.scope_label : (r.scope_label_en ?? null);
   if (own && r.scope_kind === "department_classes") return own;
+  // a link of a kind the sheet has no words for goes by the backend's name, never by a raw key (#213)
+  if (!r.scope_kind || !(SCOPE_KINDS as readonly string[]).includes(r.scope_kind)) return own ?? r.scope_label ?? t("calendarExport.scope.every");
   return scopeName(r.scope_kind, t, r.scope_kind === "department_classes" ? r.scope_label : null);
 }
 
@@ -195,7 +197,7 @@ export function CalendarExportManage({ fallbackFocus }: { fallbackFocus: RefObje
             <Button variant="ghost" onClick={() => setConfirm(null)} disabled={busy !== null}>
               {t("crbs.common.cancel")}
             </Button>
-            <Button variant="destructive" onClick={() => confirm && void remove(confirm)} disabled={busy !== null} aria-busy={busy?.startsWith("remove-") || undefined} data-testid="cal-remove-confirm">
+            <Button variant="destructive" onClick={() => confirm && void remove(confirm)} disabled={busy !== null} busy={!!busy?.startsWith("remove-")} data-testid="cal-remove-confirm">
               <BusyLabel busy={!!busy?.startsWith("remove-")} label={t("busy.deleting")}>
                 {t("calendarExport.manage.remove")}
               </BusyLabel>
@@ -213,7 +215,7 @@ export function CalendarExportManage({ fallbackFocus }: { fallbackFocus: RefObje
             <Button variant="ghost" onClick={() => setConfirmRotate(null)} disabled={busy !== null}>
               {t("crbs.common.cancel")}
             </Button>
-            <Button onClick={() => confirmRotate && void rotate(confirmRotate)} disabled={busy !== null} aria-busy={busy?.startsWith("rotate-") || undefined} data-testid="cal-rotate-confirm">
+            <Button onClick={() => confirmRotate && void rotate(confirmRotate)} disabled={busy !== null} busy={!!busy?.startsWith("rotate-")} data-testid="cal-rotate-confirm">
               <BusyLabel busy={!!busy?.startsWith("rotate-")} label={t("busy.working")}>
                 {t("calendarExport.manage.rotate")}
               </BusyLabel>
@@ -301,7 +303,7 @@ function Account({ p, legacy, busy, onReconnect, onDisconnected }: { p: PushChan
             <Button variant="ghost" onClick={() => setAsking(false)} disabled={working}>
               {t("crbs.common.cancel")}
             </Button>
-            <Button variant="destructive" onClick={() => void disconnect()} disabled={working} aria-busy={working || undefined} data-testid={`cal-disconnect-confirm-${p.provider}`}>
+            <Button variant="destructive" onClick={() => void disconnect()} busy={working} data-testid={`cal-disconnect-confirm-${p.provider}`}>
               <BusyLabel busy={working} label={t("busy.working")}>
                 {t("calendarExport.manage.disconnect")}
               </BusyLabel>

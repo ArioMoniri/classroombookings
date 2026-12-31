@@ -35,15 +35,18 @@ E, T, J, N, G = "event", "tracked", "job", "none", "gap"
 DECISIONS: dict[str, tuple[str, str]] = {
     # approvals (P1)
     "POST /api/v1/approvals/groups/{group_id}/decide": (E, "app.services.approvals"),
+    "POST /api/v1/approvals/groups/{group_id}/withdraw": (E, "app.services.approvals"),
     "POST /api/v1/approvals/sweep": (E, "app.services.approvals"),
     "PUT /api/v1/approvals/approvers/{user_id}": (E, "app.services.approvals"),
     "POST /api/v1/approvals/{request_id}/decide": (E, "app.services.approvals"),
     "POST /api/v1/approvals/{request_id}/withdraw": (E, "app.services.approvals"),
+    "POST /api/v1/approvals/{request_id}/request-suggestion": (E, "app.services.bookings"),
     "POST /api/v1/approval-rules": (E, "app.api.v1.approvals"),
     "PUT /api/v1/approval-rules/{rule_id}": (E, "app.api.v1.approvals"),
     "DELETE /api/v1/approval-rules/{rule_id}": (E, "app.api.v1.approvals"),
     "POST /api/v1/me/notifications/read": (N, "the user's own in-app notifications"),
     "PUT /api/v1/me/notification-preferences": (T, "Setting (user.<id>.notification_prefs)"),
+    "POST /api/v1/mail/off/{token}": (E, "app.services.mail_links"),
     # audit (P7)
     "POST /api/v1/audit/{event_id}/undo": (E, "app.services.bookings_undo"),
     # auth
@@ -140,6 +143,9 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/bookings/multi": (N, "the caller's selection draft"),
     "DELETE /api/v1/bookings/multi/{mb_id}": (N, "the caller's selection draft"),
     "POST /api/v1/bookings/multi/{mb_id}/create": (E, "app.services.bookings"),
+    "POST /api/v1/bookings/waits": (N, "the caller's own waiting-list row; no booking is made"),
+    "DELETE /api/v1/bookings/waits/{wait_id}": (N, "the caller's own waiting-list row"),
+    "POST /api/v1/bookings/waits/{wait_id}/take": (E, "app.services.bookings"),
     "POST /api/v1/bookings/feed/token": (N, "the caller's own calendar link (stored hashed)"),
     "PUT /api/v1/bookings/{booking_id}": (E, "app.services.bookings"),
     "POST /api/v1/bookings/{booking_id}/cancel": (E, "app.services.bookings"),
@@ -210,6 +216,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/departments": (T, "Program"),
     "PUT /api/v1/departments/{dep_id}": (T, "Program"),
     "DELETE /api/v1/departments/{dep_id}": (T, "Program"),
+    "POST /api/v1/departments/{dep_id}/merge": (E, "app.services.department_merge"),
     "POST /api/v1/holidays": (T, "Holiday"),
     "PUT /api/v1/holidays/{holiday_id}": (T, "Holiday"),
     "DELETE /api/v1/holidays/{holiday_id}": (T, "Holiday"),
@@ -220,6 +227,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/imports/crbs": (J, "import_jobs"),
     # RF-06: apply a previewed import (dry_run); the job records who, the finished import writes import.run
     "POST /api/v1/imports/{job_id}/apply": (J, "import_jobs (created_by, preview_of) + import.run"),
+    "POST /api/v1/imports/{job_id}/undo": (E, "app.services.import_undo"),
     # RF-09: the period grid (clock times of P1-P18)
     "PUT /api/v1/period-grid": (E, "app.services.period_grid"),
     "DELETE /api/v1/period-grid": (E, "app.services.period_grid"),
@@ -236,6 +244,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     # moderation (P19-M1..M3)
     "PUT /api/v1/moderation/sections/{section_id}/priority": (E, "app.services.moderation"),
     "PUT /api/v1/moderation/requests/{request_id}/priority": (E, "app.services.moderation"),
+    "POST /api/v1/moderation/priorities/bulk": (E, "app.services.moderation"),
     "POST /api/v1/terms/{term_id}/moderation/resolve": (E, "app.services.moderation"),
     "PUT /api/v1/moderation/matchings/{request_id}": (E, "app.services.moderation"),
     # P19 backend gaps: person / programme priority (person.priority, program.priority with the term)
@@ -332,6 +341,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/runs/{run_id}/assignments/{aid}/move-preview": (N, "dry run"),
     "POST /api/v1/runs/{run_id}/assignments/restore": (E, "app.services.planning_audit"),
     "POST /api/v1/runs/{run_id}/assignments/bulk-lock": (E, "app.services.planning_audit"),
+    "POST /api/v1/runs/{run_id}/board-links": (E, "app.services.board_links"),
     "POST /api/v1/runs/{run_id}/assignments/{aid}/explain": (N, "explanation text"),
     # settings, studio (importer agent), terms
     "PUT /api/v1/settings": (T, "Setting (secrets redacted)"),
@@ -351,6 +361,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/terms/{term_id}/elicit": (N, "AI proposals, nothing written"),
     "POST /api/v1/terms/{term_id}/elicit/accept": (J, "ai_proposal_decisions + constraints.source_ref (AI agent)"),
     "POST /api/v1/terms/{term_id}/preferences/upload": (N, "AI proposals, nothing written"),
+    "POST /api/v1/terms/{term_id}/venue-requests/unclear/read": (N, "AI proposals, nothing written"),
     "PUT /api/v1/ai/policy": (E, "app.ai.policy"),
     "PUT /api/v1/terms/{term_id}/studio": (E, "app.api.v1.studio"),
     "POST /api/v1/terms/{term_id}/studio/precheck": (N, "computes the pre-check"),
@@ -388,10 +399,12 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/bookings/conflicts/{run_id}/apply": (E, "app.services.booking_conflicts"),
     "POST /api/v1/bookings/conflicts/{run_id}/auto": (N, "a dry-run suggestion; nothing changes"),
     "POST /api/v1/bookings/conflicts/{run_id}/detect": (E, "app.services.booking_conflicts"),
+    "POST /api/v1/bookings/conflicts/mine/accept": (E, "app.services.booking_conflicts"),
     # V2 public day view: the switch records the KVKK sign-off (public_schedule.settings)
     "PUT /api/v1/public-schedule/admin/settings": (E, "app.services.public_schedule"),
     # A4 KVKK: notices, consents, data-subject requests, retention (kvkk.* audit actions)
     "POST /api/v1/me/privacy/ack": (E, "app.services.kvkk"),
+    "POST /api/v1/me/privacy/later": (N, "the caller's own reminder; the acknowledgement itself is audited"),
     "POST /api/v1/me/consents/{purpose}": (E, "app.services.kvkk"),
     "DELETE /api/v1/me/consents/{purpose}": (E, "app.services.kvkk"),
     "POST /api/v1/me/data-requests": (E, "app.services.kvkk"),
@@ -407,6 +420,7 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/invigilation/pool": (E, "app.services.invigilation"),
     "PUT /api/v1/invigilation/pool/{member_id}": (E, "app.services.invigilation"),
     "DELETE /api/v1/invigilation/pool/{member_id}": (E, "app.services.invigilation"),
+    "POST /api/v1/invigilation/unmatched/link": (E, "app.services.invigilation"),
     "POST /api/v1/invigilation/plans": (E, "app.services.invigilation"),
     "POST /api/v1/invigilation/plans/{plan_id}/rerun": (E, "app.services.invigilation"),
     "POST /api/v1/invigilation/plans/{plan_id}/activate": (E, "app.services.invigilation"),
@@ -487,6 +501,8 @@ DECISIONS: dict[str, tuple[str, str]] = {
     "POST /api/v1/helper/feedback": (N, "the person's own thumbs / note on an answer (helper_events, aggregates)"),
     "POST /api/v1/helper/events": (N, "client telemetry (nav_click / form_open / cancel), aggregates only"),
     "PUT /api/v1/ai/admin/helper": (E, "app.api.v1.ai_admin"),
+    # AI readiness (2026-12): one-click repairs write ai.routes / ai.helper / ai.provider audit events (app.ai.readiness)
+    "POST /api/v1/ai/admin/readiness/fix": (E, "app.ai.readiness"),
 }
 #: frozen: may only shrink (a closed gap moves to event / tracked)
 KNOWN_GAPS = frozenset(k for k, (cat, _) in DECISIONS.items() if cat == G)

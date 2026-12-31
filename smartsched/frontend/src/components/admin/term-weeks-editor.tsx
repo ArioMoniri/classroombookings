@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
+import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { refusalCode, serverMessage } from "@/lib/api/error-text";
 import { TERM_WEEK_KINDS, termWeeksApi, termWeeksKey, useTermWeeks, type TermWeek } from "@/lib/api/rf-admin";
@@ -23,6 +24,9 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
+import { addDays } from "@/components/bookings/date-format";
+import { useClosedDayQuestion } from "./holiday-impact";
 import { Field, Loading } from "./kit";
 
 const kindKey = (k: string): MessageKey | null => ((TERM_WEEK_KINDS as readonly string[]).includes(k) ? (`rf.weeks.kind.${k}` as MessageKey) : null);
@@ -87,6 +91,8 @@ function useWeeksWrite(termId: number) {
   return (next: (list: TermWeek[]) => TermWeek[]) => {
     qc.setQueryData<TermWeek[]>(termWeeksKey(termId), (list) => next(list ?? []));
     void qc.invalidateQueries({ queryKey: ["weeks", termId], predicate: (q) => q.queryKey[2] !== "admin" });
+    // a week that opens or closes changes the calendar, the booking days and what falls on a closed day
+    for (const queryKey of [["calendar-index"], ["calendar-heat"], ["me", "classes"], ["crbs", "grid"], ["crbs", "dates"], ["crbs", "mine"], ["crbs", "conflicts"]]) void qc.invalidateQueries({ queryKey });
   };
 }
 
@@ -95,12 +101,15 @@ function WeekRow({ termId, week }: { termId: number; week: TermWeek }) {
   const write = useWeeksWrite(termId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const question = useClosedDayQuestion();
   const id = useId();
   const change = async (kind: string) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
+      // ADM-001: a week that becomes a holiday says which bookings it covers first
+      if (kind === "HOLIDAY" && week.start_date && !(await question.ask({ termId, start: week.start_date, end: addDays(week.start_date, 6) }))) return;
       const out = await termWeeksApi.patch(termId, week.index, { kind });
       write((list) => list.map((w) => (w.index === out.index ? out : w)));
       const k = kindKey(out.kind);
@@ -119,6 +128,7 @@ function WeekRow({ termId, week }: { termId: number; week: TermWeek }) {
           <p className="type-callout font-medium text-label-1">{t("rf.weeks.week", { n: week.index })}</p>
           <p className="truncate type-footnote text-label-2">{[week.start_date ? formatDate(week.start_date, locale, { year: "numeric" }) : t("rf.weeks.noDate"), week.label].filter(Boolean).join(" · ")}</p>
         </div>
+        {week.no_sheet ? <Badge variant="outline">{t("rf.weeks.noSheet")}</Badge> : null}
         {week.edited ? <Badge variant="secondary">{t("rf.weeks.edited")}</Badge> : null}
         <NativeSelect
           className="w-40"
@@ -144,6 +154,7 @@ function WeekRow({ termId, week }: { termId: number; week: TermWeek }) {
           {error}
         </p>
       ) : null}
+      {question.dialog}
     </li>
   );
 }
@@ -158,6 +169,7 @@ function AddWeek({ termId, weeks }: { termId: number; weeks: TermWeek[] }) {
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; atIndex: boolean } | null>(null);
+  const question = useClosedDayQuestion();
   const id = useId();
   const num = Number(index);
   const valid = Number.isInteger(num) && num >= 1 && num <= 60;
@@ -165,6 +177,7 @@ function AddWeek({ termId, weeks }: { termId: number; weeks: TermWeek[] }) {
     setBusy(true);
     setError(null);
     try {
+      if (kind === "HOLIDAY" && start && !(await question.ask({ termId, start, end: addDays(start, 6) }))) return;
       // the whole calendar with the new week; the server refuses a number that is already taken
       const body = [...weeks.map((w) => ({ index: w.index, start_date: w.start_date, kind: w.kind, label: w.label })), { index: num, start_date: start || null, kind, label: label.trim() || null }];
       const out = await termWeeksApi.replace(termId, body);
@@ -176,7 +189,7 @@ function AddWeek({ termId, weeks }: { termId: number; weeks: TermWeek[] }) {
     } catch (e) {
       const atIndex = refusalCode(e) === "week_index_duplicate";
       setError({ message: serverMessage(e, locale) ?? t("glass.import.failed"), atIndex });
-      requestAnimationFrame(() => document.getElementById(atIndex ? `${id}-index` : `${id}-err`)?.focus());
+      focusWhenDrawn(() => document.getElementById(atIndex ? `${id}-index` : `${id}-err`));
     } finally {
       setBusy(false);
     }
@@ -200,7 +213,7 @@ function AddWeek({ termId, weeks }: { termId: number; weeks: TermWeek[] }) {
           ) : null}
         </Field>
         <Field label={t("rf.weeks.startDate")} htmlFor={`${id}-start`}>
-          <Input id={`${id}-start`} type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          <DateField id={`${id}-start`} value={start} onChange={setStart} data-testid="term-week-start" />
         </Field>
         <Field label={t("rf.weeks.kindLabel")} htmlFor={`${id}-kind`}>
           <NativeSelect id={`${id}-kind`} value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -227,6 +240,7 @@ function AddWeek({ termId, weeks }: { termId: number; weeks: TermWeek[] }) {
           </BusyLabel>
         </Button>
       </div>
+      {question.dialog}
     </form>
   );
 }

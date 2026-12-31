@@ -196,7 +196,10 @@ async def test_missing2_emails_use_overrides_and_date_patterns(env):  # noqa: F8
     )
     await c.put(
         "/api/v1/org/translations",
-        json=[{"language": "tr", "set": "email", "key": "booking_created.subject", "text": "Rezervasyon: {actor}"}],
+        # the on-behalf notice reads ``booking_created_for_you.*`` since #38 (PR #53); the override applies the same way
+        json=[
+            {"language": "tr", "set": "email", "key": "booking_created_for_you.subject", "text": "Rezervasyon: {what}"}
+        ],
         headers=env.admin,
     )
     tid, _ = await env.user("bildirim@uni.edu.tr", displayname="Gül Çelik")
@@ -207,7 +210,7 @@ async def test_missing2_emails_use_overrides_and_date_patterns(env):  # noqa: F8
         for o in (await c.get("/api/v1/booking-admin/outbox", headers=env.admin)).json()
         if o["kind"] == "booking_created"
     )
-    assert mail["subject"].startswith("Rezervasyon: ")
+    assert mail["subject"] == "Rezervasyon: A 101, Sal 17 Şub 1. ders"
     assert "Salı 17 Şubat 2026" in mail["body"] and "08:30" in mail["body"] and "A 101" in mail["body"]
 
 
@@ -308,7 +311,7 @@ async def test_ldap_rejection_does_not_fall_back_to_the_local_copy(env, monkeypa
     monkeypatch.setattr(FakeDirectory, "password", "doğru-parola")
     monkeypatch.setattr(FakeDirectory, "down", False)
     c = env.client
-    await env.user("yerel.hesap@uni.edu.tr", username="yerel.hesap", password="yerel-parola-1")
+    await env.user("yerel.hesap@uni.edu.tr", username="yerel.hesap", password="mavi-kapi-1234")
     cfg = {
         "enabled": True,
         "server": "ldap.uni.edu.tr",
@@ -331,7 +334,7 @@ async def test_ldap_rejection_does_not_fall_back_to_the_local_copy(env, monkeypa
     ).status_code == 200
     monkeypatch.setattr(FakeDirectory, "down", False)
     # local (non-directory) accounts still sign in with their own password
-    r = await c.post("/api/v1/auth/login", json={"username": "YEREL.HESAP", "password": "yerel-parola-1"})
+    r = await c.post("/api/v1/auth/login", json={"username": "YEREL.HESAP", "password": "mavi-kapi-1234"})
     assert r.status_code == 200, r.text
 
 
@@ -412,7 +415,7 @@ async def test_setup_users_cannot_grant_or_take_over_administrator_without_setup
     res = r.json()
     assert res["created"] == 1
     assert [x["status"] for x in res["results"]] == ["success", "forbidden"]
-    assert "setup.roles" in res["results"][1]["error"]
+    assert "the role Administrator" in res["results"][1]["error"]  # in words since #285
     # a Teacher row is refused too: it needs booking permissions the secretary does not hold
     r = await c.post(
         "/api/v1/users/import",
@@ -422,7 +425,7 @@ async def test_setup_users_cannot_grant_or_take_over_administrator_without_setup
     assert [x["status"] for x in r.json()["results"]] == ["forbidden"]
     r = await c.post(
         "/api/v1/users/import",
-        files={"file": ("users.csv", b"murat.kaya,Murat,Kaya,,parola-1234,,\n", "text/csv")},
+        files={"file": ("users.csv", b"ilgul.kepce,Ilgul,Kepce,,parola-1234,,\n", "text/csv")},
         data={"role_id": str(roles["ADMIN"]["id"])},
         headers=sekreter,
     )
@@ -459,7 +462,11 @@ async def test_missing6_installer_requirements_step(empty_client, tmp_path, monk
     monkeypatch.setattr(get_settings(), "upload_dir", str(blocker / "uploads"))
     out = (await c.get("/api/v1/org/setup/requirements")).json()
     assert out["ok"] is False and out["requirements"]["folder_uploads"]["status"] == "err"
-    body = {"org_name": "Acıbadem Üniversitesi", "admin_email": "kurulum@uni.edu.tr", "admin_password": "kurulum-1234"}
+    body = {
+        "org_name": "Acıbadem Üniversitesi",
+        "admin_email": "kurulum@uni.edu.tr",
+        "admin_password": "mavi-kapi-1234",
+    }
     r = await c.post("/api/v1/org/setup", json=body)
     assert r.status_code == 409 and "folder_uploads" in r.text
     assert (await c.get("/api/v1/org/public")).json()["setup_required"] is True
@@ -468,7 +475,7 @@ async def test_missing6_installer_requirements_step(empty_client, tmp_path, monk
     assert (await c.post("/api/v1/org/setup", json=body)).status_code == 201
     # once installed the report (versions, paths) is for administrators only
     assert (await c.get("/api/v1/org/setup/requirements")).status_code == 401
-    admin = await login(c, "kurulum@uni.edu.tr", "kurulum-1234")
+    admin = await login(c, "kurulum@uni.edu.tr", "mavi-kapi-1234")
     r = await c.get("/api/v1/org/setup/requirements", headers=admin)
     assert r.status_code == 200 and r.json()["setup_required"] is False
 
@@ -492,7 +499,7 @@ async def test_no_escalation_role_editors_cannot_grant_permissions_they_lack(env
     ok = await c.post("/api/v1/roles", json={"name": "Görüntüleyici", "permissions": ["room.view"]}, headers=rol_yon)
     assert ok.status_code == 201, ok.text
     r = await c.post("/api/v1/roles", json={"name": "Süper", "permissions": ["setup.settings"]}, headers=rol_yon)
-    assert r.status_code == 403 and "setup.settings" in r.json()["detail"]
+    assert r.status_code == 403 and "Manage organisation and general settings" in r.json()["detail"]
     # raising their own role, or any role, is refused
     r = await c.put(
         f"/api/v1/roles/{yonetici['id']}",

@@ -44,6 +44,6 @@ export default defineConfig({
           testTimeout: 30_000,
           hookTimeout: 30_000,
         }
-      : {}),
+      : { testTimeout: 15_000 }), // longer than two optional waits of src/test/setup.ts
   },
 });

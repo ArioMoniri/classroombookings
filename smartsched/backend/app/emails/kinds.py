@@ -29,6 +29,8 @@ class KindSpec:
     placeholders: tuple[str, ...] = ("name", "org")
     #: the panel path of the button when the sender gives only a relative link or none
     path: str | None = None
+    #: a second, quiet link under the button (text ``<kind>.link``): a panel path, never a token
+    link_path: str | None = None
     sender: str = "wired"
     owner: str = "W3-MAIL"
     #: the subject / intro of a wired send already passed through the translations (``bookings_i18n.text``), so the
@@ -55,11 +57,13 @@ class KindSpec:
             "heading": f"{self.kind}.heading",
             "status": f"{self.kind}.status",
             "after": f"{self.kind}.after",
+            "after_no_link": f"{self.kind}.after_no_link",
             "why": f"{self.kind}.why",
             "intro": self.intro_key or f"{self.kind}.intro",
             "cta": f"{self.kind}.cta",
             "preheader": f"{self.kind}.preheader",
             "note": f"{self.kind}.note",
+            "link": f"{self.kind}.link",
         }
 
 
@@ -123,7 +127,7 @@ KINDS: dict[str, KindSpec] = {
         ),
         _K(
             "room_owner_booking",
-            "Sorumlu olunan odaya rezervasyon",
+            "Sorumlu olunan dersliğe rezervasyon",
             "Booking in a room you look after",
             "Derslik sorumlusu",
             "The room owner",
@@ -214,6 +218,25 @@ KINDS: dict[str, KindSpec] = {
             path="/bookings/mine",
         ),
         _K(
+            "notification_digest",
+            "Günlük ya da haftalık özet",
+            "Daily or weekly digest",
+            "Özeti açan kişi",
+            "The person who switched the digest on",
+            placeholders=("bookings", "unread", "items"),
+            path="/my-bookings",
+        ),
+        _K(
+            "waitlist_offer",
+            "Beklenen derslik boşaldı",
+            "A room you wait for is free",
+            "Sıradaki kişi",
+            "The next person on the waiting list",
+            tone="success",
+            placeholders=("name", "room", "date", "start", "end", "until"),
+            path="/my-bookings",
+        ),
+        _K(
             "series_created",
             "Yinelenen rezervasyon oluşturuldu",
             "Recurring booking created",
@@ -286,6 +309,17 @@ KINDS: dict[str, KindSpec] = {
             "Academicians whose classes changed",
             placeholders=("term", "items"),
             path="/timetable",
+            link_path="/profile?calendar=1",  # CAL-12: opens the "Takvimime ekle" sheet (CAL-08)
+        ),
+        _K(
+            "booking_displaced",
+            "Rezervasyon programla çakıştı",
+            "Booking clashes with the timetable",
+            "Rezervasyonun sahibi",
+            "The person whose booking it is",
+            tone="warning",
+            placeholders=("items",),
+            path="/bookings/mine",
         ),
         _K(
             "booking_conflict_resolved",
@@ -458,6 +492,8 @@ _DESIGN: dict[str, dict[str, object]] = {
     "approval_withdrawn": {"enums": ("to",)},
     "booking_cancelled": {"enums": ("cause",)},
     "booking_reminder": {"enums": ("when",), "placeholders": ("name", "room", "date", "period", "start")},
+    "waitlist_offer": {"enums": ("action",)},
+    "notification_digest": {"enums": ("every",)},
     # RF-11: ``by=self`` when the owner made the series; ``to=approver`` for the approver who approved it
     "series_created": {"enums": ("by",), "placeholders": ("who", "room", "pattern", "count", "series_id", "items")},
     "series_changed": {"enums": ("to",), "placeholders": ("who", "room", "series_id", "change", "items")},
@@ -477,6 +513,7 @@ _DESIGN: dict[str, dict[str, object]] = {
     },
     "timetable_published": {"placeholders": ("term", "items")},
     "booking_conflict_resolved": {"placeholders": ("term", "items")},
+    "booking_displaced": {"placeholders": ("items",)},
     "smtp_test": {"footer": "plain"},
     # AU-B: security e-mails (NIST SP 800-63B-4 §4.6 account notifications) cannot be switched off
     "mfa_enabled": {"footer": "security"},

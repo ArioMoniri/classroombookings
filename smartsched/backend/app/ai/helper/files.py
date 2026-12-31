@@ -75,7 +75,7 @@ _LABEL = b"smartsched/helper/file/v1"
 _MAGIC = b"SSHF1"
 _EVIDENCE_LABELS = 6
 #: formats the importers read through ``workbook_for`` (``detect_kind`` runs on these only)
-_IMPORTER_TABULAR = frozenset({"xlsx", "xls", "ods", "csv"})
+_IMPORTER_TABULAR = frozenset({"xlsx", "xls", "ods", "csv", "html"})
 #: formats a text document comes in (rules memos): a rules text outranks the tables inside it
 _DOCUMENTS = frozenset({"docx", "txt", "eml", "pdf"})
 #: the import screen reads Excel only (``glass.import.onlyXlsx``); the room master also reads CSV / text
@@ -119,13 +119,13 @@ KINDS: dict[str, KindInfo] = {
         ("Sınav listesi", "Exam list"),
         ("sınav listesi", "an exam list"),
         (
-            "Sınav listesi, her dersin sınav tarihini, saatini ve salon talebini gösteren tablodur. İçe aktarınca önce "
-            "bir önizleme görürsünüz; hiçbir şey 'Uygula' demeden değişmez.",
+            "Sınav listesi, her dersin sınav tarihini, saatini ve derslik talebini gösteren tablodur. İçe aktarınca "
+            "önce bir önizleme görürsünüz; hiçbir şey 'Uygula' demeden değişmez.",
             "An exam list is the table with each course's exam date, time and room request. Importing shows a preview "
             "first; nothing changes until you press Apply.",
         ),
         (
-            "Sınav tarihleri ve salon talepleri sınav dönemine eklenir",
+            "Sınav tarihleri ve derslik talepleri sınav dönemine eklenir",
             "Adds exam dates and room requests to the exam period",
         ),
     ),
@@ -166,7 +166,7 @@ KINDS: dict[str, KindInfo] = {
         ("classroombookings yedeği", "classroombookings backup"),
         ("classroombookings yedeği", "a classroombookings backup"),
         (
-            "Bu, classroombookings veritabanının bir dökümüdür. İçe aktarınca salonlar, ders saatleri, haftalar ve "
+            "Bu, classroombookings veritabanının bir dökümüdür. İçe aktarınca derslikler, ders saatleri, haftalar ve "
             "rezervasyonlar SmartSched'e taşınır.",
             "This is a dump of a classroombookings database. Importing moves its rooms, periods, weeks and bookings "
             "into SmartSched.",
@@ -365,6 +365,7 @@ FORMAT_NAMES: dict[str, tuple[str, str]] = {
     "csv": ("CSV", "CSV"),
     "json": ("JSON", "JSON"),
     "xml": ("XML", "XML"),
+    "html": ("web sayfası", "web page"),
     "ics": ("takvim (ICS)", "calendar (ICS)"),
     "docx": ("Word", "Word"),
     "pdf": ("PDF", "PDF"),
@@ -539,7 +540,7 @@ def read_signals(name: str, data: bytes) -> Signals:
         rendered, titles = _render_xlsx_head(name, data)
     else:
         rendered = formats.render(data, name)
-        titles = [g.name for g in rendered.grids] if fmt in ("xls", "ods") else []
+        titles = [g.name for g in rendered.grids] if fmt in ("xls", "ods", "html") else []
     if fmt == "csv" and not rendered.grids and len(rendered.units) == 1:
         # a header-only CSV (a downloaded template): the council reads one line as text; it is the header row
         line = rendered.units[0].text

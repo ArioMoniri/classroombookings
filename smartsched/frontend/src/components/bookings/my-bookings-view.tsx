@@ -5,15 +5,19 @@
  * `system.export_bookings`, the CSV export. Wave 1 (P1): my approval requests with their timeline come first
  * (`?request=<id>` from the in-app notification opens one).
  */
-import { CalendarSync, Download, Repeat, Search, Trash2 } from "lucide-react";
+import { CalendarOff, CalendarSync, Download, Repeat, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useIsPhone } from "./use-is-phone";
 import {
+  crbsError,
+  downloadCsv,
   exportCsvUrl,
   useBookingContext,
   useBookingDates,
@@ -26,6 +30,7 @@ import { bookingCapabilities } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/provider";
 import { Field, Loading, PageTitle, SectionTitle, SelectField } from "@/components/admin/kit";
+import { DisplacedBookings } from "@/components/conflicts/displaced";
 import { MyRequests } from "@/components/approvals/my-requests";
 import { MyStats } from "@/components/profile/my-stats";
 import { useMyRequests } from "@/lib/api/wave1";
@@ -34,13 +39,22 @@ import { addDays } from "./date-format";
 import { BookingDetailSheet } from "./booking-detail-sheet";
 import { useDeepLinkedBooking } from "./deep-link";
 import { CalendarSyncPanel } from "./calendar-sync";
+import { MyWaits } from "./my-waits";
 import { CancelManyDialog } from "./cancel-many-dialog";
 import { RoomInfoSheet } from "./room-info-sheet";
 import { useBookingFormat, useProfileLanguage } from "./use-booking-format";
-import { focusRowAfterRemoval, groupBookings, rowIndexOf, rowSelectorsAfterRemoval } from "./my-bookings-model";
+import { bookedOnBehalfBy, focusRowAfterRemoval, groupBookings, rowIndexOf, rowSelectorsAfterRemoval } from "./my-bookings-model";
+export { bookedOnBehalfBy } from "./my-bookings-model";
 import { focusAfter } from "./focus-after";
 import { cancelReasonText } from "./cancel-reason";
+import { bookingErrorMessage } from "./booking-errors";
 import { BareButton } from "@/components/shell/bare-button";
+
+/** Focus is somewhere the user put it: not lost, not on the heading that held it, not in the confirm that is closing. */
+function movedOn(): boolean {
+  const a = document.activeElement;
+  return !!a && a !== document.body && a.id !== "mine-list" && !a.closest('[role="alertdialog"]');
+}
 
 type Tab = "upcoming" | "past" | "cancelled";
 
@@ -58,10 +72,11 @@ export function MyBookingsView() {
   const fmt = useBookingFormat();
   const me = useCrbsMe();
   const caps = bookingCapabilities(me.data?.permissions);
-  const today = useBookingDates({}).data?.today;
+  const dates = useBookingDates({});
+  const today = dates.data?.today;
   const [tab, setTab] = useState<Tab>("upcoming");
   const q = tab === "upcoming" ? { from: today, status: "BOOKED" as const } : tab === "past" ? { to: today ? addDays(today, -1) : undefined, status: "ALL" as const } : { status: "CANCELLED" as const };
-  const list = useMyBookings(q);
+  const list = useMyBookings(q, !dates.isPending); // "upcoming" and "past" need today first (#162)
   const owned = useOwnedRooms();
   const [detail, setDetail] = useState<number | null>(null);
   useDeepLinkedBooking(setDetail, list.data); // RF-11: an e-mail's ?booking=<id> or ?series=<id> opens its detail sheet
@@ -78,7 +93,7 @@ export function MyBookingsView() {
   // R3-S-05: after a cancel, focus the row that takes the cancelled row's place (or the heading), never <body>
   // the row index is taken when the row (or the bulk cancel) is opened: by the time the cancel's onSuccess runs, the
   // invalidated list may already have refetched without the row
-  const pendingFocus = useRef<{ index: number; ids: number[] } | null>(null);
+  const pendingFocus = useRef<{ index: number; ids: number[]; early: boolean } | null>(null);
   const openedIndex = useRef(0);
   const noteRows = (ids: number[]) => {
     openedIndex.current = ids.map(rowIndexOf).filter((i) => i >= 0).sort((a, b) => a - b)[0] ?? 0;
@@ -90,8 +105,8 @@ export function MyBookingsView() {
   // a tick, not the list: the cancel's callback closes over an older render, so the effect below decides with the
   // current list (it may already have refetched without the row)
   const [focusTick, setFocusTick] = useState(0);
-  const rememberRow = (ids: number[]) => {
-    pendingFocus.current = { index: openedIndex.current, ids };
+  const rememberRow = (ids: number[], early = false) => {
+    pendingFocus.current = { index: openedIndex.current, ids, early };
     setFocusTick((n) => n + 1);
   };
   useEffect(() => {
@@ -99,6 +114,8 @@ export function MyBookingsView() {
     if (!p || !list.data || list.isFetching) return;
     if (list.data.some((b) => p.ids.includes(b.id) && b.status !== "CANCELLED")) return; // not refetched yet
     pendingFocus.current = null;
+    // #43: the bulk cancel closes before the list has refetched; a user who has moved on meanwhile keeps her place
+    if (p.early && movedOn()) return;
     // after the sheet / dialog has closed (their exit returns focus to a trigger that is gone)
     placeFocus(p.index);
   }, [list.data, list.isFetching, focusTick]);
@@ -117,7 +134,9 @@ export function MyBookingsView() {
     });
 
   return (
-    <div className={cn("flex flex-col gap-8 pb-16", phone && selected.size > 0 && "pb-36")}>
+    // FLT R4 #92 (MOBILE.md M-05): below lg the header action is a capsule fixed above the tab bar; the page keeps room
+    // for it so the last card (Takvime eşitle) stays readable at rest; the bulk-cancel capsule is taller
+    <div className={cn("flex flex-col gap-8 pb-16 max-lg:pb-28", phone && selected.size > 0 && "max-lg:pb-36")}>
       <PageTitle
         title={t("crbs.mine.title")}
         actions={
@@ -129,6 +148,11 @@ export function MyBookingsView() {
       />
       {/* CH-11: etkin / bu dönem / açık talep tiles + "3 / 5 aktif rezervasyon hakkı kullanıldı" (no chart library) */}
       <MyStats />
+
+      <DisplacedBookings />
+
+      {/* W3E-23: full slots I wait for; a running offer is taken here */}
+      <MyWaits fmt={fmt} today={today} />
 
       <MyRequests fmt={fmt} />
 
@@ -157,13 +181,29 @@ export function MyBookingsView() {
               <Trash2 aria-hidden />
               {t("crbs.mine.cancelSelected", { n: selected.size })}
             </Button>
+          ) : !caps.exportBookings ? (
+            // FLT R4 #88 / PER-F22: every booker can take her own bookings as CSV (admins keep the all-bookings card below)
+            <OwnExportButton />
           ) : null}
         </div>
         <Card className="py-0">
-          {list.isLoading ? (
+          {list.isLoading || dates.isPending ? (
             <Loading className="px-4" />
           ) : rows.length === 0 ? (
-            <p className="px-4 py-6 type-callout text-label-2">{tab === "upcoming" ? t("crbs.mine.emptyUpcoming") : t("crbs.mine.empty")}</p>
+            // FLT R4 #90 (R04-USR-6): one sentence and one link to the grid, not a sentence that names the page as plain text
+            <EmptyState
+              size="sm"
+              className="px-4"
+              title={tab === "upcoming" ? t("crbs.mine.emptyUpcoming") : t("crbs.mine.empty")}
+              description={tab === "past" ? t("crbs.mine.emptyPastHint") : undefined}
+              actions={
+                // a real link (role link, not a button rendered as <a>): the grid is a page, and 44 px on touch (M-02)
+                <Link href="/bookings" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-coarse:min-h-11")} data-testid="mine-empty-link">
+                  {t("crbs.mine.openBookings")}
+                </Link>
+              }
+              data-testid={`mine-empty-${tab}`}
+            />
           ) : (
             <BookingList rows={rows} fmt={fmt} selectable={tab === "upcoming"} selected={selected} onToggle={toggle} onOpen={(id) => (noteRows([id]), setDetail(id))} onRoom={(id, date) => setRoomInfo({ id, date })} approverNote={approverNote} />
           )}
@@ -205,7 +245,7 @@ export function MyBookingsView() {
       {/* T-R2-11 (R2-S-04, MOBILE M-05): on a phone the bulk action is a capsule fixed above the tab bar, not a button at
           the top of the page that scrolls away */}
       {tab === "upcoming" && selected.size > 0 && phone ? (
-        <div className="fixed inset-x-4 bottom-[calc(var(--shell-bottom-h)+0.75rem)] z-20 flex items-center justify-between gap-3 rounded-2xl glass-chrome px-4 py-2 shadow-elev-2" data-testid="cancel-selected-capsule">
+        <div className="fixed inset-x-4 bottom-[calc(var(--shell-bottom-h)+0.75rem)] z-20 flex items-center justify-between gap-3 rounded-3xl glass-chrome [--mat-chrome-filter:none] [--mat-chrome:var(--mat-chrome-solid)] py-1.5 pr-1.5 pl-4 shadow-elev-2" data-testid="cancel-selected-capsule">
           <span className="type-callout text-label-1">{t("crbs.mine.selectedN", { n: selected.size })}</span>
           <Button variant="outline" className="text-status-infeasible-fg" onClick={() => (noteRows([...selected]), setCancelOpen(true))} data-testid="cancel-selected" data-tour="my-bookings-cancel">
             <Trash2 aria-hidden />
@@ -220,7 +260,9 @@ export function MyBookingsView() {
         open={cancelOpen}
         onOpenChange={setCancelOpen}
         onDone={() => {
-          rememberRow([...selected]);
+          rememberRow([...selected], true);
+          // the button that opened the dialog is gone: the list heading holds the focus until the list has refetched
+          focusAfter(["#mine-list"], 0);
           setSelected(new Set());
           setCancelOpen(false);
         }}
@@ -252,7 +294,7 @@ function BookingList({
   showUser?: boolean;
   approverNote?: (bookingId: number) => string | null;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // T-R2-13 (A-12): the periods of one submission on one day are one row ("C 303 · P7–P8 (13:30–15:00)")
   const groups = useMemo(() => groupBookings(rows), [rows]);
   return (
@@ -260,6 +302,7 @@ function BookingList({
       {groups.map((g) => {
         const b = g.first;
         const note = g.ids.map((id) => approverNote?.(id) ?? null).find((n) => n) ?? null;
+        const onBehalfBy = showUser ? null : bookedOnBehalfBy(b);
         const time = b.time_start ? (g.bookings.length > 1 && g.last.time_end ? `${fmt.time(b.time_start)}–${fmt.time(g.last.time_end)}` : fmt.time(b.time_start)) : null;
         const allSelected = g.ids.every((id) => selected?.has(id));
         return (
@@ -307,6 +350,19 @@ function BookingList({
                   {t("crbs.mine.approverNote", { note })}
                 </span>
               ) : null}
+              {/* ADM-001: the day was closed after the booking was made; it stands until somebody cancels it */}
+              {b.status !== "CANCELLED" && b.closed ? (
+                <span className="flex items-start gap-1 type-footnote font-medium text-status-warning-fg" data-testid={`mine-closed-${b.id}`}>
+                  <CalendarOff className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  <span>{t("closedDays.mine", { why: locale === "tr" ? b.closed.tr : b.closed.en })}</span>
+                </span>
+              ) : null}
+              {/* FLT R2 #39: a booking an admin made in your name says so (the same quiet slot as the approver note) */}
+              {onBehalfBy ? (
+                <span className="block type-footnote text-label-2" data-testid={`mine-on-behalf-${b.id}`}>
+                  {t("crbs.mine.onBehalf", { name: onBehalfBy })}
+                </span>
+              ) : null}
             </span>
             {b.status === "CANCELLED" ? <span className="shrink-0 type-footnote font-medium text-label-3">{t("crbs.status.cancelled")}</span> : b.status !== "BOOKED" ? <StatusPill status={b.status} /> : null}
           </div>
@@ -314,6 +370,30 @@ function BookingList({
         );
       })}
     </ul>
+  );
+}
+
+/** FLT R4 #88: "CSV indir" for the signed-in user's own bookings (`?mine=1`, backend #85). A fetch, not a plain link:
+ *  a refusal (403 before the permission lands, 404 before the backend deploys) shows the server's sentence, never a
+ *  fake success or a JSON page. 44 px on touch (M-02). */
+function OwnExportButton() {
+  const { t, locale } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      await downloadCsv(exportCsvUrl({ mine: true, lang: locale === "tr" ? "tr" : "en" }), "rezervasyonlarim.csv");
+    } catch (e) {
+      toast.error(bookingErrorMessage(crbsError(e), t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void run()} busy={busy} data-testid="export-csv" data-tour="bookings-export">
+      <Download aria-hidden />
+      {t("crbs.export.mine")}
+    </Button>
   );
 }
 

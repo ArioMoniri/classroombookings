@@ -190,6 +190,7 @@ export function scrubClient(text: string | undefined | null): string {
     .replace(/eyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]{6,}/g, "[token]")
     .replace(/(bearer|basic)\s+[\w.~+/=-]{8,}/gi, "$1 [token]")
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]")
+    .replace(/#token=[^\s&"')]*/g, "#token=[token]") // #444: the code of a password reset link
     .replace(/(https?:\/\/[^\s?#"']+|\/[\w./%-]*)\?[^\s"')]*/g, "$1?[query]");
 }
 
@@ -233,7 +234,7 @@ export function resetClientReporter(): void {
 }
 
 function describe(value: unknown): { message: string; kind?: string; stack?: string } {
-  if (value instanceof Error) return { message: value.message || value.name, kind: value.name, stack: value.stack };
+  if (value instanceof Error) return { message: ("raw" in value && typeof value.raw === "string" ? value.raw : value.message) || value.name, kind: value.name, stack: value.stack };
   if (value && typeof value === "object" && "name" in value && "message" in value) {
     const v = value as { name: unknown; message: unknown; stack?: unknown };
     return { message: String(v.message || v.name), kind: String(v.name), stack: typeof v.stack === "string" ? v.stack : undefined };

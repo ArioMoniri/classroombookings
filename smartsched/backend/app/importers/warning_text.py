@@ -58,6 +58,8 @@ CODE_LABELS: dict[str, tuple[str, str]] = {
     "room_retired": ("Kullanımdan kaldırılan derslik", "Room retired"),
     "bookings_moved": ("Birleştirilen dersliğe taşınan rezervasyon", "Booking moved into the merged room"),
     "bookings_in_retired_room": ("Kaldırılan derslikte kalan rezervasyon", "Booking left in a retired room"),
+    "room_row_refused": ("Alınamayan derslik satırı", "Room row not taken over"),
+    "room_name_changed": ("Kısaltılan ya da temizlenen derslik adı", "Room name shortened or cleaned"),
     "other": ("Diğer uyarılar", "Other warnings"),
 }
 
@@ -298,9 +300,40 @@ _RULES += [
             f"{m[2]}"
         ),
     ),
+    (
+        re.compile(r"^cannot read (?:merged )?room code (.+)$"),
+        "room_row_refused",
+        lambda m: f"Derslik kodu okunamadı: {_q(m[1])}. Satır alınmadı",
+    ),
+    (
+        re.compile(r"^not a yes/no value: (.+)$"),
+        "room_row_refused",
+        lambda m: f"Evet ya da hayır bekleniyordu: {_q(m[1])}. Satır alınmadı",
+    ),
+    (
+        re.compile(r"^not a non-negative integer: (.+)$"),
+        "room_row_refused",
+        lambda m: f"Kişi sayısı okunamadı: {_q(m[1])}. Satır alınmadı",
+    ),
+    (
+        re.compile(r"^floor (.+) is longer than 8 characters$"),
+        "room_row_refused",
+        lambda m: f"Kat en çok 8 karakter olabilir: {_q(m[1])}. Satır alınmadı",
+    ),
+    (
+        re.compile(r"^The building code (?:may have|starts with|cannot contain).*$"),
+        "room_row_refused",
+        lambda m: "Bina kodu kısa bir kod olmalı (en çok 16 karakter; harf ve rakam). Satır alınmadı",
+    ),
+    (
+        re.compile(r"^room (\S+): The room name .* Stored as (.+)$"),
+        "room_name_changed",
+        lambda m: f"{m[1]} dersliğinin adı en çok 64 karakter olabilir ve < > içeremez; “{_q(m[2])}” olarak alındı",
+    ),
 ]
 
-_ROW = re.compile(r"^row (\d+):\s*(.*)$", re.S)
+#: the workbook importers say "row 11: ...", the room list "line 11: ..."
+_ROW = re.compile(r"^(?:row|line) (\d+):\s*(.*)$", re.S)
 
 
 @dataclass(frozen=True)

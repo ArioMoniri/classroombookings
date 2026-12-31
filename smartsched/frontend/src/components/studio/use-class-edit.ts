@@ -14,9 +14,10 @@ import { useStudio } from "./studio-context";
 export const FIELD_GROUPS = {
   students: ["enrolment"],
   mode: ["mode"],
-  dayTime: ["day", "days", "start_period", "end_period", "flexible_day"],
+  dayTime: ["day", "days", "start_period", "end_period", "duration_periods", "flexible_day"],
   weeks: ["weeks"],
   rooms: ["requested_room_ids", "requested_building", "requested_tags"],
+  roomsNeeded: ["requested_room_count"], // exams
 } as const;
 export type FieldGroup = keyof typeof FIELD_GROUPS;
 
@@ -48,7 +49,7 @@ function inverse(row: ClassRow, patch: MeetingPatch): MeetingPatch {
 export function useClassEdit() {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const { termId, kind, store } = useStudio();
+  const { termId, kind, store, record } = useStudio();
   const key = sk.classes(termId, kind);
   const [warnings, setWarnings] = useState<Record<number, string[]>>({});
   const retry = useRef<((items: { id: number; patch: MeetingPatch }[]) => Promise<boolean>) | null>(null);
@@ -101,35 +102,35 @@ export function useClassEdit() {
     retry.current = send;
   }, [send]);
 
-  const edit = useCallback(
-    async (rows: ClassRow[], patch: MeetingPatch, label?: string) => {
-      const items = rows.map((r) => ({ id: r.id, patch }));
-      const undoItems = rows.map((r) => ({ id: r.id, patch: inverse(r, patch) }));
+  /** one change per class (a pasted column), saved and undone together */
+  const editMany = useCallback(
+    async (changes: { row: ClassRow; patch: MeetingPatch }[], label?: string) => {
+      const items = changes.map((c) => ({ id: c.row.id, patch: c.patch }));
+      const undoItems = changes.map((c) => ({ id: c.row.id, patch: inverse(c.row, c.patch) }));
       const ok = await send(items);
       if (ok)
-        store.getState().record({
-          label: label ?? t("studio.history.classEdited"),
-          undo: () => send(undoItems),
-          redo: () => send(items),
-        });
+        record(label ?? t("studio.history.classEdited"), [{ type: "classes", items: undoItems }], [{ type: "classes", items }], { undo: () => send(undoItems), redo: () => send(items) });
       return ok;
     },
-    [send, store, t],
+    [send, record, t],
   );
+  const edit = useCallback((rows: ClassRow[], patch: MeetingPatch, label?: string) => editMany(rows.map((row) => ({ row, patch })), label), [editMany]);
 
   const revert = useCallback(
     async (row: ClassRow, fields?: readonly string[]) => {
       const current = Object.fromEntries((fields ?? row.changed_fields.map((c) => c.field)).map((f) => [f, (row as unknown as Record<string, unknown>)[f]])) as MeetingPatch;
-      const fresh = await api.studio.revert(row.id, fields ? [...fields] : undefined);
+      const fresh = await api.studio.revert(row.kind, row.id, fields ? [...fields] : undefined);
       patchCache((rows) => rows.map((r) => (r.id === row.id ? fresh : r)));
-      store.getState().record({ label: t("studio.history.reverted"), undo: () => send([{ id: row.id, patch: current }]), redo: () => api.studio.revert(row.id, fields ? [...fields] : undefined).then((r) => patchCache((rows) => rows.map((x) => (x.id === r.id ? r : x)))) });
+      // an exam is not edited in this list, so there is no edit to put back
+      if (row.kind === "EXAM") return store.getState().touch();
+      record(t("studio.history.reverted"), [{ type: "classes", items: [{ id: row.id, patch: current }] }], null, { undo: () => send([{ id: row.id, patch: current }]), redo: () => api.studio.revert(row.kind, row.id, fields ? [...fields] : undefined).then((r) => patchCache((rows) => rows.map((x) => (x.id === r.id ? r : x)))) });
     },
-    [patchCache, send, store, t],
+    [patchCache, send, record, t],
   );
 
   const revertAll = useCallback(
     async (rows: ClassRow[]) => {
-      const fresh = await api.studio.revertMany(rows.map((r) => r.id));
+      const fresh = await api.studio.revertMany(rows[0]?.kind ?? "COURSE", rows.map((r) => r.id));
       const byId = new Map(fresh.map((r) => [r.id, r]));
       patchCache((list) => list.map((r) => byId.get(r.id) ?? r));
       store.getState().touch();
@@ -138,5 +139,5 @@ export function useClassEdit() {
     [patchCache, store, t],
   );
 
-  return { edit, revert, revertAll, warnings };
+  return { edit, editMany, revert, revertAll, warnings };
 }

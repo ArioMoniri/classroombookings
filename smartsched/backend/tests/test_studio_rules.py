@@ -31,7 +31,7 @@ async def _rule(b, **body):
 async def test_meta_weight_scale_and_templates(bahar):
     m = (await bahar.client.get("/api/v1/studio/meta", headers=bahar.planner)).json()
     assert (m["weight_scale"]["low"], m["weight_scale"]["normal"], m["weight_scale"]["high"]) == (2, 5, 8)
-    assert len(m["templates"]) == 14 and len({t["id"] for t in m["templates"]}) == 14
+    assert len(m["templates"]) == 18 and len({t["id"] for t in m["templates"]}) == 18
     kinds = {k["kind"] for k in m["catalog"]}
     assert all(t["kind"] in kinds and t["title"]["tr"] and t["sentence"]["en"] for t in m["templates"])
     waste = next(t for t in m["templates"] if t["kind"] == "min_capacity_waste")
@@ -239,7 +239,7 @@ async def test_presets_crud_and_apply(bahar):
     r = await c.post("/api/v1/presets", json=preset, headers=bahar.planner)
     assert r.status_code == 201, r.text
     pid = r.json()["id"]
-    assert r.json()["author"] == "Fatih Bey"
+    assert r.json()["author"] == "Behçet Bey"
     assert [p["id"] for p in (await c.get("/api/v1/presets", headers=bahar.admin)).json()] == [pid]  # university-wide
     r = await c.post(
         f"/api/v1/presets/{pid}/apply", json={"term_id": bahar.term_id, "dry_run": True}, headers=bahar.planner
@@ -317,6 +317,8 @@ async def test_mapping_fallback_without_ai_and_accept_with_source_ref(bahar):
     r = await c.post(url, files=files, data={"mapping": json.dumps(mapping)}, headers=h)
     assert r.status_code == 200, r.text
     out = r.json()
+    rows = out["source_rows"][0]
+    assert rows["header"] and [x["row"] for x in rows["rows"]] == sorted(x["row"] for x in rows["rows"])
     props = out["proposals"]
     assert [p["kind"] for p in props] == ["room_preference", "building_preference", "room_preference"]
     pref = props[0]

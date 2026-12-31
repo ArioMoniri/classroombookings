@@ -51,7 +51,7 @@ export function cardName(card: Pick<ConnectorCard, "name_tr" | "name_en">, local
   return locale === "tr" ? card.name_tr : card.name_en;
 }
 
-/** A card managed on another screen (only /admin/ai today) opens it instead of the setup sheet. */
+/** A card managed on another screen (/admin/ai, LDAP in /settings) opens it instead of the setup sheet. */
 export function isExternal(card: Pick<ConnectorCard, "setup_href">): boolean {
   return !card.setup_href.startsWith("/admin/integrations");
 }
@@ -110,7 +110,7 @@ export const ConnectorCardView = forwardRef<HTMLButtonElement, Props>(function C
       <BareButton
         ref={ref}
         onClick={() => onPrimary(card)}
-        className={cn("flex min-h-16 w-full items-center gap-3 rounded-2xl bg-(--mat-thick) px-3 py-2 text-left shadow-(--edge-control)", card.status === "error" && "ring-2 ring-status-infeasible-solid")}
+        className={cn("flex min-h-16 w-full items-center gap-3 rounded-2xl bg-(--mat-thick) px-3 py-2 text-left edge-hairline", card.status === "error" && "ring-2 ring-status-infeasible-solid")}
         data-status={card.status}
         data-testid={`connector-${card.key}`}
         aria-label={t("integrations.card.rowName", { name, status: statusWord })}
@@ -128,7 +128,7 @@ export const ConnectorCardView = forwardRef<HTMLButtonElement, Props>(function C
   const reason = !canEdit || !card.toggle ? null : card.toggle.enable_in_setup && !sw.checked ? t("integrations.switch.enableInSetup") : null;
   return (
     <article
-      className={cn("flex h-full flex-col gap-2 rounded-2xl bg-(--mat-thick) px-4 py-4 shadow-(--edge-control)", card.status === "error" && "ring-2 ring-status-infeasible-solid")}
+      className={cn("flex h-full flex-col gap-2 rounded-2xl bg-(--mat-thick) px-4 py-4 edge-hairline", card.status === "error" && "ring-2 ring-status-infeasible-solid")}
       data-testid={`connector-${card.key}`}
       data-status={card.status}
       aria-labelledby={headingId}
@@ -159,7 +159,7 @@ export const ConnectorCardView = forwardRef<HTMLButtonElement, Props>(function C
             size="md"
             variant={action === "setup" ? "default" : "outline"}
             onClick={() => onPrimary(card)}
-            aria-label={action === "open" ? t("integrations.card.openFor", { name, screen: t("integrations.screen.ai") }) : t(action === "setup" ? "integrations.card.setupFor" : "integrations.card.editFor", { name })}
+            aria-label={action === "open" ? t("integrations.card.openFor", { name, screen: t(card.setup_href.startsWith("/admin/ai") ? "integrations.screen.ai" : "integrations.screen.settings") }) : t(action === "setup" ? "integrations.card.setupFor" : "integrations.card.editFor", { name })}
             className="pointer-coarse:min-h-11"
             data-testid="connector-primary"
           >

@@ -6,13 +6,13 @@
  *
  * Ticks come from the server (`done` on GET /welcome); a tick announces "{öğe} tamamlandı" once (polite).
  */
-import { skipToken, useQuery } from "@tanstack/react-query";
 import { Check, ChevronRight } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { landOnHref } from "@/components/common/hash-landing";
 import { Button } from "@/components/ui/button";
-import { welcomeKeys, type WelcomeState, useWelcomeEvent } from "@/lib/api/welcome";
+import { type WelcomeState, useWelcomeCache, useWelcomeEvent } from "@/lib/api/welcome";
 import { useI18n } from "@/lib/i18n/provider";
 import { useReduce } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ import { useWelcomeStore } from "../welcome-store";
 
 /** The cached GET /welcome (the provider fetches it; these readers never trigger a call). */
 export function useWelcomeData(): WelcomeState | undefined {
-  return useQuery<WelcomeState>({ queryKey: welcomeKeys.state, queryFn: skipToken }).data;
+  return useWelcomeCache()?.data;
 }
 
 export function useChecklistModel(): ChecklistModel | null {
@@ -106,7 +106,10 @@ export function ChecklistRows({ model, onNavigate, phone }: { model: ChecklistMo
       <li key={i.key} className="flex items-center gap-1 not-last:edge-hairline-b" data-testid={`checklist-item-${i.key}`} data-done={i.done}>
         <Link
           href={i.href}
-          onClick={onNavigate}
+          onClick={() => {
+            onNavigate?.();
+            landOnHref(i.href);
+          }}
           aria-label={`${title}, ${state}`}
           className={cn("flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 outline-hidden hover:bg-fill-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--focus)", phone ? "min-h-16" : "min-h-[52px]")}
         >

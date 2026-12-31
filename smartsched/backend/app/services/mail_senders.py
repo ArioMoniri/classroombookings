@@ -40,7 +40,7 @@ import hmac
 import json
 import logging
 from collections.abc import Iterable, Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -59,7 +59,7 @@ from app.models import (
 )
 from app.models.booking import BOOKED
 from app.models.catalog import Room
-from app.services import audit, bookings_i18n
+from app.services import audit, bookings_i18n, slot_labels
 from app.services import bookings_events as legacy
 from app.services import events as domain
 from app.services.bookings_settings import get_user_value, get_value, set_user_value
@@ -140,10 +140,12 @@ async def _tz(session: AsyncSession) -> ZoneInfo:
         return ZoneInfo("Europe/Istanbul")
 
 
-def _period_label(fmt: bookings_i18n.Formatter, p: BookingPeriod | None) -> str:
+async def _period_label(session: AsyncSession, fmt: bookings_i18n.Formatter, p: BookingPeriod | None) -> str:
+    """``3. ders 10:10-10:50``: the slot's name as in every other message (:mod:`app.services.slot_labels`)."""
     if p is None:
         return ""
-    return f"{p.name} {fmt.time(p.time_start)}-{fmt.time(p.time_end)}".strip()
+    name = (await slot_labels.load(session)).name(p, fmt.language)
+    return f"{name} {fmt.time(p.time_start)}-{fmt.time(p.time_end)}".strip()
 
 
 def _who(u: User | None) -> str:
@@ -202,6 +204,9 @@ async def send_due_reminders(session: AsyncSession, now: datetime | None = None)
         .scalars()
         .all()
     )
+    from app.services import approvals
+    from app.services.mail_details import FACTS
+
     sent = 0
     for b, p in due:
         if reminder_key(b) in done:
@@ -223,11 +228,17 @@ async def send_due_reminders(session: AsyncSession, now: datetime | None = None)
             link=f"/bookings/mine?booking={b.id}",
             locale=lang,
             booking_id=b.id,
-            data={"booking_ids": [b.id], "room_id": b.room_id, "date": b.date.isoformat(), "lead_hours": lead},
+            data={
+                "booking_ids": [b.id],
+                "room_id": b.room_id,
+                "date": b.date.isoformat(),
+                "lead_hours": lead,
+                **{k: v for k, v in (await approvals.summary(session, room, [b], lang))[1].items() if k in FACTS},
+            },
             when=when,
             room=room.display_name,
             date=fmt.long(b.date),
-            period=_period_label(fmt, p),
+            period=await _period_label(session, fmt, p),
             start=fmt.time(p.time_start),
         )
         sent += _delivered_any(out)
@@ -265,7 +276,7 @@ async def series_created(session: AsyncSession, payload: dict[str, Any]) -> None
     lang = await _lang(session, owner)
     first = min(rows, key=lambda b: (b.date, b.start_period))
     weekday = bookings_i18n.format_pattern(first.date, "EEEE", lang)
-    pname = period.name if period else ""
+    pname = (await slot_labels.load(session)).name(period, lang) or (f"{period.time_start:%H:%M}" if period else "")
     pattern = f"her {weekday} {pname}" if lang == "tr" else f"every {weekday} {pname}"
     await send(
         session,
@@ -316,7 +327,7 @@ _CHANGE = {
 
 
 async def _describe_change(session: AsyncSession, lang: str, items: Sequence[domain.Item]) -> str:
-    """``saat P3 yerine P4 (11:00-11:50); not "Laboratuvar" oldu`` from the audited before / after snapshots."""
+    """``saat 3. ders yerine 4. ders (11:00-11:50); not "Laboratuvar" oldu`` from the audited snapshots."""
     words = _CHANGE["tr" if lang == "tr" else "en"]
     fmt = await bookings_i18n.formatter(session, lang)
     parts: list[str] = []
@@ -339,12 +350,15 @@ async def _describe_change(session: AsyncSession, lang: str, items: Sequence[dom
             rn = await session.get(Room, new) if new else None
             parts.append(words[field].format(old=ro.display_name if ro else "-", new=rn.display_name if rn else "-"))
         elif field == "date":
-            parts.append(words[field].format(old=_dmy(old), new=_dmy(new)))
+            parts.append(words[field].format(old=_dmy(old, lang), new=_dmy(new, lang)))
         elif field == "period_id":
             po = await session.get(BookingPeriod, old) if old else None
             pn = await session.get(BookingPeriod, new) if new else None
-            new_label = f"{pn.name} ({fmt.time(pn.time_start)}-{fmt.time(pn.time_end)})" if pn else "-"
-            parts.append(words[field].format(old=po.name if po else "-", new=new_label))
+            names = await slot_labels.load(session)
+            times = f"{fmt.time(pn.time_start)}-{fmt.time(pn.time_end)}" if pn else "-"
+            new_name = names.name(pn, fmt.language)
+            old_name = names.name(po, fmt.language) or (fmt.time(po.time_start) if po else "-")
+            parts.append(words[field].format(old=old_name, new=f"{new_name} ({times})" if new_name else times))
         elif field == "user_id":
             u = await session.get(User, new) if new else None
             parts.append(words[field].format(new=_who(u) if u else "-"))
@@ -359,11 +373,14 @@ def _one_line(value: Any) -> str:
     return " ".join(clean(value).split())
 
 
-def _dmy(value: Any) -> str:
+def _dmy(value: Any, lang: str) -> str:
+    from app.services.channels.text import day_label
+
     text = str(value or "")
-    if len(text) >= 10 and text[4] == "-" and text[7] == "-":
-        return f"{text[8:10]}.{text[5:7]}.{text[0:4]}"
-    return text or "-"
+    try:
+        return day_label(date.fromisoformat(text[:10]), lang)
+    except ValueError:
+        return text or "-"
 
 
 async def _series_approvers(session: AsyncSession, series_id: int) -> list[int]:
@@ -470,7 +487,9 @@ async def approval_submitted(session: AsyncSession, entries: Sequence[tuple[Any,
     by_room: dict[int, tuple[Room, list[Booking]]] = {}
     for _r, rm, rows, _u in entries:
         by_room.setdefault(rm.id, (rm, []))[1].extend(rows)
-    what = "; ".join([(await approvals.summary(session, rm, rows))[0] for rm, rows in by_room.values()])
+    lang = await _lang(session, requester)
+    parts = [await approvals.summary(session, rm, rows, lang) for rm, rows in by_room.values()]
+    what = "; ".join(p[0] for p in parts)
     ids = sorted(e[0].id for e in entries)
     first = min((b for e in entries for b in e[2]), key=lambda b: (b.date, b.start_period))
     gid = approvals._group_of(req, first)
@@ -479,7 +498,6 @@ async def approval_submitted(session: AsyncSession, entries: Sequence[tuple[Any,
         key = f"approval_group:{gid}:submitted:{digest}"
     else:
         key = f"approval_request:{req.id}:submitted"
-    lang = await _lang(session, requester)
     held = first.held_until
     fmt = await bookings_i18n.formatter(session, lang)
     ctx: dict[str, Any] = {"what": what}
@@ -496,6 +514,7 @@ async def approval_submitted(session: AsyncSession, entries: Sequence[tuple[Any,
         booking_id=first.id,
         request_id=req.id,
         data={
+            **({k: parts[0][1][k] for k in ("room", "dates", "periods")} if len(parts) == 1 else {}),
             "request_id": req.id,
             "request_ids": ids,
             "series_id": req.series_id,

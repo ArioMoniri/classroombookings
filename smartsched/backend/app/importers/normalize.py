@@ -5,11 +5,13 @@ Everything here is side-effect free and DB-agnostic so it can be unit-tested on 
 
 from __future__ import annotations
 
+import copy
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
+from functools import lru_cache
 from typing import Any
 
 # ---------------------------------------------------------------------------
@@ -734,7 +736,7 @@ def parse_definitive_rooms(value: Any, non_room_venues: Iterable[str] | None = N
         return DefinitiveParse(codes, "CANCELLED", text)
     if codes:
         return DefinitiveParse(codes, "ROOMS", text)
-    if any(tr_fold(p) in low for p in _NO_ROOM_PHRASES):
+    if any(tr_fold(p) in low for p in _NO_ROOM_PHRASES) or says_no_room(text):
         return DefinitiveParse([], "NO_ROOM", text)
     venue = non_room_venue(text, non_room_venues)
     if venue is not None:
@@ -1196,7 +1198,7 @@ def looks_like_person(text: str) -> bool:
         return False
     if len(words) == 1 and not _titles:
         return False
-    if sum(1 for w in words if w[:1].isupper()) * 2 < len(words):  # names are capitalised ("ipek Bilge KILIÇ" ok)
+    if sum(1 for w in words if w[:1].isupper()) * 2 < len(words):  # names are capitalised ("ömür Ernur TUĞÇAY" ok)
         return False
     return all(_NAME_WORD.match(w) and tr_casefold(w).rstrip(".") not in _NOT_NAME for w in words)
 
@@ -1217,6 +1219,22 @@ _NON_PERSON_ORG = (
     "derslek", "fakülte", "fakültesi", "yüksekokul", "yüksekokulu", "enstitü", "enstitüsü", "rektörlük",
     "dekanlık", "müdürlüğü", "koordinatörlüğü", "danışmanları", "merkezi", "birimi", "department", "faculty",
 )  # fmt: skip
+
+
+def _any_phrase(phrases: Iterable[str]) -> re.Pattern[str]:
+    """One pattern for "any of these phrases as whole words" (:func:`has_phrase` of each, on a folded text)."""
+    return re.compile(rf"(?<!\w)(?:{'|'.join(re.escape(tr_fold(p)) for p in phrases)})(?!\w)")
+
+
+#: compiled once: a term's name check runs these 56 phrases over every instructor
+_NON_PERSON = tuple(
+    (reason, _any_phrase(phrases))
+    for reason, phrases in (
+        ("mode", _NON_PERSON_MODE),
+        ("placeholder", _NON_PERSON_PLACEHOLDER),
+        ("department", _NON_PERSON_ORG),
+    )
+)
 #: words of a sentence (a section note pasted into the column), never of a name
 _SENTENCE_WORDS = frozenset(
     tr_fold(w) for w in ("ve", "ile", "için", "lütfen", "bu", "ders", "dersi", "tüm", "olarak", "the", "and", "for")
@@ -1233,12 +1251,9 @@ def non_person_reason(value: Any) -> str | None:
     if not text:
         return None
     folded = tr_fold(text)
-    if any(has_phrase(folded, tr_fold(p)) for p in _NON_PERSON_MODE):
-        return "mode"
-    if any(has_phrase(folded, tr_fold(p)) for p in _NON_PERSON_PLACEHOLDER):
-        return "placeholder"
-    if any(has_phrase(folded, tr_fold(p)) for p in _NON_PERSON_ORG):
-        return "department"
+    for reason, phrases in _NON_PERSON:
+        if phrases.search(folded):
+            return reason
     titles, words = _title_and_rest(text)
     if (
         words
@@ -1276,8 +1291,8 @@ def _split_glued(part: str) -> list[str]:
 
 def split_person_names(value: Any) -> list[str]:
     """Split an instructor cell into people (review M11): ``\\n``, ``/``, ``;``, ``&``, ``,`` and `` ve ``
-    separate names **when the pieces are names** (``Arş. Gör. Ecenur Aydemir, Arş. Gör. Ahmet Can
-    Küçükkurt`` -> 2 people); a title-only piece (``Öğr,Gör. Nihan Laçin``) is glued to the next one, two
+    separate names **when the pieces are names** (``Arş. Gör. İlnaz Elsöken, Arş. Gör. Itır Köşk
+    Pınartaş`` -> 2 people); a title-only piece (``Öğr,Gör. Atıf Güğüm``) is glued to the next one, two
     people written without a separator are split at the second title run, and free text (``Lütfen Program
     Koordinatörü ... için ...``) stays one entry."""
     if value is None:
@@ -1363,17 +1378,34 @@ def canon_faculty(value: Any) -> OrgParse | None:
     return OrgParse(name, key)
 
 
-_EVENING_RX = re.compile(r"\(?\s*(i\.?ö\.?|ikinci öğretim|iö)\s*\)?", re.I)
-
-
 def canon_program(value: Any) -> OrgParse | None:
     text = clean_text(value)
     if not text:
         return None
     low = tr_casefold(text)
-    is_evening = bool(re.search(r"\((iö|i\.ö\.?)\)|ikinci öğretim|\biö\b", low))
+    is_evening = bool(re.search(r"\((iö|i\.ö\.?)\)|ikinci öğretim|\biö\b|\bi\.\s?ö\b", low))
     name = _tr_title(tr_lower(text)) if text.isupper() else text
     return OrgParse(name, _org_key(text), is_evening)
+
+
+_EVENING_FOLDED_RX = re.compile(r"\(?(?<!\w)(?:i\s?\.?\s?o\.?|ikinci ogretim)(?!\w)\s*\)?")
+#: what stands in a programme column without being a programme: the term of the sheet ("Bahar")
+_TERM_WORDS = re.compile(r"(?:guz|bahar|yaz)(?: (?:donemi|yariyili|okulu))?")
+
+
+def program_spelling(name: Any) -> str:
+    """The key under which two spellings of one programme are the same (#296): "Tıbbi … Teknikleri (İ.Ö.)",
+    "… Teknikleri İ.Ö." and "… teknikleri(İÖ)" -> one key; evening and daytime teaching stay two. Only for
+    comparing: ``canonical_name`` keeps the spelling."""
+    text, evening = _EVENING_FOLDED_RX.subn(" ", fold(name))
+    words = re.sub(r"[^\w]+", " ", text).split()
+    if len(words) > 1 and words[-1] == "programi":
+        words.pop()
+    return " ".join([*words, *(["io"] if evening else [])])
+
+
+def is_term_word(value: Any) -> bool:
+    return _TERM_WORDS.fullmatch(fold(value)) is not None
 
 
 def program_key(name: Any) -> str:
@@ -1574,8 +1606,17 @@ def parse_preference_text(value: Any) -> list[PreferenceItem]:
     groups), and furniture / accessibility words map to :data:`FEATURE_LEXICON`. A clause with wish wording
     and nothing structured is kept as ``unparsed`` so it is reviewed, never dropped."""
     text = clean_text(value)
-    if not text:
-        return []
+    return copy.deepcopy(_preference_items(text)) if text else []
+
+
+#: texts whose reading is remembered: one term has under 2000 different notes and request cells
+_READ_TEXTS = 4096
+
+
+@lru_cache(maxsize=_READ_TEXTS)
+def _preference_items(text: str) -> list[PreferenceItem]:
+    """:func:`parse_preference_text` of one cleaned text. The reports read every note of a term again on each request
+    (three times per ``/runs/{id}/data-issues``) and the reading depends on the text alone; callers get a copy."""
     strong = bool(_STRONG_RX.search(fold(text)))
     want_b: list[str] = []
     avoid_b: list[str] = []
@@ -1694,10 +1735,56 @@ _INVIG_RX = re.compile(r"(\d+)\s*gözetmen")
 _SAME_ROOM_RX = re.compile(r"(.+?)\s*(?:dersi\s*)?ile\s*aynı\s*derslik")
 
 
+#: "derslik talebi bulunmamaktadır", "Sınıf gerekli değil", "dersliğe ihtiyaç yoktur" (fold form). The words between
+#: the room and the "no" are a fixed list: "derslik için ekipman ihtiyacım yok" refuses the equipment, not the room
+_ROOM_REFUSED_RX = re.compile(
+    r"\b(?:derslik|derslig|sinif|amfi|anfi)\w*"
+    r"(?:\s+(?:icin|ayrica|planl\w+|planma\w*|ayarla\w+|verilme\w*|tahsis\w*|atan\w+|rezerv\w+))*\s+(?:"
+    r"(?:taleb|talep|ihtiyac|gerek|luzum)\w*\s+(?:yok(?:tur)?\b|bulunm(?:uyor|ama|az)\w*|duyulm(?:uyor|ama|az)\w*|"
+    r"olmayacak\w*|olmadi\w*)"
+    r"|gerekm(?:iyor|eme|ez|eyecek)\w*|(?:gerekli|gerekiyor|zorunlu|sart)\s+degil\w*"
+    r"|(?:talep\s+)?(?:isten|edil)m(?:iyor|eme|eyecek)\w*|(?:talep\s+)?(?:ist|et)emiyor\w*|talep\s+etm(?:iyor|eme)\w*"
+    r"|kullanilm(?:iyor|ama|ayacak)\w*)"
+)
+#: one kind of room, or one more room, is refused, not the room itself
+_ROOM_QUALIFIED_RX = re.compile(
+    r"(?:\b(?:ek|ikinci|baska|farkli|buyuk|kucuk|genis|tipi|ozel|\w+(?:li|lu|siz|suz|lik|luk))|\d\.)\s+(?:bir\s+)?$"
+)
+_ROOM_ASKED_RX = re.compile(
+    r"\b(?:derslik|derslig|sinif|amfi|anfi)\w*\s+(?:\w+\s+){0,3}?"
+    r"(?:gerekli|gerekiyor|gerekmekte\w*|gerekecek|yeterli|var|vardir|olacak|olsun|rica|isteniyor|istenmekte\w*|"
+    r"(?:edil|bulun)(?:mekte|makta|iyor|uyor)\w*)\b(?!\s+degil)"
+)
+
+
+def says_no_room(value: Any) -> bool:
+    """The text refuses a classroom as a whole. False when a kind of room, another room, a building or a week is
+    refused, or when the text asks for a room elsewhere: a room too many is cheaper than a class without one."""
+    found = False
+    for clause in _clauses(clean_text(value) or ""):
+        f = fold(clause)
+        m = _ROOM_REFUSED_RX.search(f)
+        if m is None:
+            if _ROOM_ASKED_RX.search(f):
+                return False
+            continue
+        before = f[: m.start()]
+        if "hafta" in before or _ROOM_QUALIFIED_RX.search(before) or _buildings_in(f):
+            return False
+        found = True
+    return found
+
+
 def parse_venue_request(value: Any) -> VenueRequest:
     text = clean_text(value)
     if not text or text.lower() in {"x", "i"}:
         return VenueRequest(raw=text)
+    return copy.deepcopy(_venue_request(text))
+
+
+@lru_cache(maxsize=_READ_TEXTS)
+def _venue_request(text: str) -> VenueRequest:
+    """:func:`parse_venue_request` of one cleaned text, remembered like :func:`_preference_items`."""
     low = tr_casefold(text)
     v = VenueRequest(raw=text)
     same = _SAME_ROOM_RX.search(low)
@@ -1758,6 +1845,7 @@ def parse_venue_request(value: Any) -> VenueRequest:
         fold(w) in folded
         for w in ("talebi yok", "gerek yok", "istenmiyor", "ihtiyaç bulunmuyor", "kullanılmayacak", "talebimiz yok")
     )
+    explicit_no = explicit_no or folded.strip(" .!") == "hayir" or says_no_room(text)
     if explicit_no and not v.room_codes:
         v.confidence = "medium"
         v.needs_room = False
@@ -1766,6 +1854,9 @@ def parse_venue_request(value: Any) -> VenueRequest:
         v.needs_room = True
     elif "PC" in tags and ("lab" in low or "bilgisayar" in low):
         v.confidence = "medium"
+        v.needs_room = True
+    elif re.match(r"(?:evet|var)\b", folded):  # "EVET(%30 ONLİNE)"
+        v.confidence = "low"
         v.needs_room = True
     elif no_room and not has_room_word:
         v.confidence = "medium"

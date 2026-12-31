@@ -169,3 +169,28 @@ async def test_removing_a_solver_tag_feature_shows_its_impact_first(env):  # noq
     r = await c.delete(f"{FEAT}/{pc['id']}?confirm=true", headers=env.admin)
     assert r.status_code == 200 and r.json()["impact"]["room_count"] == 5
     assert await _room_tags("A103") == []
+
+
+async def test_a_feature_and_its_values_leave_one_audit_row_each(env):  # noqa: F811
+    """The flush hook wrote ``room_field.*``, one ``room_field_option.*`` per option and, for a solver tag,
+    ``room.update`` next to the service's own row."""
+    from app.models import AuditEvent
+
+    async def step(method: str, url: str, body: dict) -> tuple[dict, list[str]]:
+        async with dbmod.get_session_factory()() as s:
+            seen = len((await s.execute(select(AuditEvent.id))).all())
+        r = await env.client.request(method, url, json=body, headers=env.admin)
+        assert r.status_code < 300, r.text
+        async with dbmod.get_session_factory()() as s:
+            rows = list((await s.execute(select(AuditEvent.action).order_by(AuditEvent.id))).scalars())
+        return r.json(), rows[seen:]
+
+    floor, rows = await step("POST", FEAT, {"name": "Zemin", "type": "SELECT", "options": ["Halı", "Taş"]})
+    assert rows == ["room_feature.create"]
+    changed = {"name": "Zemin türü", "type": "SELECT", "options": ["Taş", "Ahşap"]}
+    assert (await step("PUT", f"{FEAT}/{floor['id']}", changed))[1] == ["room_feature.update"]
+    assert (await step("DELETE", f"{FEAT}/{floor['id']}", {}))[1] == ["room_feature.delete"]
+    lab, _ = await step("POST", FEAT, {"name": "Islak laboratuvar", "type": "BOOLEAN", "solver_tag": "WET"})
+    url = f"/api/v1/room-admin/rooms/{env.rooms['A101']}/features"
+    assert (await step("PUT", url, {str(lab["id"]): True}))[1] == ["room.features"]
+    assert "WET" in await _room_tags("A101")

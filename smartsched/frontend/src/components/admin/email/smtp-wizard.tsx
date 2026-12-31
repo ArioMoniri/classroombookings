@@ -10,11 +10,12 @@ import { CheckCircle2, ExternalLink, Send } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CopyField } from "@/components/admin/integrations/copy-field";
-import { Alert, Field, Loading, SelectField } from "@/components/admin/kit";
+import { Alert, Field, SelectField } from "@/components/admin/kit";
+import { SettlingCard } from "@/components/common/settle-stack";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
 import { Badge } from "@/components/ui/badge";
 import { BusyLabel } from "@/components/ui/busy-label";
-import { Button } from "@/components/ui/button";
+import { BareButton, Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -55,7 +56,7 @@ export function SmtpWizard() {
   const q = useMailSettings();
   const presets = usePresets();
   const { t, locale } = useI18n();
-  if (q.isLoading || presets.isLoading) return <Loading />;
+  if (q.isLoading || presets.isLoading) return <SettlingCard rows={4} data-testid="mail-loading" />;
   if (!q.data) return <Alert tone="error">{mailError(q.error, locale)}</Alert>;
   return (
     <div className="flex flex-col gap-4">
@@ -149,7 +150,7 @@ function Wizard({ data, presets }: { data: MailSettings; presets: Preset[] }) {
         {step === "enable" ? <EnableStep data={data} /> : null}
         {error ? <Alert tone="error">{error}</Alert> : null}
       </section>
-      <div className="hairline-t flex items-center justify-between gap-2 px-4 py-3 max-lg:sticky max-lg:bottom-[calc(var(--shell-bottom-h,0px)+0.5rem)] max-lg:glass-chrome max-lg:rounded-2xl">
+      <div className="hairline-t flex items-center justify-between gap-2 px-4 py-3 max-lg:sticky max-lg:bottom-[calc(var(--shell-bottom-h,0px)+0.5rem)] max-lg:glass-chrome max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)] max-lg:rounded-3xl">
         <Button variant="outline" disabled={idx === 0} onClick={() => go(STEPS[Math.max(idx - 1, 0)]!)} className="pointer-coarse:min-h-11">
           {t("email.steps.back")}
         </Button>
@@ -182,20 +183,20 @@ function ProviderStep({ presets, value, onPick }: { presets: Preset[]; value: st
       <legend className="mb-3 type-callout text-label-2">{t("email.preset.title")}</legend>
       <div role="radiogroup" className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {presets.map((p) => (
-          <Button
+          <BareButton
             key={p.id}
-                        role="radio"
+            role="radio"
             aria-checked={value === p.id}
             onClick={() => onPick(p)}
             data-testid={`mail-preset-${p.id}`}
-            className={cn("h-auto whitespace-normal flex min-h-14 flex-col items-start gap-1 rounded-xl border px-3 py-2 text-left", value === p.id ? "border-tint bg-tint-soft" : "border-hairline-strong hover:bg-fill-2")}
+            className={cn("flex min-h-14 flex-col items-start gap-1 rounded-xl border px-3 py-2 text-left", value === p.id ? "border-tint bg-tint-soft" : "border-hairline-strong hover:bg-fill-2")}
           >
             <span className="flex w-full items-center justify-between gap-2 type-headline text-label-1">
               {p.label}
               {p.abroad ? <Badge variant="outline">{t("email.preset.abroad")}</Badge> : null}
             </span>
             <span className="type-footnote text-label-3">{p.host ? `${p.host} · ${p.port}` : "—"}</span>
-          </Button>
+          </BareButton>
         ))}
       </div>
     </fieldset>

@@ -427,6 +427,8 @@ async def test_token_owner_once_expiry(rc, monkeypatch):
     assert r.status_code == 202, r.text
     r = await rc.post("/api/v1/imports/planning-list", data=form, headers=admin)
     assert r.status_code == 410 and r.json()["detail"]["code"] == "stage_used"
+    # the accepted import holds SQLite's one write lock while it runs: signing out below would wait for it
+    await qmod.get_queue().wait_idle(600)
     # expiry: 10 minutes and a second
     token = (await card_of(rc, admin, BAHAR_LIST))["stage"]["upload_token"]
     real = hf.now()

@@ -20,6 +20,7 @@ import { Progress } from "@/components/ui/progress";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useRun } from "@/lib/api/hooks";
 import { isResponseShapeError } from "@/lib/api/error-text";
+import { singleKeysBlocked } from "@/lib/single-keys";
 import { moderationApi, refusal, useDiff, usePeople, useRunRules, type DiffOut } from "@/lib/api/moderation";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
@@ -74,6 +75,8 @@ export function RecreatePreview({ runId }: { runId: number }) {
   const [announce, setAnnounce] = useState("");
 
   const rows = useMemo(() => (d?.ready ? diffRows(d, lang) : null), [d, lang]);
+  // ENH R5 #126: unplaceable rows that were already without a room in the baseline run (nothing lost by this preview)
+  const inherited = useMemo(() => new Set((d?.unplaceable ?? []).filter((u) => !u.was_placed).map((u) => u.request_id)), [d]);
   const ownEdits = useMemo(() => (rules.data ?? []).filter((r) => r.source_ref && typeof r.source_ref === "object" && "moderation" in r.source_ref), [rules.data]);
   const editedIds = useMemo(() => [...new Set([...edited, ...ownEdits.map((r) => Number((r.source_ref as { moderation?: { request_id?: number } }).moderation?.request_id)).filter(Number.isFinite)])], [edited, ownEdits]);
 
@@ -98,7 +101,7 @@ export function RecreatePreview({ runId }: { runId: number }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.altKey) return;
       if (!e.metaKey && !e.ctrlKey && /^[1-4]$/.test(e.key)) {
-        setGroup(DIFF_GROUPS[Number(e.key) - 1]!);
+        if (!singleKeysBlocked(e)) setGroup(DIFF_GROUPS[Number(e.key) - 1]!);
       } else if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && canPublish(d) && canEdit) {
         e.preventDefault();
         setConfirm(true);
@@ -163,11 +166,18 @@ export function RecreatePreview({ runId }: { runId: number }) {
   const list = group === "unchanged" ? [] : rows![group];
   const draft = isDraftChild(d) && canEdit;
 
+  // "#7 içinde de yerleşmemiş": the row was unplaced in the baseline too
+  const inheritedTag = (r: DiffRow) =>
+    r.group === "unplaceable" && inherited.has(r.requestId) ? (
+      <span className="ml-1 rounded-full bg-fill-2 px-1.5 type-caption text-label-2" data-inherited="1" data-testid="diff-inherited">
+        {t("moderation.diff.inheritedUnplaced", { run: d.compare_to_run_id ?? d.base_run_id })}
+      </span>
+    ) : null;
   const columns: ModColumn<DiffRow>[] = [
     { id: "course", header: t("moderation.col.course"), width: "minmax(9rem,1fr)", cell: (r) => r.label },
     { id: "before", header: t("moderation.preview.before"), width: "minmax(12rem,1.5fr)", cell: (r) => r.before },
     { id: "after", header: t("moderation.preview.after"), width: "minmax(12rem,1.5fr)", cell: (r) => (r.group === "newly_placed" ? <span>{r.after} <span className="ml-1 rounded-full bg-fill-2 px-1.5 type-caption">{t("moderation.preview.newTag")}</span></span> : r.after) },
-    { id: "reason", header: t("moderation.col.reason"), width: "minmax(14rem,2fr)", cell: (r) => <span className="text-label-2" title={r.reason}>{r.group === "unplaceable" ? "✕ " : ""}{r.reason || "—"}</span> },
+    { id: "reason", header: t("moderation.col.reason"), width: "minmax(14rem,2fr)", cell: (r) => <span className="text-label-2" title={r.reason}>{r.group === "unplaceable" ? "✕ " : ""}{r.reason || "—"}{inheritedTag(r)}</span> },
     ...(draft
       ? [
           {
@@ -234,11 +244,15 @@ export function RecreatePreview({ runId }: { runId: number }) {
         <div className="flex gap-1"><dt>{t("moderation.diff.moved")}</dt><dd className="font-semibold tabular-nums" data-testid="count-moved">{n(c.moved)}</dd></div>
         <div className="flex gap-1"><dt>{t("moderation.diff.unchanged")}</dt><dd className="font-semibold tabular-nums" data-testid="count-unchanged">{n(c.unchanged)}</dd></div>
         <div className="flex gap-1"><dt>{t("moderation.diff.newly_placed")}</dt><dd className="font-semibold tabular-nums">{n(c.newly_placed)}</dd></div>
-        <div className="flex gap-1"><dt>{t("moderation.diff.unplaceable")}</dt><dd className="font-semibold tabular-nums">{n(c.unplaceable)}{c.newly_unplaced ? ` (${t("moderation.diff.newlyUnplaced", { n: n(c.newly_unplaced) })})` : ""}</dd></div>
+        {/* "10 (0 yeni)" also when nothing is new (#126): the planner sees at once that the preview lost nothing */}
+        <div className="flex gap-1"><dt>{t("moderation.diff.unplaceable")}</dt><dd className="font-semibold tabular-nums" data-testid="count-unplaceable">{n(c.unplaceable)} ({t("moderation.diff.newlyUnplaced", { n: n(c.newly_unplaced) })})</dd></div>
         <div className="flex gap-1"><dt>{t("moderation.diff.people")}</dt><dd className="font-semibold tabular-nums">{n(c.affected_people)}</dd></div>
         <div className="flex gap-1"><dt>{t("moderation.diff.hard")}</dt><dd className="font-semibold tabular-nums">{d.scores?.hard?.before ?? "—"} → {d.scores?.hard?.after ?? "—"}</dd></div>
         <div className="flex gap-1"><dt>{t("moderation.diff.soft")}</dt><dd className="font-semibold tabular-nums">{d.scores?.soft?.before ?? "—"} → {d.scores?.soft?.after ?? "—"}</dd></div>
       </dl>
+      {d.scores?.soft?.rescored && d.scores.soft.own_after != null && d.scores.soft.own_after !== d.scores.soft.after ? (
+        <p className="type-footnote text-label-2" data-testid="soft-same-weights">{t("moderation.diff.softSame", { own: n(d.scores.soft.own_after) })}</p>
+      ) : null}
       {c.moved_outside_scope ? <p className="type-footnote text-label-2">{t("moderation.diff.outside", { n: n(c.moved_outside_scope), unexplained: n(c.moved_unexplained) })}</p> : null}
 
       {mode === "calendar" ? (
@@ -261,7 +275,7 @@ export function RecreatePreview({ runId }: { runId: number }) {
                 <div className="flex flex-col gap-0.5 rounded-xl border border-hairline bg-card p-3">
                   <div className="flex items-center justify-between gap-2"><span className="type-headline">{r.label}</span>{draft ? columns[columns.length - 1]!.cell(r) : null}</div>
                   <span className="type-footnote text-label-2">{r.before} → {r.after}</span>
-                  {r.reason ? <span className="type-footnote text-label-2">{r.group === "unplaceable" ? "✕ " : ""}{r.reason}</span> : null}
+                  {r.reason || inheritedTag(r) ? <span className="type-footnote text-label-2">{r.group === "unplaceable" ? "✕ " : ""}{r.reason}{inheritedTag(r)}</span> : null}
                 </div>
               )} empty={<p className="type-callout text-label-2" data-testid="diff-empty">{t("moderation.diff.empty")}</p>} />
             )}
@@ -282,10 +296,10 @@ export function RecreatePreview({ runId }: { runId: number }) {
         </section>
       ) : null}
 
-      <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-2xl glass-chrome px-3 py-2">
+      <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-3xl glass-chrome p-1.5 max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)] max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)]">
         <Button variant="ghost" render={<Link href="/moderation?tab=matchings" />} nativeButton={false}>{t("moderation.preview.discard")}</Button>
         {draft ? (
-          <Button variant="outline" onClick={() => void rerun()} disabled={rerunning || editedIds.length === 0} data-testid="preview-rerun" aria-busy={rerunning || undefined}>
+          <Button variant="outline" onClick={() => void rerun()} disabled={editedIds.length === 0} busy={rerunning} data-testid="preview-rerun">
             <RefreshCw aria-hidden />
             {rerunning ? t("busy.working") : t("moderation.preview.rerun", { n: n(editedIds.length) })}
           </Button>
@@ -362,7 +376,7 @@ export function PublishDialog({ open, onOpenChange, diff, termId, onPublished }:
       footer={
         <>
           <Button ref={cancel} variant="ghost" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
-          <Button onClick={() => void publish()} disabled={busy || (error?.scopeReduction === true && !confirmScope) || (losses.length > 0 && !lossesOk)} data-testid="publish-confirm" aria-busy={busy || undefined}>
+          <Button onClick={() => void publish()} disabled={busy || (error?.scopeReduction === true && !confirmScope) || (losses.length > 0 && !lossesOk)} data-testid="publish-confirm" busy={busy}>
             {busy ? t("busy.working") : t("moderation.publish.go")}
           </Button>
         </>

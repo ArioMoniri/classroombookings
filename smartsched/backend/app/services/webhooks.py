@@ -34,6 +34,7 @@ import httpx
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.db import get_session_factory
 from app.core.security import decrypt_secret, encrypt_secret
 from app.importers import normalize as n
@@ -100,7 +101,22 @@ _BLOCKED_NETS = (
     ipaddress.ip_network("fe80::/10"),  # link-local
     ipaddress.ip_network("fc00::/7"),  # unique-local (incl. AWS IMDS fd00:ec2::254)
     ipaddress.ip_network("ff00::/8"),  # multicast
+    ipaddress.ip_network("168.63.129.16/32"),  # Azure's platform address (metadata, public range)
 )
+#: refused also for a host the operator allowed (:func:`allowed_targets`): cloud metadata, link-local, no host at all
+_NEVER_NETS = (
+    ipaddress.ip_network("0.0.0.0/8"),
+    ipaddress.ip_network("169.254.0.0/16"),
+    ipaddress.ip_network("100.100.100.200/32"),
+    ipaddress.ip_network("168.63.129.16/32"),
+    ipaddress.ip_network("224.0.0.0/4"),
+    ipaddress.ip_network("240.0.0.0/4"),
+    ipaddress.ip_network("::/128"),
+    ipaddress.ip_network("fe80::/10"),
+    ipaddress.ip_network("fd00:ec2::/32"),
+    ipaddress.ip_network("ff00::/8"),
+)
+_METADATA_HOSTS = frozenset({"metadata.google.internal", "metadata", "instance-data"})
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 _BLOCKED_HOSTS = frozenset(
     {
@@ -124,10 +140,12 @@ BLOCKED_MESSAGE = (
 class GuardedBackend(httpcore.AsyncNetworkBackend):
     """Network backend of the delivery client: resolves the host itself, refuses the connection when any address
     is blocked and connects to an address it checked, so a DNS answer cannot change between the check and the
-    connect (rebinding). TLS still verifies the URL's host name (httpcore passes it as SNI)."""
+    connect (rebinding). TLS still verifies the URL's host name (httpcore passes it as SNI). ``allowed``: the
+    (host, port) pairs of :func:`allowed_targets` that may lie inside the server's own network."""
 
-    def __init__(self) -> None:
+    def __init__(self, allowed: frozenset[tuple[str, int]] = frozenset()) -> None:
         self._inner = httpcore.AnyIOBackend()
+        self._allowed = allowed
 
     async def connect_tcp(
         self,
@@ -140,7 +158,8 @@ class GuardedBackend(httpcore.AsyncNetworkBackend):
         name = host.lower().rstrip(".")
         literal = literal_ip(name)
         addresses = [str(literal)] if literal is not None else await resolve_host(name)
-        if blocked_name(name) or any(blocked_address(a) for a in addresses):
+        inside = (name, port) in self._allowed
+        if blocked_name(name, inside) or any(blocked_address(a, inside) for a in addresses):
             raise httpcore.ConnectError(BLOCKED_MESSAGE)
         if not addresses:
             raise httpcore.ConnectError(f"{name} does not resolve")
@@ -158,16 +177,38 @@ class GuardedBackend(httpcore.AsyncNetworkBackend):
 
 
 class _GuardedTransport(httpx.AsyncHTTPTransport):
-    def __init__(self) -> None:
+    def __init__(self, allowed: frozenset[tuple[str, int]] = frozenset()) -> None:
         super().__init__(trust_env=False)
         self._pool = httpcore.AsyncConnectionPool(
-            ssl_context=httpx.create_ssl_context(), network_backend=GuardedBackend()
+            ssl_context=httpx.create_ssl_context(), network_backend=GuardedBackend(allowed)
         )
 
 
+def allowed_targets() -> frozenset[tuple[str, int]]:
+    """The operator's ``WEBHOOK_ALLOWED_HOSTS`` as (host, port) pairs: ``activepieces`` = its ports 80 and 443,
+    ``n8n:5678`` = that port only. Empty by default. For automation services beside the backend; only somebody with
+    access to the server's environment can add one, never the admin screen. An unreadable entry allows nothing."""
+    out: set[tuple[str, int]] = set()
+    for entry in re.split(r"[,\s]+", get_settings().webhook_allowed_hosts.strip()):
+        try:
+            parts = urlsplit(f"//{entry}")
+            host, port = (parts.hostname or "").rstrip("."), parts.port
+        except ValueError:
+            continue
+        if host and not parts.path and "*" not in host:
+            out |= {(host, port)} if port is not None else {(host, 80), (host, 443)}
+    return frozenset(out)
+
+
 def http_client() -> httpx.AsyncClient:
-    """Outbound client for deliveries (tests replace this function with one on an ``httpx.MockTransport``). It
-    connects only to addresses :func:`blocked_address` allows (:class:`GuardedBackend`); no environment proxy."""
+    """Outbound client for webhook deliveries (tests replace this function with one on an ``httpx.MockTransport``). It
+    connects only to addresses :func:`blocked_address` allows (:class:`GuardedBackend`) and to
+    :func:`allowed_targets`; no environment proxy."""
+    return httpx.AsyncClient(transport=_GuardedTransport(allowed_targets()), timeout=TIMEOUT_S, follow_redirects=False)
+
+
+def public_client() -> httpx.AsyncClient:
+    """The same client without the operator's exceptions (people's own notification addresses)."""
     return httpx.AsyncClient(transport=_GuardedTransport(), timeout=TIMEOUT_S, follow_redirects=False)
 
 
@@ -195,9 +236,10 @@ def literal_ip(text: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | Non
     return None
 
 
-def blocked_address(text: str) -> bool:
+def blocked_address(text: str, inside: bool = False) -> bool:
     """True for loopback, RFC 1918, link-local, CGNAT, unique-local, multicast and reserved addresses (also when
-    wrapped in IPv4-mapped, NAT64 or 6to4 IPv6). Not an address: False."""
+    wrapped in IPv4-mapped, NAT64 or 6to4 IPv6). ``inside`` (an allowed target): only for cloud metadata, link-local,
+    multicast and reserved ones. Not an address: False."""
     ip = literal_ip(text)
     if ip is None:
         return False
@@ -208,18 +250,26 @@ def blocked_address(text: str) -> bool:
             ip = ip.sixtofour
         elif ip in _NAT64:
             ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
-    return any(ip in net for net in _BLOCKED_NETS if net.version == ip.version)
+    return any(ip in net for net in (_NEVER_NETS if inside else _BLOCKED_NETS) if net.version == ip.version)
 
 
-def blocked_name(host: str) -> bool:
-    """``localhost`` and its sub-domains (RFC 6761), and the cloud metadata names."""
+def blocked_name(host: str, inside: bool = False) -> bool:
+    """``localhost`` and its sub-domains (RFC 6761), and the cloud metadata names (these also when ``inside``)."""
     name = host.lower().rstrip(".")
+    if inside:
+        return name in _METADATA_HOSTS
     return name in _BLOCKED_HOSTS or name.endswith(".localhost")
 
 
-def validate_url(value: Any) -> str:
+def _target(url: str) -> tuple[str, int]:
+    parts = urlsplit(url)
+    return (parts.hostname or "").rstrip("."), parts.port or (443 if parts.scheme == "https" else 80)
+
+
+def validate_url(value: Any, allowed: frozenset[tuple[str, int]] = frozenset()) -> str:
     """``http(s)://host[:port]/path``; no user info; no blocked literal address or localhost name (DNS is checked by
-    :func:`check_resolved` on save and again on every delivery). Raises ``ValueError``."""
+    :func:`check_resolved` on save and again on every delivery), except the ``allowed`` targets. Raises
+    ``ValueError``."""
     url = n.clean_text(value) or ""
     if len(url) > 2048:
         raise ValueError("URL too long")
@@ -230,24 +280,24 @@ def validate_url(value: Any) -> str:
         raise ValueError("webhook URL needs a host")
     if parts.username or parts.password:
         raise ValueError("webhook URL must not contain user:password")
-    host = parts.hostname.lower().rstrip(".")
-    if blocked_name(host) or blocked_address(host):
-        raise ValueError(BLOCKED_MESSAGE)
     try:
-        _ = parts.port
+        host, port = _target(url)
     except ValueError as exc:
         raise ValueError("invalid port") from exc
+    inside = (host, port) in allowed
+    if blocked_name(host, inside) or blocked_address(host, inside):
+        raise ValueError(BLOCKED_MESSAGE)
     return url
 
 
-async def check_resolved(url: str) -> None:
+async def check_resolved(url: str, allowed: frozenset[tuple[str, int]] = frozenset()) -> None:
     """Every address the URL's host resolves to must be allowed (save time). Raises ``ValueError``. A host that
     does not resolve yet is accepted; the delivery checks again."""
-    host = (urlsplit(url).hostname or "").lower().rstrip(".")
+    host, port = _target(url)
     if literal_ip(host) is not None:
         return
     addresses = await resolve_host(host)
-    bad = [a for a in addresses if blocked_address(a)]
+    bad = [a for a in addresses if blocked_address(a, (host, port) in allowed)]
     if bad:
         raise ValueError(f"{host} resolves to {', '.join(bad)}; {BLOCKED_MESSAGE}")
 
@@ -495,12 +545,16 @@ async def _disable(session: AsyncSession, endpoint: WebhookEndpoint) -> None:
     endpoint.disabled_reason = f"{DISABLE_AFTER_FAILURES} deliveries in a row failed"
     endpoint.updated_at = utcnow()
     if endpoint.created_by:
+        from app.services.bookings_notify import _language
+
+        tr = (await _language(session, await session.get(User, endpoint.created_by))) == "tr"
+        why = f"art arda {DISABLE_AFTER_FAILURES} gönderim başarısız oldu" if tr else endpoint.disabled_reason
         session.add(
             InAppNotification(
                 user_id=endpoint.created_by,
                 kind="webhook.disabled",
-                title="Webhook kapatıldı / Webhook switched off",
-                body=f"{endpoint.url}: {endpoint.disabled_reason}",
+                title="Webhook kapatıldı" if tr else "Webhook switched off",
+                body=f"{endpoint.url}: {why}",
                 link="/admin/integrations",
             )
         )
@@ -509,13 +563,14 @@ async def _disable(session: AsyncSession, endpoint: WebhookEndpoint) -> None:
 async def _attempt(endpoint: WebhookEndpoint, d: WebhookDelivery, client: httpx.AsyncClient) -> tuple[bool, bool]:
     """POST once. Returns (delivered, retryable); fills the response fields on ``d``."""
     try:  # rows saved before the 2026-10-15 rules are checked like new ones
-        url = validate_url(endpoint.url)
+        allowed = allowed_targets()
+        url = validate_url(endpoint.url, allowed)
     except ValueError as exc:
         d.last_error = f"refused: {exc}"[:300]
         return False, False
-    host = (urlsplit(url).hostname or "").lower().rstrip(".")
+    host, port = _target(url)
     addresses = await resolve_host(host)  # again on every attempt: the name may have been re-pointed (rebinding)
-    if any(blocked_address(a) for a in addresses):
+    if any(blocked_address(a, (host, port) in allowed) for a in addresses):
         d.last_error = f"refused: the URL resolves to a {BLOCKED_MESSAGE}"[:300]
         return False, False
     body = json.dumps(d.payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")

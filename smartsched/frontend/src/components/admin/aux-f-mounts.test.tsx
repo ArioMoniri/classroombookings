@@ -1,6 +1,7 @@
 // AUX-F mounts (docs/design/v3/auth.md §4.5, §6, §7, §9, §10.2): Admin › Kullanıcılar row menu gets the "Giriş" group
-// (no "Tek kullanımlık sıfırlama kodu"; "Sıfırlama kodunu ekranda göster" shows the code), Ayarlar gets the
-// "Giriş güvenliği" tab, the profile password form follows password_min_length, the local invite is SetPasswordForm,
+// (no "Tek kullanımlık sıfırlama kodu"; "Sıfırlama kodunu ekranda göster" shows the code), Kurulum › Oturum açma gets the
+// "Giriş güvenliği" card (IA lane C: formerly an Ayarlar tab), the profile password form follows password_min_length,
+// the local invite is SetPasswordForm,
 // and every field carries the :autofill rule.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -24,7 +25,7 @@ vi.mock("@/lib/api/shell-extra", async (orig) => ({
 vi.mock("@/components/bookings/use-is-phone", () => ({ useIsPhone: () => false, useIsCompact: () => false }));
 
 import { UsersAdmin } from "./users-admin";
-import { SettingsView } from "@/components/settings/settings-view";
+import { LdapSettingsView } from "./ldap-settings";
 
 beforeAll(() => {
   if (!document.elementFromPoint) Object.defineProperty(document, "elementFromPoint", { value: () => null, configurable: true });
@@ -42,6 +43,7 @@ beforeEach(() => {
     "/api/v1/auth/sso/providers": () => res(200, { auth: { microsoft: { enabled: false }, local_enabled: true } }),
     "/api/v1/auth/sso/admin/user-status": () => res(200, { "7": { status: "none", auth_methods: ["local"] } }),
     "/api/v1/admin/auth/mfa-policy": () => res(200, { mfa_policy: "optional", mfa_roles: ["ADMIN"], mfa_grace_days: 14, passkeys_enabled: true, passkey_first_factor: false, trusted_device_days: 30 }),
+    "/api/v1/org/auth/ldap": () => res(200, { enabled: false, create_users: false, server: null, port: 389, version: 3, use_tls: false, ignore_cert: false }),
     "/api/v1/users/7/reset-token": () => res(200, { token: "RESET-CODE-123", expires_at: "2026-10-19T09:00:00" }),
     "/api/v1/auth/sso/invites/inv-token": () => res(200, { provider: "local", login_hint: "ayse@ornek.edu.tr" }),
   };
@@ -98,12 +100,17 @@ describe("2FA state in the list (AU-18)", () => {
   });
 });
 
-describe("Ayarlar (A6)", () => {
-  it("shows the 'Giriş güvenliği' tab with setup.authentication and opens the policy card", async () => {
-    nav.search = "tab=signin-security";
-    wrap(<SettingsView />);
-    expect(await screen.findByTestId("tab-signin-security")).toHaveTextContent("Giriş güvenliği");
+describe("Kurulum › Oturum açma (A6, IA lane C)", () => {
+  it("shows the 'Giriş güvenliği' card with setup.authentication under its #signin-security anchor", async () => {
+    wrap(<LdapSettingsView />);
     expect(await screen.findByTestId("signin-security")).toBeInTheDocument();
+    const section = document.getElementById("signin-security");
+    expect(section).not.toBeNull();
+    expect(section).toContainElement(screen.getByTestId("signin-security"));
+    expect(section).toHaveClass("scroll-mt-16");
+    // the LDAP form keeps its place above (#ldap), the Microsoft card needs planning.admin and is not here
+    await waitFor(() => expect(document.getElementById("ldap-on")).not.toBeNull());
+    expect(document.getElementById("sso")).toBeNull();
   });
 });
 

@@ -174,6 +174,16 @@ describe("CalendarExportSheet", () => {
     expect(screen.getByTestId("cal-link-note")).toHaveTextContent("Bağlantıyı açmayın, abone olun");
   });
 
+  it("#248 Rezervasyonlarım: the approval names the booking's note and does not say that notes stay here", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    await user.click(await screen.findByTestId("cal-scope-my_bookings"));
+    await user.click(await screen.findByTestId("cal-channel-link"));
+    expect(await screen.findByTestId("cal-fields")).toHaveTextContent("Rezervasyonun notu (etkinliğin başlığı ve açıklaması)");
+    expect(screen.getByTestId("cal-never")).toHaveTextContent("onu rezervasyonun notuna yazmayın");
+    expect(screen.getByTestId("cal-never")).not.toHaveTextContent("gönderilmez");
+  });
+
   it("CAL-13 Sınav görevlerim: its own card, the duty consent and never-sent line, a my_duties link", async () => {
     api.options = baseOptions({
       scopes: [...(baseOptions().scopes as unknown[]), { kind: "my_duties", available: true, preview: { upcoming_count: 7, fields: ["course_code", "room", "time", "department"] } }],
@@ -220,6 +230,24 @@ describe("CalendarExportSheet", () => {
     await user.click(await screen.findByTestId("cal-channel-link"));
     await user.click(screen.getByTestId("cal-submit"));
     expect(await screen.findByTestId("cal-error")).toHaveTextContent("Bu bölümün derslerini dışa aktarma yetkiniz yok.");
+  });
+
+  it.each([
+    ["the link only", true, false, "Güncel kalmasını istiyorsanız bağlantı seçeneğini kullanın."],
+    ["the account only", false, true, "Güncel kalmasını istiyorsanız hesap seçeneğini kullanın."],
+    ["neither", false, false, "Dosya bir kez indirilir; sonraki değişiklikler gelmez."],
+  ])("file: the done screen names only what step 2 offered: %s (FL-R20-ACA-002)", async (_name, link, google, note) => {
+    api.options = baseOptions({ consent: null, channels: { link, file: true, push: [{ provider: "google", configured: google, connected: false }] } });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("BEGIN:VCALENDAR", { status: 200, headers: { "Content-Type": "text/calendar" } })));
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:x") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const user = userEvent.setup();
+    renderSheet();
+    await user.click(await screen.findByTestId("cal-scope-my_classes"));
+    await user.click(await screen.findByTestId("cal-channel-file"));
+    await user.click(screen.getByTestId("cal-submit"));
+    expect(await screen.findByTestId("cal-file-note")).toHaveTextContent(new RegExp(`^${note}$`));
+    vi.unstubAllGlobals();
   });
 
   it("file: downloads the one-off .ics and says it does not update", async () => {
@@ -327,7 +355,7 @@ describe("CalendarExportSheet", () => {
             fields: [{ key: "course_code" }, { key: "section" }, { key: "room" }, { key: "time" }, { key: "department" }, { key: "course_title" }, { key: "link" }],
           },
         },
-        { kind: "department_classes", available: false, reason: { code: "department_not_allowed", message_tr: "Bu bölümün derslerini dışa aktarma yetkiniz yok. Bölüm başkanınızdan isteyin.", message_en: "no" }, departments: [], default_department_id: null },
+        { kind: "department_classes", available: false, reason: { code: "no_department", message_tr: "Hesabınız bir bölüme bağlı değil; planlama ofisine başvurun.", message_en: "no" }, departments: [], default_department_id: null },
         { kind: "my_bookings", available: true, reason: null, preview: { upcoming_count: 0, sample: null, fields: [{ key: "room" }, { key: "time" }] } },
       ],
       channels: { push: { google: { label: "Google", configured: false }, microsoft: { label: "Microsoft 365", configured: true }, freshness_tr: "x" }, link: { available: true }, file: { available: true } },
@@ -335,7 +363,10 @@ describe("CalendarExportSheet", () => {
     const user = userEvent.setup();
     renderSheet();
     expect(await screen.findByTestId("cal-scope-department_classes")).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByTestId("cal-scope-reason-department_classes")).toHaveTextContent("Bu bölümün derslerini dışa aktarma yetkiniz yok.");
+    // #229: no department: a full sentence without a name, and the reason that fits
+    expect(screen.getByTestId("cal-scope-department_classes")).toHaveTextContent("Bir bölümün tüm dersleri");
+    expect(screen.getByTestId("cal-scope-department_classes")).not.toHaveTextContent("bölümünün tüm dersleri");
+    expect(screen.getByTestId("cal-scope-reason-department_classes")).toHaveTextContent("Hesabınız bir bölüme bağlı değil; planlama ofisine başvurun.");
     await user.click(screen.getByTestId("cal-scope-my_classes"));
     expect(within(screen.getByTestId("cal-channels")).getAllByRole("button").map((b) => b.getAttribute("data-testid"))).toEqual(["cal-channel-push:microsoft", "cal-channel-link", "cal-channel-file"]);
     await user.click(screen.getByTestId("cal-channel-link"));
@@ -349,5 +380,22 @@ describe("CalendarExportSheet", () => {
     renderSheet("en");
     expect(await screen.findByRole("heading", { name: "What would you like to add?" })).toBeInTheDocument();
     expect(await screen.findByTestId("cal-scope-my_classes")).toHaveTextContent("42 teaching hours this term");
+  });
+});
+
+describe("#338 (FL-R16-ACA-005): only past events", () => {
+  const preview = (past_count: number | undefined) => ({ upcoming_count: 0, past_count, sample: null, fields: [{ key: "room" }] });
+  it.each([
+    ["file", 48, "Dosyada 48 etkinlik var; hepsi geçmiş tarihli."],
+    ["file", 0, "Dosyada etkinlik yok."],
+    ["link", 48, "Yaklaşan etkinlik yok. Geçmiş tarihli 48 etkinlik takviminizde görünür; yenileri yayımlandıkça eklenir."],
+    ["file", undefined, "Bu dönemde henüz yaklaşan etkinlik yok"], // an older backend does not say
+  ] as const)("%s with %s past events: %s", async (channel, past, text) => {
+    api.options = baseOptions({ scopes: [{ kind: "my_classes", available: true, preview: preview(past) }] });
+    const user = userEvent.setup();
+    renderSheet();
+    await user.click(await screen.findByTestId("cal-scope-my_classes"));
+    await user.click(await screen.findByTestId(`cal-channel-${channel}`));
+    expect(await screen.findByTestId("cal-sample")).toHaveTextContent(text);
   });
 });

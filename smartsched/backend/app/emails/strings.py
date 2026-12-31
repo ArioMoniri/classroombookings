@@ -21,11 +21,14 @@ TR: dict[str, str] = {
     "layout.footer.security": "Bu bir güvenlik e-postasıdır; bildirim tercihlerinden kapatılamaz.",
     "layout.footer.legal": "Bu e-posta yasal bir bildirimdir (KVKK); kapatılamaz.",
     "layout.footer.prefs": "Bildirim tercihleri",
+    "layout.add_to_calendar": "Takvime ekle (.ics)",
     "layout.footer.kvkk": "KVKK Aydınlatma Metni",
     "layout.footer.sent_by": "SmartSched ile gönderildi",
     "layout.footer.no_reply": "Bu ileti otomatik gönderildi; yanıtlanmaz.",
     "layout.footer.reply_to": "Bu ileti otomatik gönderildi; yanıtlar {reply_to} adresine gider.",
     "layout.button_fallback": "Düğme çalışmıyorsa bu adresi tarayıcınıza yapıştırın:",
+    "layout.no_address": "Bu e-postada bağlantı yok, çünkü panelin genel adresi ayarlanmamış. "
+    "Yönetici adresi Entegrasyonlar › Takvim bölümünde girebilir.",
     "layout.reason": "Gerekçe",
     "layout.suggestions": "Aynı saatte boş derslikler",
     "layout.code": "Sıfırlama kodu",
@@ -66,6 +69,11 @@ TR: dict[str, str] = {
     "password_reset.after": (
         "Kod {valid_hours} saat geçerlidir ve bir kez kullanılabilir. Düğme açılmazsa giriş sayfasında "
         '"Parolamı unuttum" adımına bu kodu yazın.'
+    ),
+    # #444: the mail has no button, so nothing is said about one
+    "password_reset.after_no_link": (
+        "Kod {valid_hours} saat geçerlidir ve bir kez kullanılabilir. Giriş sayfasında "
+        '"Parolamı unuttum", sonra "Kodum var" adımını seçip bu kodu yazın.'
     ),
     "password_reset.note": "Bu isteği siz yapmadınız mı? Bir şey yapmanız gerekmez; parolanız değişmez.",
     # --- 8.2 invitation -----------------------------------------------------------------------------
@@ -167,42 +175,42 @@ TR: dict[str, str] = {
     "approval_submitted.note": "Vazgeçerseniz talebi Rezervasyonlarım'dan geri çekebilirsiniz.",
     "approval_submitted.why": 'Bu e-postayı, "Talebim alındı" bildirimi açık olduğu için aldınız.',
     # --- 8.8-8.12 approvals (same sentences as the bell: app/services/approvals.py TEXTS) -------------
-    "approval_requested.subject": "Onay bekleyen oda talebi: {what}",
+    "approval_requested.subject": "Onay bekleyen derslik talebi: {what}",
     "approval_requested.preheader": "{who} onay istiyor: {what}",
     "approval_requested.status": "Onay bekliyor",
     "approval_requested.heading": "Onayınızı bekleyen bir talep var",
-    "approval_requested.intro": "{who} şu oda için onay istiyor: {what}.",
+    "approval_requested.intro": "{who} şu derslik için onay istiyor: {what}.",
     "approval_requested.cta": "Talebi incele",
     "approval_requested.note": (
         "Karar uygulamada verilir; bu e-postadaki bağlantılar tek başına onaylamaz veya reddetmez."
     ),
     "approval_requested.why": "Bu e-postayı, bu derslik için onaycı olduğunuz için aldınız.",
-    "approval_approved.subject": "Oda talebiniz onaylandı: {what}",
+    "approval_approved.subject": "Derslik talebiniz onaylandı: {what}",
     "approval_approved.preheader": "Derslik bu saatlerde sizin adınıza ayrıldı.",
     "approval_approved.status": "Onaylandı",
-    "approval_approved.heading": "Oda talebiniz onaylandı",
+    "approval_approved.heading": "Derslik talebiniz onaylandı",
     "approval_approved.intro": "{who} talebinizi onayladı: {what}.",
     "approval_approved.cta": "Rezervasyonu görüntüle",
     "approval_approved.why": 'Bu e-postayı, "Talebim onaylandı" bildirimi açık olduğu için aldınız.',
-    "approval_rejected.subject": "Oda talebiniz reddedildi: {what}",
+    "approval_rejected.subject": "Derslik talebiniz reddedildi: {what}",
     "approval_rejected.preheader": "Gerekçe: {reason}. Başka bir saat veya derslik deneyebilirsiniz.",
     "approval_rejected.status": "Reddedildi",
-    "approval_rejected.heading": "Oda talebiniz reddedildi",
+    "approval_rejected.heading": "Derslik talebiniz reddedildi",
     "approval_rejected.intro": "{who} talebinizi reddetti: {what}.\nGerekçe: {reason}{alt}",
     "approval_rejected.cta": "Başka bir derslik bul",
     "approval_rejected.why": 'Bu e-postayı, "Talebim reddedildi" bildirimi açık olduğu için aldınız.',
-    "approval_withdrawn.subject": "Oda talebi geri çekildi: {what}",
+    "approval_withdrawn.subject": "Derslik talebi geri çekildi: {what}",
     "approval_withdrawn.preheader": "{who} talebini geri çekti; bir şey yapmanız gerekmez.",
     "approval_withdrawn.status": "Geri çekildi",
     "approval_withdrawn.heading": "Talep geri çekildi",
     "approval_withdrawn.intro": "{who} onayınızı bekleyen talebini geri çekti: {what}.",
     "approval_withdrawn.cta": "Onay kuyruğunu aç",
-    "approval_withdrawn.to.requester.subject": "Oda talebinizi geri çektiniz: {what}",
+    "approval_withdrawn.to.requester.subject": "Derslik talebinizi geri çektiniz: {what}",
     "approval_withdrawn.to.requester.preheader": "Derslik yeniden boş.",
     "approval_withdrawn.to.requester.heading": "Talebinizi geri çektiniz",
     "approval_withdrawn.to.requester.intro": "Talebiniz geri çekildi: {what}.",
     "approval_withdrawn.to.requester.cta": "Yeni talep oluştur",
-    "approval_expired.subject": "Oda talebinizin süresi doldu: {what}",
+    "approval_expired.subject": "Derslik talebinizin süresi doldu: {what}",
     "approval_expired.preheader": "Talep, başlangıç saatinden önce onaylanmadı.",
     "approval_expired.status": "Süresi doldu",
     "approval_expired.heading": "Talebinizin süresi doldu",
@@ -221,6 +229,16 @@ TR: dict[str, str] = {
     "booking_cancelled.cause.undo_of.preheader": "Bir işlem geri alındı.",
     "booking_cancelled.cta": "Başka bir derslik bul",
     "booking_cancelled.why": 'Bu e-postayı, "Rezervasyonum iptal edildi" bildirimi açık olduğu için aldınız.',
+    # --- booking_displaced (W3E-20): the published timetable took the room -------------------------------
+    "booking_displaced.subject": "Rezervasyonunuz yayımlanan programla çakışıyor",
+    "booking_displaced.preheader": "Size uygun boş dersliği tek dokunuşla kabul edebilirsiniz.",
+    "booking_displaced.status": "Çakışıyor",
+    "booking_displaced.heading": "Rezervasyonunuz bir dersle çakışıyor",
+    "booking_displaced.intro": (
+        "Ders programı yayımlandı ve şu rezervasyonunuzun dersliğinde aynı saatte ders var:\n{items}\n"
+        "Rezervasyonlarım sayfasında boş bir derslik önerisi varsa kabul edebilirsiniz."
+    ),
+    "booking_displaced.cta": "Rezervasyonlarımı aç",
     # --- 8.14 booking_conflict_resolved ----------------------------------------------------------------
     "booking_conflict_resolved.subject": "Rezervasyonunuz yayınlanan programa göre değişti",
     "booking_conflict_resolved.preheader": "Yeni derslik ve saatler içeride.",
@@ -240,6 +258,28 @@ TR: dict[str, str] = {
     "booking_reminder.cta": "Rezervasyonu görüntüle",
     "booking_reminder.note": "Gerekmiyorsa iptal edin; derslik başkasına açılır.",
     "booking_reminder.why": 'Bu e-postayı, "Rezervasyon hatırlatmaları" bildirimi açık olduğu için aldınız.',
+    # --- 8.27 notification_digest (A3) -----------------------------------------------------------------
+    "notification_digest.subject": "Günlük özet: {bookings} rezervasyon, {unread} okunmamış bildirim",
+    "notification_digest.every.weekly.subject": "Haftalık özet: {bookings} rezervasyon, {unread} okunmamış bildirim",
+    "notification_digest.heading": "Bugünün özeti",
+    "notification_digest.every.weekly.heading": "Bu haftanın özeti",
+    "notification_digest.intro": "Bugünkü rezervasyonlarınız ve okumadığınız bildirimler:\n{items}",
+    "notification_digest.every.weekly.intro": (
+        "Önümüzdeki yedi günün rezervasyonları ve okumadığınız bildirimler:\n{items}"
+    ),
+    "notification_digest.cta": "Rezervasyonlarımı aç",
+    "notification_digest.why": "Bu e-postayı, profilinizde özeti açtığınız için aldınız.",
+    # --- 8.26 waitlist_offer (W3E-23) -------------------------------------------------------------------
+    "waitlist_offer.subject": "Boşaldı: {room} · {date} {start}",
+    "waitlist_offer.preheader": "İlk alan kazanır.",
+    "waitlist_offer.heading": "Beklediğiniz derslik boşaldı",
+    "waitlist_offer.intro": (
+        "{room}, {date} {start}-{end} için boşaldı. Derslik sizin için tutulmuyor, ilk alan kazanır. "
+        "{until} saatine kadar almazsanız sıradaki kişiye haber verilir."
+    ),
+    "waitlist_offer.cta": "Dersliği al",
+    "waitlist_offer.action.request.note": "Bu derslik onay ister: aldığınızda talebiniz onaya gider.",
+    "waitlist_offer.why": 'Bu e-postayı, "Beklediğim derslik boşaldı" bildirimi açık olduğu için aldınız.',
     # --- 8.16-8.17 series ------------------------------------------------------------------------------
     "series_created.subject": "Yinelenen rezervasyon: {room} · {pattern}",
     "series_created.preheader": "{count} tarih · seri #{series_id}",
@@ -352,6 +392,7 @@ TR: dict[str, str] = {
     "timetable_published.heading": "Derslerinizde değişiklik var",
     "timetable_published.intro": "{term} programı yayınlandı. Değişen dersleriniz:\n{items}",
     "timetable_published.cta": "Programımı aç",
+    "timetable_published.link": "Programımı takvimime ekle",
     "preference_accepted.subject": "Ders tercihiniz kabul edildi: {course}",
     "preference_accepted.status": "Kabul edildi",
     "preference_accepted.heading": "Tercihiniz kabul edildi",
@@ -519,11 +560,14 @@ EN: dict[str, str] = {
     "layout.footer.security": "This is a security e-mail; it cannot be turned off in notification settings.",
     "layout.footer.legal": "This is a legal notice (KVKK); it cannot be turned off.",
     "layout.footer.prefs": "Notification settings",
+    "layout.add_to_calendar": "Add to calendar (.ics)",
     "layout.footer.kvkk": "Privacy notice (KVKK)",
     "layout.footer.sent_by": "Sent with SmartSched",
     "layout.footer.no_reply": "This message was sent automatically; replies are not read.",
     "layout.footer.reply_to": "This message was sent automatically; replies go to {reply_to}.",
     "layout.button_fallback": "If the button does not work, paste this address into your browser:",
+    "layout.no_address": "This e-mail has no link because the public address of the panel is not set. "
+    "An administrator can enter it in Integrations › Calendar.",
     "layout.reason": "Reason",
     "layout.suggestions": "Rooms free at the same time",
     "layout.code": "Reset code",
@@ -564,6 +608,10 @@ EN: dict[str, str] = {
     "password_reset.after": (
         "The code is valid for {valid_hours} hours and works once. If the button does not open, enter this code at "
         '"Forgot password" on the sign-in page.'
+    ),
+    "password_reset.after_no_link": (
+        "The code is valid for {valid_hours} hours and works once. On the sign-in page choose "
+        '"Forgot password?", then "I have a code", and enter this code.'
     ),
     "password_reset.note": "Didn't ask for this? You don't need to do anything; your password stays the same.",
     "invitation.subject": "{inviter} invited you to SmartSched",
@@ -700,6 +748,15 @@ EN: dict[str, str] = {
     "booking_cancelled.cause.undo_of.preheader": "An action was undone.",
     "booking_cancelled.cta": "Find another room",
     "booking_cancelled.why": 'You received this because "My booking was cancelled" notifications are on.',
+    "booking_displaced.subject": "Your booking clashes with the published timetable",
+    "booking_displaced.preheader": "You can accept a free room with one tap.",
+    "booking_displaced.status": "Clash",
+    "booking_displaced.heading": "Your booking clashes with a class",
+    "booking_displaced.intro": (
+        "The timetable was published and a class is in the room of this booking at the same time:\n{items}\n"
+        "If My bookings suggests a free room, you can accept it there."
+    ),
+    "booking_displaced.cta": "Open my bookings",
     "booking_conflict_resolved.subject": "Your booking changed to fit the published timetable",
     "booking_conflict_resolved.preheader": "New rooms and times inside.",
     "booking_conflict_resolved.status": "Changed",
@@ -717,6 +774,26 @@ EN: dict[str, str] = {
     "booking_reminder.cta": "View booking",
     "booking_reminder.note": "If you no longer need it, cancel it so others can book the room.",
     "booking_reminder.why": 'You received this because "Booking reminders" notifications are on.',
+    "notification_digest.subject": "Daily digest: bookings {bookings}, unread notices {unread}",
+    "notification_digest.every.weekly.subject": "Weekly digest: bookings {bookings}, unread notices {unread}",
+    "notification_digest.heading": "Your day",
+    "notification_digest.every.weekly.heading": "Your week",
+    "notification_digest.intro": "Your bookings today and the notices you have not read:\n{items}",
+    "notification_digest.every.weekly.intro": (
+        "Your bookings of the next seven days and the notices you have not read:\n{items}"
+    ),
+    "notification_digest.cta": "Open my bookings",
+    "notification_digest.why": "You received this because you switched the digest on in your profile.",
+    "waitlist_offer.subject": "Free now: {room} · {date} {start}",
+    "waitlist_offer.preheader": "First come, first served.",
+    "waitlist_offer.heading": "The room you were waiting for is free",
+    "waitlist_offer.intro": (
+        "{room} is free on {date}, {start}-{end}. It is not held for you: the first person to take it gets it. "
+        "If you do not take it by {until}, the next person is told."
+    ),
+    "waitlist_offer.cta": "Take the room",
+    "waitlist_offer.action.request.note": "This room needs approval: taking it sends a request.",
+    "waitlist_offer.why": 'You received this because "A room I am waiting for is free" notifications are on.',
     "series_created.subject": "Recurring booking: {room} · {pattern}",
     "series_created.preheader": "{count} dates · series #{series_id}",
     "series_created.status": "Booked",
@@ -822,6 +899,7 @@ EN: dict[str, str] = {
     "timetable_published.heading": "Your classes changed",
     "timetable_published.intro": "The {term} timetable was published. Your changed classes:\n{items}",
     "timetable_published.cta": "Open my timetable",
+    "timetable_published.link": "Add my timetable to my calendar",
     "preference_accepted.subject": "Your class preference was accepted: {course}",
     "preference_accepted.status": "Accepted",
     "preference_accepted.heading": "Preference accepted",

@@ -31,7 +31,7 @@ def _reset():
 def test_voice_feature_is_personal_and_capped():
     assert "voice_stt" in FEATURES
     assert FEATURE_LABELS["voice_stt"] == ("Sesle yazma", "Voice input")
-    assert "voice_stt" in gw.PERSONAL_FEATURES
+    assert gw.carries_personal_data("voice_stt")
     assert gw.DEFAULT_CAPS["voice_stt"] == {"timeout_s": 60, "max_audio_s": 120, "max_bytes": 5_000_000}
 
 

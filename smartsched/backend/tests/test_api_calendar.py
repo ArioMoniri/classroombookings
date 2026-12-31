@@ -10,6 +10,7 @@ from app.core.db import get_session_factory
 from app.core.security import hash_password
 from app.models import (
     Assignment,
+    AuditEvent,
     Block,
     Building,
     Course,
@@ -29,7 +30,7 @@ from sqlalchemy import select
 
 from tests.api_fixtures import login
 
-KESIN = "Derslik Planlama - Kesinleşen Derslik (Sadece Derslik Planlama Birimi-Fatih Bey tarafından doldurulmalıdır.)"
+KESIN = "Derslik Planlama - Kesinleşen Derslik (Sadece Derslik Planlama Birimi-Behçet Bey tarafından doldurulmalıdır.)"
 ALL = list(range(1, 15))
 
 
@@ -67,8 +68,8 @@ async def _seed() -> dict[str, int]:
         await s.flush()
         prog = Program(faculty_id=fac.id, name="Bilgisayar Mühendisliği", canonical_name="bm-test")
         kaya = Instructor(full_name="Ayşe Kaya", canonical_name="ayse kaya")
-        demir = Instructor(full_name="Can Demir", canonical_name="can demir")
-        s.add_all([prog, kaya, demir])
+        orak = Instructor(full_name="Can Orak", canonical_name="can orak")
+        s.add_all([prog, kaya, orak])
         await s.flush()
 
         async def meeting(
@@ -128,8 +129,8 @@ async def _seed() -> dict[str, int]:
             return mr
 
         bme = await meeting("BME 419", "Biyomedikal Sinyal", 102, 3, 7, 9, kaya, 412, "A 204")
-        eng = await meeting("ENG 102", "Academic English", 50, 3, 8, 9, demir, 413, "A 101", year=1)
-        lab = await meeting("CSE 225", "Programlama Lab", 40, 2, 3, 4, demir, 414, "A 104", ["PC"])
+        eng = await meeting("ENG 102", "Academic English", 50, 3, 8, 9, orak, 413, "A 101", year=1)
+        lab = await meeting("CSE 225", "Programlama Lab", 40, 2, 3, 4, orak, 414, "A 104", ["PC"])
         unp = await meeting("MAT 112", "Kalkülüs II", 180, 4, 7, 9, kaya, 415, None)
         run = ScheduleRun(term_id=term.id, kind="COURSE", horizon="TERM", status="FEASIBLE", params={}, stats={})
         s.add(run)
@@ -179,7 +180,7 @@ async def _seed() -> dict[str, int]:
         planner = User(
             email="planner@example.com",
             password_hash=hash_password("planner1234"),
-            full_name="Fatih Demir",
+            full_name="Behçet Orak",
             role="PLANNER",
         )
         s.add(planner)
@@ -254,7 +255,7 @@ async def test_move_preview_reasons_in_turkish(client):
     assert texts["room_overlap"] == "ENG 102 §1 ile çakışıyor (A 101 Çar 14:20–15:50)"
     assert texts["capacity"] == "102 öğrenci 58 kişilik A 101'e sığmaz"
     assert "capacity" not in {i["code"] for i in item["soft"]}
-    # same instructor (Can Demir) teaches the lab Tuesday P3-P4: moving ENG there is an instructor clash
+    # same instructor (Can Orak) teaches the lab Tuesday P3-P4: moving ENG there is an instructor clash
     r2 = (
         await client.post(
             f"/api/v1/runs/{ids['run']}/assignments/{ids['eng']}/move-preview",
@@ -263,7 +264,7 @@ async def test_move_preview_reasons_in_turkish(client):
         )
     ).json()["items"][0]
     assert [i["code"] for i in r2["hard"]] == ["instructor"]
-    assert r2["hard"][0]["text"]["tr"].startswith("Can Demir aynı saatte CSE 225 §1 dersinde")
+    assert r2["hard"][0]["text"]["tr"].startswith("Can Orak aynı saatte CSE 225 §1 dersinde")
     assert (r2["start_period"], r2["end_period"]) == (3, 4)  # keeps its 2-period length
     # cohort: the lab and BME 419 are both Bilgisayar Müh. 2. sınıf
     r3 = (
@@ -274,7 +275,7 @@ async def test_move_preview_reasons_in_turkish(client):
         )
     ).json()["items"][0]
     cohort = next(i for i in r3["hard"] if i["code"] == "cohort")
-    assert {i["code"] for i in r3["hard"]} == {"cohort", "instructor"}  # Can Demir also teaches ENG 102 then
+    assert {i["code"] for i in r3["hard"]} == {"cohort", "instructor"}  # Can Orak also teaches ENG 102 then
     assert cohort["text"]["tr"] == "Bilgisayar Mühendisliği 2. sınıf aynı saatte BME 419 §1 dersinde"
     # the PC lab must stay in a PC room; the TIP/blocked rules are covered by free-rooms
     r4 = (
@@ -375,7 +376,11 @@ async def test_explain_template(client):
     assert [s["key"] for s in out["sections"]] == ["why", "alternatives", "impact"]
     assert out["sections"][1]["lines"][0] == "C 201 (126 koltuk): boş"
     states = {c["key"]: c["state"] for c in out["checks"]}
-    assert states["requested_room"] == "ok" and states["capacity"] == "ok" and states["cohort"] == "ok"
+    # persona A-05: the planning office's own room is no wish; the two are separate lines
+    assert states["requested_room"] == "na" and states["definitive_room"] == "ok"
+    texts = {c["key"]: c["text"]["tr"] for c in out["checks"]}
+    assert texts["definitive_room"] == "Kesinleşen derslik (A 204) korundu"
+    assert states["capacity"] == "ok" and states["cohort"] == "ok"
     assert any("Taşıma 14 haftayı etkiler" in line for line in out["sections"][2]["lines"])
     en = (
         await client.post(f"/api/v1/runs/{ids['run']}/assignments/{ids['bme']}/explain", json={"lang": "en"}, headers=h)
@@ -452,7 +457,7 @@ async def test_saved_views_crud_and_sharing(client):
             headers=h,
         )
     ).json()
-    assert mine["mine"] and not mine["shared"] and mine["owner_name"] == "Fatih Demir"
+    assert mine["mine"] and not mine["shared"] and mine["owner_name"] == "Behçet Orak"
     planner_sees = [
         v["name"] for v in (await client.get("/api/v1/views", params={"surface": "classes"}, headers=hp)).json()
     ]
@@ -470,3 +475,185 @@ async def test_saved_views_crud_and_sharing(client):
     assert (await client.delete(f"/api/v1/views/{mine['id']}", headers=hp)).status_code == 404
     async with get_session_factory()() as s:
         assert (await s.execute(select(User).where(User.email == "planner@example.com"))).scalar_one().role == "PLANNER"
+
+
+async def _add_joint(ids: dict[str, int], *, size: int = 30) -> dict[str, int]:
+    """The same BME 419 lecture listed once more for a second programme (one lesson, two list rows)."""
+    async with get_session_factory()() as s:
+        first = await s.get(MeetingRequest, ids["mr_bme"])
+        assert first is not None
+        sec = await s.get(Section, first.section_id)
+        assert sec is not None
+        old = await s.get(Program, sec.program_id)
+        assert old is not None
+        prog = Program(faculty_id=old.faculty_id, name="Elektrik Mühendisliği", canonical_name="ee-test")
+        s.add(prog)
+        await s.flush()
+        twin = Section(
+            term_id=sec.term_id, course_id=sec.course_id, program_id=prog.id, label="1", class_year=3, enrolment=size,
+            source_key="BME 419|ee|1", source_row={},
+        )  # fmt: skip
+        s.add(twin)
+        await s.flush()
+        mr = MeetingRequest(
+            section_id=twin.id, day=3, start_period=7, end_period=9, weeks=ALL, status="LOCKED",
+            definitive_room_ids=[ids["A204"]], source_row_index=500, source_key="PL:2026-TEST:BME 419#1",
+        )  # fmt: skip
+        s.add(mr)
+        await s.flush()
+        row = Assignment(
+            run_id=ids["run"], meeting_request_id=mr.id, weeks=ALL, day=3, start_period=7, end_period=9,
+            room_ids=[ids["A204"]],
+        )  # fmt: skip
+        s.add(row)
+        await s.commit()
+        return {**ids, "twin": row.id}
+
+
+async def test_joint_lecture_moves_with_its_partner_in_one_action(client):
+    h = await login(client)
+    ids = await _add_joint(await _seed(), size=20)
+    base = f"/api/v1/runs/{ids['run']}"
+    idx = (await client.get(f"{base}/calendar-index", headers=h)).json()
+    joint = {a["id"]: a["joint"] for a in idx["assignments"]}
+    assert joint[ids["bme"]] == [ids["twin"]] and joint[ids["twin"]] == [ids["bme"]] and joint[ids["eng"]] == []
+    move = {"aid": ids["bme"], "day": 5, "start_period": 3, "room_ids": [ids["C201"]], "together": True}
+    body = {k: v for k, v in move.items() if k != "aid"}
+    pre = (await client.post(f"{base}/assignments/{ids['bme']}/move-preview", json=body, headers=h)).json()
+    assert [i["aid"] for i in pre["items"]] == [ids["bme"], ids["twin"]]
+    assert not {i["code"] for it in pre["items"] for i in it["hard"]} & {"batch_overlap", "room_overlap", "capacity"}
+    # the week-scoped move takes only that week of both groups along, and one undo token restores both
+    out = (
+        await client.post(
+            f"{base}/assignments/bulk-move",
+            json={"moves": [{**move, "scope": "week", "week": 7}], "force": True, "reason": "ortak ders birlikte"},
+            headers=h,
+        )
+    ).json()
+    assert out["applied"] and [i["weeks"] for i in out["items"]] == [[7], [7]]
+    assert len(out["undo"]["delete_ids"]) == 2
+    back = await client.post(f"{base}/assignments/restore", json=out["undo"], headers=h)
+    assert sorted(back.json()["restored"]) == sorted([ids["bme"], ids["twin"]])
+    # both groups selected in one move: still one lecture, never two classes in the same room
+    both = [move, {**move, "aid": ids["twin"]}]
+    dry = (await client.post(f"{base}/assignments/bulk-move", json={"moves": both, "dry_run": True}, headers=h)).json()
+    assert len(dry["items"]) == 2 and not any(i["code"] == "batch_overlap" for it in dry["items"] for i in it["hard"])
+
+
+async def test_joint_lecture_needs_seats_for_every_group(client):
+    h = await login(client)
+    ids = await _add_joint(await _seed(), size=30)
+    base = f"/api/v1/runs/{ids['run']}"
+    q = {"day": 5, "start_period": 3, "end_period": 5, "exclude_assignment_id": ids["bme"]}
+    alone = (await client.get(f"{base}/free-rooms", params=q, headers=h)).json()
+    joint = (await client.get(f"{base}/free-rooms", params={**q, "together": True}, headers=h)).json()
+    assert (alone["size"], joint["size"]) == (102, 132)
+    assert {r["code"]: r["status"] for r in joint["rooms"]}["C 201"] == "too_small"
+    r = (
+        await client.post(
+            f"{base}/assignments/{ids['bme']}/move-preview",
+            json={"day": 5, "start_period": 3, "room_ids": [ids["C201"]], "together": True},
+            headers=h,
+        )
+    ).json()
+    caps = [i["text"]["tr"] for it in r["items"] for i in it["hard"] if i["code"] == "capacity"]
+    assert caps == ["132 öğrenci 126 kişilik C 201'e sığmaz"]
+
+
+async def test_class_history_lists_changes_and_what_undoes_them(client):
+    h = await login(client)
+    ids = await _add_joint(await _seed(), size=20)
+    base = f"/api/v1/runs/{ids['run']}"
+    async with get_session_factory()() as s:
+        req = (await s.get(Assignment, ids["bme"])).meeting_request_id
+    url = f"/api/v1/terms/{ids['term']}/classes/{req}?run_id={ids['run']}"
+    before = (await client.get(url, headers=h)).json()
+    assert before["edits"] == []
+    move = {"aid": ids["bme"], "day": 5, "start_period": 3, "room_ids": [ids["C201"]], "together": True}
+    body = {"moves": [{**move, "scope": "week", "week": 7}], "force": True, "reason": "ortak ders birlikte"}
+    assert (await client.post(f"{base}/assignments/bulk-move", json=body, headers=h)).json()["applied"]
+    rooms = {"requested_room_ids": [ids["C201"]]}
+    r = await client.put(f"/api/v1/requests/meetings/{req}", json=rooms, headers=h)
+    assert r.status_code == 200, r.text
+    wish, moved = (await client.get(url, headers=h)).json()["edits"]
+    assert (wish["kind"], wish["field"], wish["to_text"]) == ("request", "requested_room_ids", "C 201")
+    assert (moved["kind"], moved["to"]["day"], moved["to"]["weeks"]) == ("move", 5, [7])
+    # the partner's rows come back with it: two rows restored, two split rows removed
+    assert ids["twin"] in [x["id"] for x in moved["undo"]["snapshots"]] and len(moved["undo"]["delete_ids"]) == 2
+    back = await client.post(f"{base}/assignments/restore", json=moved["undo"], headers=h)
+    assert sorted(back.json()["restored"]) == sorted([ids["bme"], ids["twin"]])
+    r = await client.put(f"/api/v1/requests/meetings/{req}", json=wish["undo_request"], headers=h)
+    assert r.status_code == 200, r.text
+    after = (await client.get(url, headers=h)).json()
+    assert after["row"]["placement"] == before["row"]["placement"]
+    assert after["row"]["req"]["room_ids"] == before["row"]["req"]["room_ids"]
+    # what has been undone is history only: no second undo of the same change
+    old = [e for e in after["edits"] if e["event_id"] in (wish["event_id"], moved["event_id"])]
+    assert old and all(e["undo"] is None and e["undo_request"] is None for e in old)
+
+
+async def test_dashboard_change_against_the_previously_published_run(client):
+    h = await login(client)
+    ids = await _seed()
+    dash = f"/api/v1/dashboard?term_id={ids['term']}&week=3"
+    # a second plan: BME 419 sits in ENG 102's room at the same time (a clash), the lab is missing
+    async with get_session_factory()() as s:
+        old = await s.get(ScheduleRun, ids["run"])
+        assert old is not None
+        run2 = ScheduleRun(term_id=old.term_id, kind="COURSE", horizon="TERM", status="FEASIBLE", params={}, stats={})
+        s.add(run2)
+        old.is_active = True
+        await s.flush()
+        for aid in ("bme", "eng"):
+            a = await s.get(Assignment, ids[aid])
+            assert a is not None
+            s.add(
+                Assignment(
+                    run_id=run2.id,
+                    meeting_request_id=a.meeting_request_id,
+                    weeks=ALL,
+                    day=a.day,
+                    start_period=a.start_period,
+                    end_period=a.end_period,
+                    room_ids=[ids["A101"]],
+                )  # fmt: skip
+            )
+        await s.commit()
+        new_id = run2.id
+    first = (await client.get(dash, headers=h)).json()
+    assert first["since_previous"] is None  # nothing was published before the first plan
+    async with get_session_factory()() as s:
+        old, new = await s.get(ScheduleRun, ids["run"]), await s.get(ScheduleRun, new_id)
+        assert old is not None and new is not None
+        old.is_active = False
+        await s.flush()
+        new.is_active = True
+        s.add(
+            AuditEvent(
+                action="run.activate",
+                entity_type="run",
+                entity_id=str(new_id),
+                term_id=ids["term"],
+                before={"active_run_id": ids["run"]},
+                after={"active_run_id": new_id},
+            )  # fmt: skip
+        )
+        await s.commit()
+    d = (await client.get(dash, headers=h)).json()
+    assert d["since_previous"]["run_id"] == ids["run"]
+    assert d["since_previous"]["conflicts"] == d["conflicts"] - first["conflicts"] > 0
+    assert d["since_previous"]["utilisation"] < 0
+
+
+async def test_import_warnings_are_read_in_both_languages(client):
+    """Persona A-19: the class page showed the importer's English sentence to a Turkish reader."""
+    h = await login(client)
+    ids = await _seed()
+    async with get_session_factory()() as s:
+        mr = await s.get(MeetingRequest, ids["mr_bme"])
+        mr.parse_warnings = [{"message": "row 11: weeks value 0; assuming all"}]
+        await s.commit()
+    d = (await client.get(f"/api/v1/terms/{ids['term']}/classes/{ids['mr_bme']}", headers=h)).json()["row"]
+    (text,) = d["req"]["warning_texts"]
+    assert text["tr"] and text["tr"] != text["en"] and "assuming" not in text["tr"]
+    assert [i["text"] for i in d["issues"] if i["code"] == "parse"] == [text]

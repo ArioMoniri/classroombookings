@@ -1,15 +1,17 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AiNotice } from "@/components/admin/ai/ai-kit";
+import { focusAfter } from "@/components/bookings/focus-after";
 import { AiUsageBanner } from "@/components/admin/ai/my-ai-usage";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { BusyGlyph } from "@/components/ui/busy-label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { ACTIVE_JOB, councilApi, type CommitIn, type CommitOut, type DecisionIn } from "@/lib/api/council";
+import { ACTIVE_JOB, councilApi, HolidayItem, type CommitIn, type CommitOut, type DecisionIn, type ReviewItem } from "@/lib/api/council";
 import { problemText } from "@/lib/api/error-text";
 import { aiRefusalText } from "@/components/studio/write-it";
 import { pairLang } from "@/lib/i18n";
@@ -23,6 +25,25 @@ import { ReviewPanel } from "./review-panel";
 import { RowsPanel, rowsKey } from "./rows-panel";
 import { councilKey, useCouncilJob } from "./use-council-job";
 
+/** One line per refused file (FLT R4 #96 / #87): the server joins several refusals with "; " or newlines. */
+export function refusalLines(text: string): string {
+  return text
+    .split(/\n|;\s+(?=[^\s;]+\.[A-Za-z0-9]{2,5}:)/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** The term most of the calendar's holidays belong to (a calendar on its own names no term to write into). */
+export function holidayTerm(items: ReviewItem[]): string | null {
+  const count = new Map<string, number>();
+  for (const it of items) {
+    if (it.kind !== "holiday") continue;
+    for (const x of HolidayItem.safeParse(it).data?.terms ?? []) count.set(x.code, (count.get(x.code) ?? 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
 /**
  * Universal onboarding: drop any files -> the Ingestion Council reads them one by one (live progress per
  * file and agent) -> review the low-confidence items -> commit into a term.
@@ -30,23 +51,15 @@ import { councilKey, useCouncilJob } from "./use-council-job";
 export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number | null } = {}) {
   const { t, n, locale } = useI18n();
   const qc = useQueryClient();
+  const router = useRouter();
   const [jobId, setJobIdState] = useState<number | null>(initialJobId);
-  // the job lives in the address: /onboarding/<id> (its own route, T-R2-20) or ?job=<id> (T-R1-26): a reload or a
-  // shared link reopens it. window.history, not the router: the page needs no Suspense boundary and the URL
-  // change re-renders nothing else
+  // the job lives in the address: /onboarding/<id>, its own route (T-R2-20); ?job=<id> links (T-R1-26) still open.
+  // FLT R4 #93: a bare `history.replaceState` was overwritten when the app router re-synced window.history on its
+  // own navigations, so the address stayed "/onboarding": the router itself navigates (no scroll jump); the job
+  // snapshot is already in the query cache, so the route's screen opens on it without a loading gap.
   const setJobId = (id: number | null) => {
     setJobIdState(id);
-    try {
-      const url = new URL(window.location.href);
-      if (/\/onboarding\/\d+\/?$/.test(url.pathname)) {
-        url.pathname = id === null ? url.pathname.replace(/\/\d+\/?$/, "") : url.pathname.replace(/\d+\/?$/, String(id));
-        url.searchParams.delete("job");
-      } else if (id === null) url.searchParams.delete("job");
-      else url.searchParams.set("job", String(id));
-      window.history.replaceState(window.history.state, "", url);
-    } catch {
-      /* no history API (tests): state only */
-    }
+    router.replace(id === null ? "/onboarding" : `/onboarding/${id}`, { scroll: false });
   };
   useEffect(() => {
     // The job id comes from the address after hydration (the server does not know it): a deferred
@@ -62,6 +75,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CommitOut | null>(null);
   const [follow, setFollow] = useState(0);
+  const [rowsFile, setRowsFile] = useState<{ index: number; filename: string } | null>(null);
   const c = useOnboardingCopy();
   const job = useCouncilJob(jobId, follow);
   const status = job.data?.status;
@@ -85,9 +99,12 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
       qc.setQueryData(councilKey(created.id), created);
       setJobId(created.id);
       setResult(null);
+      focusAfter(["[data-testid='onboarding-progress']"], 0); // the pressed button is gone with the drop zone
     } catch (e) {
-      // a coded AI refusal (422 / 429: quota, guard) reads in the user's words, like the Studio's (write-it.tsx)
-      setError(aiRefusalText(e, pairLang(locale)) ?? problemText(e, locale) ?? (e instanceof Error ? e.message : String(e)));
+      // a coded AI refusal (422 / 429: quota, guard) reads in the user's words, like the Studio's (write-it.tsx).
+      // FLT R4 #96: the request is silent (no generic "Sunucu bu isteği kabul etmedi" toast on top); a refusal that
+      // names several files is shown one line per file under the drop zone
+      setError(refusalLines(aiRefusalText(e, pairLang(locale)) ?? problemText(e, locale) ?? (e instanceof Error ? e.message : String(e))));
     } finally {
       setBusy(false);
     }
@@ -105,6 +122,9 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
         setFollow((f) => f + 1);
       }
       await qc.invalidateQueries({ queryKey: councilKey(jobId) });
+      // FLT R4 #94: the job's status changes (REVIEW → READY) once the last blocker is decided, which re-keys the
+      // review query; every review entry of the job is refetched so the badge and the capsule read the fresh counts
+      void qc.invalidateQueries({ queryKey: ["council-review", jobId] });
       void qc.invalidateQueries({ queryKey: memoryKey }); // the decisions are remembered for the next upload
     } finally {
       setBusy(false);
@@ -127,6 +147,10 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
 
   // ① Dosyalar ② İnceleme ③ Fark ④ Kaydet: where the job is (phase19-intake, one header stepper)
   const stepNow = jobId === null || !job.data || ACTIVE_JOB.has(job.data.status) ? 0 : result ? 3 : review.data && review.data.blocking > 0 ? 1 : 2;
+  const showRows = (file: typeof rowsFile) => {
+    setRowsFile(file);
+    focusAfter(["[data-testid='onboarding-rows']"], 0);
+  };
   const rerunning = review.data?.rerun_queued && job.data && ACTIVE_JOB.has(job.data.status);
 
   return (
@@ -136,7 +160,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
         subtitle={t("onboarding.subtitle")}
         actions={
           jobId !== null ? (
-            <Button variant="outline" onClick={() => { setJobId(null); setResult(null); }}>
+            <Button variant="outline" onClick={() => { setJobId(null); setResult(null); setRowsFile(null); }}>
               {t("onboarding.newJob")}
             </Button>
           ) : null
@@ -151,7 +175,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
           </li>
         ))}
       </ol>
-      {error ? <p className="type-callout text-status-infeasible-fg" role="alert">{error}</p> : null}
+      {error ? <p className="whitespace-pre-line type-callout text-status-infeasible-fg" role="alert" data-testid="onboarding-error">{error}</p> : null}
       {rerunning ? (
         <p role="status" className="flex items-center gap-2 type-callout text-label-1" data-testid="onboarding-rerun">
           <BusyGlyph /> {c.rerunning}
@@ -161,7 +185,7 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
         <>
           <AiUsageBanner />
           <FileDrop busy={busy} onStart={start} />
-          <AiNotice />
+          <AiNotice feature="intake" />
         </>
       ) : null}
       {jobId === null && recent.data?.length ? (
@@ -188,7 +212,14 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
           <Skeleton className="h-80 rounded-2xl" />
         </div>
       ) : null}
-      {job.data ? <CouncilProgress job={job.data} /> : null}
+      {job.data ? <CouncilProgress
+        job={job.data}
+        onRows={
+          !ACTIVE_JOB.has(job.data.status) && review.data?.content
+            ? (f) => showRows({ index: f.index, filename: f.filename })
+            : undefined
+        }
+      /> : null}
       {job.data && reviewable && !ACTIVE_JOB.has(job.data.status) && !review.data && !review.isError ? (
         <div className="min-h-[50dvh]" aria-busy="true" data-testid="onboarding-review-loading">
           <Skeleton className="h-80 rounded-2xl" />
@@ -200,14 +231,25 @@ export function OnboardingFlow({ initialJobId = null }: { initialJobId?: number 
           <ReviewPanel review={review.data} busy={busy} onDecide={(d) => void decide(d)} />
           {review.data.content && jobId !== null ? (
             <RowsPanel
+              key={`${jobId}:${rowsFile?.index ?? "all"}`}
               jobId={jobId}
+              file={rowsFile}
+              onAllFiles={() => showRows(null)}
               onChanged={() => {
                 void qc.invalidateQueries({ queryKey: ["council-review", jobId] });
                 void qc.invalidateQueries({ queryKey: rowsKey(jobId) });
               }}
             />
           ) : null}
-          <CommitPanel job={job.data} blocking={review.data.blocking} busy={busy} result={result} onCommit={(b) => void commit(b)} />
+          <CommitPanel
+            job={job.data}
+            blocking={review.data.blocking}
+            busy={busy}
+            result={result}
+            onCommit={(b) => void commit(b)}
+            decided={JSON.stringify(review.data.items.flatMap((it) => (it.decision ? [[it.id, it.decision.action, it.decision.value ?? null]] : [])))}
+            termHint={holidayTerm(review.data.items)}
+          />
         </>
       ) : null}
     </div>

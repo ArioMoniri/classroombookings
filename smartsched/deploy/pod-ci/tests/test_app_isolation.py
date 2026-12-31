@@ -70,7 +70,7 @@ def pod_after_run_150() -> Docker:
     d.add("app-db", "smartsched-db-1", **app, **{"com.docker.compose.service": "db"})
     d.add("ci-left", "podci-149-abcdef0-e2e1-backend", **{"smartsched-ci.run": "149-abcdef0"})
     d.add("ci-151", "podci-151-1234567-e2e2-smtp", **{"smartsched-ci.run": "151-1234567"})
-    d.add("ci-pg", "podci-151-1234567-backend-unit-1-pg", **{"smartsched-ci.run": "151-1234567"})
+    d.add("ci-pg", "smartsched-ci-pg-151-1234567-backend-unit-1", **{"smartsched-ci.run": "151-1234567"})
     return d
 
 
@@ -100,6 +100,71 @@ def test_a_runs_cleanup_never_removes_the_app_stack_or_another_run() -> None:
     assert set(d.removed) == {"ci-151", "ci-pg"}
 
 
+def pod_between_two_runs() -> Docker:
+    """The worker lives on after a crashed run: leftovers of runs 149 and 2, the next run (#1) and the live stack."""
+    d = pod_after_run_150()
+    d.add("ci-old-pg", "smartsched-ci-pg-2-abcdef0-backend")  # named by the gates, without a label
+    d.add("own", "podci-1-aaaaaaa-e2e1-backend", **{"smartsched-ci.run": "1-aaaaaaa"})
+    d.add("own-pg", "smartsched-ci-pg-1-aaaaaaa-backend", **{"smartsched-ci.run": "1-aaaaaaa"})
+    d.add("ci-11", "podci-11-aaaaaaa-e2e1-backend", **{"smartsched-ci.run": "11-aaaaaaa"})  # another run, not #1
+    d.add("other", "my-podci-notes")  # docker's name filter finds parts of a name, too
+    d.add("app-odd", "podci-lookalike", **{"com.docker.compose.project": "smartsched"})
+    return d
+
+
+LIVE = {"app-backend", "app-frontend", "app-db", "app-odd", "other"}
+
+
+def test_a_run_starts_by_removing_what_earlier_runs_left() -> None:
+    d = pod_between_two_runs()
+    gone = runner.remove_stale_containers("1-aaaaaaa", run=d)
+    assert set(gone) == set(d.removed) == {"ci-left", "ci-151", "ci-pg", "ci-old-pg", "ci-11"}
+    assert set(d.containers) == LIVE | {"own", "own-pg"}
+    assert runner.remove_stale_containers("1-aaaaaaa", run=d) == []  # nothing left: no `docker rm` without ids
+    assert len([c for c in d.calls if c[:3] == ["docker", "rm", "-f"]]) == 1
+    before = dict(d.containers)
+    assert runner.remove_stale_containers("", run=d) == [] and d.containers == before  # no tag: nothing is removed
+
+
+def test_every_run_of_a_worker_removes_leftovers_not_only_the_first(cfg: Config, store: Store) -> None:
+    d = Docker()
+    d.add("app-backend", "smartsched-backend-1", **{"com.docker.compose.project": "smartsched"})
+    logs: list[str] = []
+
+    class Crashing(FakeExecute):
+        """Every gate leaves a container behind, as a killed gate does."""
+
+        def __call__(self, argv: list[str], log_path: Path, env: dict[str, str], cwd: Path | None,
+                     timeout: int) -> int:
+            if tag := env.get("RUN_TAG"):
+                seen.setdefault(tag, set()).update(d.containers)
+                d.add(f"left-{tag}", f"podci-{tag}-e2e1-backend")
+            return super().__call__(argv, log_path, env, cwd, timeout)
+
+    seen: dict[str, set[str]] = {}
+    queue(store)
+    w = CheckoutStubWorker(cfg, store, FakeReporter(), NoCloud(), lambda: "tok", execute=Crashing(), run_cmd=d,
+                           log=logs.append, disk_usage=lambda: 10.0)
+    d.add("before", "podci-9-bbbbbbb-e2e1-smtp")
+    run = store.next_queued()
+    assert run is not None
+    w.run_one(run)  # not work(): the worker's own start is not what removes it
+    assert seen and all("before" not in names for names in seen.values())
+    assert "app-backend" in d.containers and f"left-{run.id}-{run.short}" in d.containers
+    assert any("removed 1 container(s) left by an earlier run" in line for line in logs)
+
+
+def test_leftovers_that_cannot_be_removed_do_not_stop_the_run() -> None:
+    d = pod_between_two_runs()
+
+    def run(argv: list[str], **kw: Any) -> Any:
+        if argv[:2] == ["docker", "rm"]:
+            raise subprocess.TimeoutExpired(argv, 120)
+        return d(argv, **kw)
+
+    assert runner.remove_stale_containers("1-aaaaaaa", run=run) == [] and d.removed == []
+
+
 def test_unknown_container_identity_removes_nothing() -> None:
     d = pod_after_run_150()
 
@@ -109,6 +174,7 @@ def test_unknown_container_identity_removes_nothing() -> None:
         return d(argv, **kw)
 
     runner.remove_all_ci_containers(run=run)
+    runner.remove_stale_containers("7-aaaaaaa", run=run)
     assert d.removed == []
 
 
@@ -214,3 +280,14 @@ def test_poll_runs_the_stack_guard() -> None:
     cli = (POD_CI / "podci/cli.py").read_text()
     poll = cli[cli.index('if cmd == "poll":'):cli.index('if cmd == "work":')]
     assert "runner.stack_guard(cfg, log=log)" in poll
+
+
+def test_a_second_attempt_removes_the_first_attempts_containers_before_it_uses_their_names() -> None:
+    """Run #256: the worker died, the second attempt found the smtp container of the first and ended after 2 s."""
+    for script, names in (("e2e-real.sh", ('"$idp" "$backend" "$empty" "$smtp"',)), ("backend-lib.sh", ('"$pg"',))):
+        text = (GATES / script).read_text()
+        create = text.index("docker network create --label")
+        before = text[text.index("interrupted first attempt"):create]
+        assert all(f"docker rm -f {n}" in before for n in names) and 'docker network rm "$net"' in before, script
+    assert 'pg="smartsched-ci-pg-${PG_TAG}"' in (GATES / "backend-lib.sh").read_text()
+    assert "smartsched-ci-pg-x".startswith(runner.CI_NAME_PREFIX)

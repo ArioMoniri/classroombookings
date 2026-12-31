@@ -131,4 +131,4 @@ Card hover 150 ms; photo cross-fade on load 200 ms (blur-up from a 20 px thumbna
 2. Floor plans per building (image overlay with room hotspots) instead of the abstract square stack? Needs assets from the university.
 3. Utilisation definition for the card: occupied / 18 periods × 7 days, or / bookable periods (exclude P12 transition and weekends unless İÖ)? Spec: / 18×5 for REGULAR terms, / 18×7 for exam weeks — confirm with planner.
 4. Should "exam capacity" be editable per exam period (Final sheets show different values across sheets, e.g. A 103 47/33)? Currently a single `exam_capacity` column.
-5. TIP approval contact ("Gözde Ayrancıgil 4073") — store as a building/room note field or a structured `approver` field?
+5. TIP approval contact ("Cantan Kuzudizen 1886") — store as a building/room note field or a structured `approver` field?

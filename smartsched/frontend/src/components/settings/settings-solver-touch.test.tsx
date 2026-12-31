@@ -1,4 +1,5 @@
-// Round-1 sweeper 2 (lane H ask, MOBILE.md M-02/M-03): /settings?tab=solver on a phone had 14 px fields, 16 × 16
+// Round-1 sweeper 2 (lane H ask, MOBILE.md M-02/M-03): the solver card (/settings?tab=solver then, /admin/planning#solver
+// since IA lane C) on a phone had 14 px fields, 16 × 16
 // slider thumbs and a 36 px save button. jsdom has no layout or media queries, so this asserts the class contract:
 // the number fields are the md field (44 px / 16 px on coarse pointers), the save button steps to 44 px, and the
 // slider thumb grows a 44 × 44 ::after on touch.
@@ -10,8 +11,8 @@ import { fieldSize } from "@/components/ui/field-styles";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 
-const src = readFileSync(join(process.cwd(), "src/components/settings/settings-view.tsx"), "utf8");
-const solverForm = src.slice(src.indexOf("function SolverForm("), src.indexOf("/** Review D16"));
+const src = readFileSync(join(process.cwd(), "src/components/settings/solver-card.tsx"), "utf8");
+const solverForm = src.slice(src.indexOf("function SolverForm("));
 
 describe("solver settings on touch", () => {
   it("the save button is 44 px on coarse pointers (size sm alone is 36)", () => {

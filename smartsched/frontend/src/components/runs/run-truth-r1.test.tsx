@@ -22,7 +22,7 @@ const exceptions = {
   broken_count: 0,
   exceptions: [{ cause: "D2", classes: 190, findings: 95, rule: true, label: { tr: "planlama listesinde aynı saate sabitlenmiş iki dersin çakışması", en: "two fixed classes clash" } }],
   exceptions_total: 190,
-  headline: { tr: "691/713 ders yerleşti · kesin kurallar korundu; 190 kabul edilmiş istisna listelendi", en: "691 of 713 classes placed · hard rules held; 190 accepted exception(s) listed" },
+  headline: { tr: "691/713 ders yerleşti · kesin kurallar korundu; 190 kabul edilmiş istisna listelendi", en: "691 of 713 classes placed · hard rules held; 190 accepted exceptions listed" },
 };
 const broken = {
   ...exceptions,
@@ -30,7 +30,7 @@ const broken = {
   hard_score: 99,
   broken: [{ rule: "tags", message: "PHAR 240 §1 placed in the medicine (TIP) room A201", request_ids: [534], explained: true, reason: "Bölüm başkanı onayı", by_name: "F. B.", at: null }],
   broken_count: 1,
-  headline: { tr: "691/713 ders yerleşti · 1 kesin kural bozuk (1 gerekçeli zorunlu taşıma)", en: "691 of 713 classes placed · 1 hard rule(s) broken (1 forced with a reason)" },
+  headline: { tr: "691/713 ders yerleşti · 1 kesin kural bozuk (1 gerekçeli zorunlu taşıma)", en: "691 of 713 classes placed · 1 hard rule broken (1 forced with a reason)" },
 };
 
 describe("one run truth", () => {

@@ -48,7 +48,10 @@ test("staff desktop: the quick-reserve popover once, non-modal; 'Anladım' holds
   await expect(pop).toHaveAttribute("role", "dialog");
   await expect(pop).toHaveAttribute("aria-modal", "false");
   expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="hint-quick_reserve"]'))).toBe(false);
-  await expect(page.getByTestId("new-badge-quick_reserve")).toBeVisible();
+  // /reserve is the academician's Rezervasyon hub itself since the hub navigation (#4), and a hub row carries no badge
+  // (ia-simplify §2; shell-mounts.test.tsx); the badge is checked on the planner's child row, in the admin test below
+  await expect(page.getByTestId("nav-hub-bookings")).toHaveAttribute("href", "/reserve");
+  await expect(page.getByTestId("new-badge-quick_reserve")).toHaveCount(0);
   await page.getByTestId("hint-dismiss-quick_reserve").click();
   await expect(pop).toBeHidden();
   await context.close();
@@ -75,10 +78,19 @@ test("a staff account never sees admin hints", async ({ browser }) => {
 
 test("admin: the /admin/ai strip once; after 'Anladım' a reload shows nothing", async ({ browser }) => {
   const username = `wg.hint.ad.${Date.now().toString(36)}`;
-  const admin = await api.json<{ id: number }>("POST", "/users", { username, email: `${username}@uni.edu.tr`, firstname: "Fatih", lastname: "Bey", role: "ADMIN", password: "Rehber-2026!" });
+  const admin = await api.json<{ id: number }>("POST", "/users", { username, email: `${username}@uni.edu.tr`, firstname: "Behçet", lastname: "Bey", role: "ADMIN", password: "Rehber-2026!" });
   const p = { id: admin.id, username, email: `${username}@uni.edu.tr`, password: "Rehber-2026!" };
   await dismissSheet(p);
   const { context, page } = await signIn(browser, p, DESKTOP);
+  // "Hızlı rezervasyon" is a child row for whoever plans: it carries "Yeni" until its hint is dismissed
+  await page.goto("/bookings");
+  const pop = page.getByTestId("hint-quick_reserve");
+  await expect(pop).toBeVisible({ timeout: 20_000 });
+  const badge = page.getByTestId("nav-child-reserve").getByTestId("new-badge-quick_reserve");
+  await expect(badge).toBeVisible();
+  await page.getByTestId("hint-dismiss-quick_reserve").click();
+  await expect(pop).toBeHidden();
+  await expect(badge).toHaveCount(0);
   await page.goto("/admin/ai");
   const strip = page.getByTestId("hint-admin_ai");
   await expect(strip).toBeVisible({ timeout: 20_000 });

@@ -98,9 +98,19 @@ describe("pool (round-1 T-R1-42)", () => {
 
   it("tells an imported board from a solved exam run", () => {
     expect(isBoardRun({ params: { source: "GRID_IMPORT" }, label: "Grid import: final.xlsx" } as never)).toBe(true);
+    // a re-solve of the board keeps its params, but the solver placed its rows
+    expect(isBoardRun({ params: { source: "GRID_IMPORT", moderation: {} }, label: "Moderasyon yeniden çözüm #4", stats: { solver: "cpsat", events: 603 } } as never)).toBe(false);
     expect(isBoardRun({ params: { time_limit_s: 30, seed: 0, workers: 2, stability: true, weights: {} }, label: "Final", stats: { placed: 603 }, prompt_text: null, diagnosis: [] } as never)).toBe(false);
     // an older backend without params.source: the board shape (no solver stats, no prompt, grid label)
     expect(isBoardRun({ params: { time_limit_s: 60, seed: 0, workers: 8, stability: true, weights: {} }, label: "Grid import: guz.xlsx", stats: { progress: 100 }, prompt_text: null, diagnosis: [] } as never)).toBe(true);
+  });
+
+  it("a board whose rows are linked to the exam list is an exam run like any other (#329)", () => {
+    const board = { params: { source: "GRID_IMPORT" }, label: "Grid import: final.xlsx", stats: { progress: 100 } };
+    expect(isBoardRun({ ...board, exam_links: true } as never)).toBe(false);
+    expect(isBoardRun({ ...board, exam_links: false } as never)).toBe(true);
+    // a solver run without a placed exam is no imported board
+    expect(isBoardRun({ params: {}, label: "Final", stats: { solver: "cpsat", events: 3 }, exam_links: false } as never)).toBe(false);
   });
 });
 

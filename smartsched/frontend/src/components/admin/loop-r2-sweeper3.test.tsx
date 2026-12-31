@@ -22,7 +22,7 @@ describe("sweeper 3 / M-05: PageTitle actions capsule", () => {
       "max-lg:bottom-[calc(var(--shell-bottom-h)+0.75rem)]",
       "max-lg:z-20",
       "max-lg:justify-end",
-      "max-lg:rounded-2xl",
+      "max-lg:rounded-3xl",
       "max-lg:glass-chrome",
       "max-lg:p-1.5",
       "max-lg:shadow-elev-2",

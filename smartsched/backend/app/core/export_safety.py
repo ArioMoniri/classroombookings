@@ -9,6 +9,7 @@ show it as text. Numbers, dates and booleans are untouched.
 
 from __future__ import annotations
 
+import io
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -67,6 +68,15 @@ def neutralize_workbook(wb: Any) -> int:
     return n
 
 
+def workbook_bytes(wb: Any) -> bytes:
+    """The ``.xlsx`` file of an openpyxl workbook, its formula-like text made inert first (review M8). Visits every
+    cell twice, about a second for a term's board: call it in a worker thread."""
+    neutralize_workbook(wb)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 def ics_text(value: Any) -> str:
     """RFC 5545 TEXT escaping; CR/LF never survive (no injected ``ATTENDEE:`` / ``BEGIN:VEVENT`` lines)."""
     s = "" if value is None else str(value)
@@ -75,4 +85,4 @@ def ics_text(value: Any) -> str:
     return "".join(ch for ch in s if ch >= " " or ch == "\t")
 
 
-__all__ = ["ics_text", "neutralize_workbook", "safe_cell", "safe_dict", "safe_row", "safe_writer"]
+__all__ = ["ics_text", "neutralize_workbook", "safe_cell", "safe_dict", "safe_row", "safe_writer", "workbook_bytes"]

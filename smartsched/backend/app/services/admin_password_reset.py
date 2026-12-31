@@ -16,8 +16,8 @@ What it does, in one transaction:
 * one audit event ``auth.password_reset_cli`` (actor ``system``; never the password).
 
 Only active administrator accounts (role ADMIN, a privileged role or ``planning.admin``) are accepted. The password
-is returned to the caller only; nothing here logs it. The in-process sign-in limiter of the running backend
-(app/core/ratelimit.py, 10 failures in 5 minutes per address) is not reachable from here; it expires by itself.
+is returned to the caller only; nothing here logs it. The counted sign-in failures (app/core/ratelimit.py, 10 in
+5 minutes per address and name) are cleared, all of them: their keys do not say whose they are.
 """
 
 from __future__ import annotations
@@ -26,10 +26,10 @@ import secrets
 import string
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import User
+from app.models import LoginFailure, User
 
 PASSWORD_LENGTH = 24
 _ALPHABET = string.ascii_letters + string.digits
@@ -97,6 +97,7 @@ async def reset_admin_password(session: AsyncSession, email: str, *, force_chang
     cleared = bool(row is not None and (row.failed_count or row.locked_until))
     if row is not None:
         row.failed_count, row.locked_until = 0, None
+    await session.execute(delete(LoginFailure))
     await audit.record(
         session,
         "auth.password_reset_cli",

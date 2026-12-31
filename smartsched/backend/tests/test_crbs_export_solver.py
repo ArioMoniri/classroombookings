@@ -65,7 +65,7 @@ async def test_ics_feeds(env):  # noqa: F811
     unfolded = text.replace("\r\n ", "")
     assert "DTSTART;TZID=Europe/Istanbul:20260216T083000" in unfolded
     assert "DTEND;TZID=Europe/Istanbul:20260216T091000" in unfolded
-    assert "SUMMARY:A 101 – P1" in unfolded and "LOCATION:A 101" in unfolded
+    assert "SUMMARY:Şube toplantısı" in unfolded and " (A 101)\r\n" in unfolded and "LOCATION:A 101" in unfolded
     assert "Şube toplantısı – İç Hastalıkları\\; ölçme\\, değerlendirme" in unfolded  # RFC 5545 escaping
     assert all(len(line.encode()) <= 75 for line in text.split("\r\n"))  # folded
     # calendar apps cannot send a bearer header: token links (the calendar_sync consent first, sign-off on)

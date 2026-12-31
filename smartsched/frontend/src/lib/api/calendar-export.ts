@@ -62,6 +62,7 @@ export const ExportDepartment = z.object({
   available: z.boolean().default(true),
   reason: z.string().nullish(),
   upcoming: z.number().nullish(),
+  past: z.number().nullish(),
   sample: SampleEvent.nullish(),
 });
 export type ExportDepartment = z.infer<typeof ExportDepartment>;
@@ -74,6 +75,8 @@ export const ScopeOption = z.object({
   reason_en: z.string().nullish(),
   /** upcoming events in the horizon */
   upcoming: z.number().nullish(),
+  /** events already over that the link and the file still carry (`integrations.feed_past_days`) */
+  past: z.number().nullish(),
   /** this term's teaching hours ("bu dönem {n} ders saati"), when the backend counts them */
   hours: z.number().nullish(),
   departments: z.array(ExportDepartment).default([]),
@@ -126,7 +129,8 @@ export type ExportOptions = z.infer<typeof ExportOptions>;
 
 export const Subscription = z.object({
   id: z.union([z.number(), z.string()]),
-  scope_kind: z.string(),
+  /** null: the link made on Rezervasyonlarım, which serves every booking, room and department feed (#213) */
+  scope_kind: z.string().nullish(),
   scope_id: z.number().nullish(),
   scope_label: z.string().nullish(),
   scope_label_en: z.string().nullish(),
@@ -187,7 +191,7 @@ function adaptFields(v: unknown): string[] | null {
   return out;
 }
 
-/** CAL-B `export_options` (reason `{code, message_tr, message_en}`, `preview {upcoming_count, sample, fields}`, the
+/** CAL-B `export_options` (reason `{code, message_tr, message_en}`, `preview {upcoming_count, past_count, sample, fields}`, the
  * department list of what the person may export with `default_department_id`) → the sheet's shape. */
 function adaptScope(v: unknown): unknown {
   if (!isObj(v)) return v;
@@ -200,6 +204,7 @@ function adaptScope(v: unknown): unknown {
   const pv = isObj(v.preview) ? v.preview : null;
   if (pv) {
     out.upcoming = typeof pv.upcoming_count === "number" ? pv.upcoming_count : out.upcoming;
+    out.past = typeof pv.past_count === "number" ? pv.past_count : out.past;
     out.sample = adaptSample(pv.sample);
     out.fields = adaptFields(pv.fields);
   } else if (v.sample !== undefined) out.sample = adaptSample(v.sample);
@@ -209,7 +214,7 @@ function adaptScope(v: unknown): unknown {
     out.departments = v.departments.map((d) => {
       if (!isObj(d)) return d;
       const own = d.id === dflt && pv;
-      return { ...d, reason: isObj(d.reason) ? str(d.reason.code) : d.reason, sample: own ? out.sample : adaptSample(d.sample), upcoming: own ? out.upcoming : d.upcoming };
+      return { ...d, reason: isObj(d.reason) ? str(d.reason.code) : d.reason, sample: own ? out.sample : adaptSample(d.sample), upcoming: own ? out.upcoming : d.upcoming, past: own ? out.past : d.past };
     });
     // CAL10-F01: the person's own department first (then the backend's order)
     if (dflt !== null) {
@@ -428,7 +433,7 @@ export const calendarExportApi = {
     try {
       return await request(`/calendar/subscriptions/${sub.id}/rotate`, { ...s, method: "POST", schema: SubscriptionCreated });
     } catch (e) {
-      if (!(e instanceof HttpError) || (e.status !== 404 && e.status !== 405)) throw e;
+      if (!(e instanceof HttpError) || (e.status !== 404 && e.status !== 405) || !sub.scope_kind) throw e;
       const made = await calendarExportApi.create({ scope_kind: sub.scope_kind as ScopeKind, scope_id: sub.scope_id ?? null, channel: "link" });
       await calendarExportApi.remove(sub.id);
       return made;

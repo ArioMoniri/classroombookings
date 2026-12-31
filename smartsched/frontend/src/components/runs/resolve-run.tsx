@@ -75,7 +75,7 @@ export function ResolveRunButton({ run, autoOpen = false }: { run: ScheduleRun; 
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={create.isPending}>
               {t("crbs.common.cancel")}
             </Button>
-            <Button onClick={start} disabled={create.isPending} aria-busy={create.isPending || undefined} data-testid="resolve-run-start">
+            <Button onClick={start} busy={create.isPending} data-testid="resolve-run-start">
               <BusyLabel busy={create.isPending} label={t("busy.working")}>{t("resolveRun.start")}</BusyLabel>
             </Button>
           </>

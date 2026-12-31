@@ -80,7 +80,10 @@ describe("welcome guide in the shell", () => {
     expect(aside.querySelector('[data-tour="user-menu"]')).not.toBeNull();
     expect(await within(aside).findByTestId("checklist-pill", {}, { timeout: 15_000 })).toHaveTextContent("1 / 3");
     expect(await screen.findByTestId("checklist-home-card")).toBeInTheDocument();
-    expect(within(aside).getByTestId("new-badge-quick_reserve")).toHaveTextContent("Yeni");
+    // ia-simplify §2 / §4.1: /reserve is the academician's Rezervasyon hub, and a hub row never carries the "Yeni" badge
+    // (a planner sees it on the "Hızlı rezervasyon" child); the hint itself stays eligible
+    expect(aside.querySelector('[data-testid="nav-hub-bookings"]')).toHaveAttribute("href", "/reserve");
+    expect(within(aside).queryByTestId("new-badge-quick_reserve")).toBeNull();
   }, 30_000);
 
   it("the user menu's Yardım group restarts the guide and opens the checklist", async () => {
@@ -123,6 +126,26 @@ describe("welcome guide in the shell", () => {
     expect(screen.queryByTestId("checklist-home-card")).toBeNull();
     expect(row).toHaveAccessibleName("Başlarken, 3 adımdan 1 tanesi tamam");
     expect(screen.getByTestId("drawer-welcome")).toContainElement(screen.getAllByTestId("help-restart-tour")[0]!);
+  }, 30_000);
+
+  it("#128: the phone 'Daha' card has its own 44 px 'Gizle' ×; the focus goes to the Yardım row that brings it back", async () => {
+    mockMedia((q) => q.includes("max-width") || q.includes("coarse"));
+    stubFetch(TEACHER);
+    renderShell();
+    await screen.findByRole("heading", { name: "Hızlı rezervasyon" }, { timeout: 15_000 });
+    act(() => useUiStore.getState().setDrawerOpen(true));
+    const hide = await screen.findByTestId("drawer-checklist-hide", {}, { timeout: 15_000 });
+    expect(hide).toHaveAccessibleName("Başlangıç rozetini gizle");
+    expect(hide.className).toMatch(/size-11/);
+    welcome = makeState({ checklist: { ...checklist, hidden: true }, hints: [] });
+    // the opening sheet takes the focus first; then the × is pressed with the keyboard on it
+    await waitFor(() => expect(document.querySelector("[data-slot=sheet-close]")).toHaveFocus(), { timeout: 5_000 });
+    hide.focus();
+    fireEvent.click(hide);
+    await waitFor(() => expect(screen.queryByTestId("drawer-checklist")).toBeNull(), { timeout: 10_000 });
+    expect(useUiStore.getState().drawerOpen).toBe(true);
+    const back = within(screen.getByTestId("drawer-welcome")).getByTestId("help-checklist");
+    await waitFor(() => expect(back).toHaveFocus());
   }, 30_000);
 
   it("while a tour runs, the global shortcuts and ⌘K are paused", async () => {

@@ -133,7 +133,7 @@ export function HelperMemorySection() {
         </p>
         {memory.isLoading ? (
           <div className="flex flex-col gap-2" aria-busy="true">
-            <Skeleton className="h-6 w-64" />
+            <Skeleton data-settling className="h-6 w-64" />
             <Skeleton className="h-10 w-full" />
           </div>
         ) : memory.isError ? (

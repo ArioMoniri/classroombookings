@@ -67,6 +67,7 @@ async def test_run_copy_clones_every_placement_into_an_unpublished_draft(env):  
     assert d.is_active is False and d.parent_run_id == env.run_id and d.term_id == live.term_id
     assert d.kind == live.kind and d.status == live.status and d.hard_score == live.hard_score
     assert (d.stats or {}).get("forced_draft", {}).get("live_run_id") == env.run_id
+    assert d.label == f"#{env.run_id} planında zorunlu düzenleme"  # #443: true before and after it is published
     assert set(id_map) == set(before) and set(id_map.values()) == set(rows)
     assert all(rows[id_map[aid]] == r for aid, r in before.items())  # same placements, field for field
     _, after = await _state(env.run_id)
@@ -111,10 +112,16 @@ async def test_forced_move_on_the_published_plan_creates_a_draft_and_keeps_the_l
     # publishing the draft goes through the normal guard: the forced-break tick is required
     r = await env.client.post(f"/api/v1/runs/{draft_id}/activate", headers=env.admin)
     assert r.status_code == 409 and r.json()["detail"]["code"] == "forced_breaks", r.text
+    async with dbmod.get_session_factory()() as s:  # a draft made before #443 has the old name
+        old = await s.get(ScheduleRun, draft_id)
+        assert old is not None
+        old.label = f"Taslak: yayındaki plan #{env.run_id} için zorunlu düzenleme"
+        await s.commit()
     r = await env.client.post(
         f"/api/v1/runs/{draft_id}/activate", json={"confirm_forced_breaks": True}, headers=env.admin
     )
     assert r.status_code == 200 and r.json()["is_active"] is True, r.text
+    assert r.json()["label"] == f"#{env.run_id} planında zorunlu düzenleme"  # #443: what is live is no draft
     assert (await _state(env.run_id))[0].is_active is False
 
 

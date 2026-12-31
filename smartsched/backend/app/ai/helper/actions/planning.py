@@ -15,6 +15,7 @@ from app.ai.helper import cards
 from app.ai.helper import schema as s
 from app.ai.helper.actions.registry import ActionRefused, Args, Ctx, action
 from app.models import ScheduleRun, Term
+from app.services.terms import load_current_term
 
 RUN_STATUS_TEXT = {
     "QUEUED": ("Sırada", "Queued"),
@@ -51,16 +52,14 @@ async def _term(ctx: Ctx, code: str) -> Term | None:
     )
     if active_run is not None:
         return await ctx.session.get(Term, active_run.term_id)
-    return (await ctx.session.execute(select(Term).order_by(Term.is_active.desc(), Term.id.desc()))).scalars().first()
+    return await load_current_term(ctx.session)
 
 
 def _run_fact(label: tuple[str, str], run: Any) -> s.Fact:
     st_tr, st_en = RUN_STATUS_TEXT.get(run.status, (run.status, run.status))
-    placed = (
-        (f" · {run.placed}/{run.events_total} ders yerleşti", f" · {run.placed}/{run.events_total} classes placed")
-        if run.events_total
-        else ("", "")
-    )
+    done = f"{run.placed}/{run.events_total}"
+    what = ("sınav", "exams") if getattr(run, "kind", None) == "EXAM" else ("ders", "classes")
+    placed = (f" · {done} {what[0]} yerleşti", f" · {done} {what[1]} placed") if run.events_total else ("", "")
     name = cards.clean(run.label or "", 60)
     status = (
         "ok"

@@ -1,0 +1,902 @@
+{
+  "round": "R05",
+  "variant": "December 2026 finish loop (GitHub issues instead of roadmap lines); ENGLISH interface round, desktop 1440×900 + phone 390×844 for all three personas",
+  "date": "2026-12-24",
+  "snapshot": {
+    "frontend": "f8884556",
+    "backend": "f8884556",
+    "note": "the stack holds the round-3 fix PRs #78-#82 but NOT the round-4 fix PRs (#107, #108, #109 open; lanes r4-be / r4-fe2 still working): issues #85-#106 keep their labels and are re-tested in R06"
+  },
+  "checked_at": "f8884556",
+  "reports": [
+    "docs/testing/flows/rounds/r05-naive.md",
+    "docs/testing/flows/rounds/r05-academician.md",
+    "docs/testing/flows/rounds/r05-admin.md"
+  ],
+  "summary": {
+    "rows": {
+      "naive": "9 PASS · 0 FAIL · 4 BLOCKED (USR-5/7 hand-over unanswered) of 13 case rows + 12 M-all rows (11 PASS, 1 FAIL) + 8 re-tests (5 PASS, 1 FAIL, 2 NOT RUN)",
+      "academician": "10 PASS · 0 FAIL · 2 BLOCKED (ACA-4 no publish hand-over) · 2 INCONCLUSIVE (ACA-6 no suggestion cards) of 14 rows + re-tests #63 #65 #66 #58 #16 #54 #55 PASS, #64 FAIL (partial), #25 #56 SKIP",
+      "admin": "11 PASS · 5 FAIL · 1 BLOCKED · 3 INCONCLUSIVE/NOT RUN of 20 rows + re-tests #67 #68 #69 #75 #56 PASS, #70 FAIL, #71 BLOCKED, #25 INCONCLUSIVE, #72 #73 #74 #76 #20 #22 NOT RUN"
+    },
+    "findings": 29,
+    "findings_note": "6 naive + 6 academician + 17 admin → 16 FLT tickets (#110-#125), 2 reopened (#64 #70), 1 in-flight comment (#37), 2 re-seen comments (#99, #25 locator), 1 evidence comment (#34), 3 ENH issues (#126-#128), 5 trivial notes without issue (ADM-003 folded into #114, ADM-011/ACA-005 locator drift, ADM-013 = F-MA-2, NAI-006 flash, ACA-004 string)",
+    "tickets": 16,
+    "severity": {
+      "blocker": 0,
+      "major": 2,
+      "minor": 14
+    },
+    "enhancements": 8,
+    "enhancement_issues": 3,
+    "verified": 16,
+    "verified_issues": [
+      57,
+      59,
+      60,
+      61,
+      62,
+      63,
+      65,
+      66,
+      58,
+      54,
+      55,
+      67,
+      68,
+      69,
+      75,
+      56
+    ],
+    "label_cleanup": {
+      "16": "already closed, verified again by RT-16; stale fixed-pending-retest label removed"
+    },
+    "reopened": 2,
+    "reopened_issues": {
+      "64": "partial: no today section on a class-free day; phone header actions on two rows (past-day muting PASS)",
+      "70": "/runs/7 exception groups still one run-on sentence, 0 li; /runs/8 no exception line"
+    },
+    "in_flight": {
+      "37": "backend root cause confirmed by curl (results: [] for hc 200); lane r4-be fixing find_room.py — comment only"
+    },
+    "reseen_comments": [
+      99,
+      25,
+      34
+    ],
+    "label_kept": {
+      "71": "BLOCKED: no week run on the stack",
+      "25": "INCONCLUSIVE: script waited for approval-group-approve; single-request drawer uses approval-approve (test planner)",
+      "34": "no RT-34 row; evidence from RT #57 (/rooms/1 as TEACHER renders) commented",
+      "72": "NOT RUN (stepper locator)",
+      "73": "NOT RUN",
+      "74": "NOT RUN",
+      "76": "NOT RUN",
+      "20": "NOT RUN (inbox not empty)",
+      "22": "NOT RUN (deep link scrollY 0 = #99; segment locator)"
+    },
+    "regressions": 0,
+    "owner_decisions_no_ticket": 0
+  },
+  "tickets": [
+    {
+      "issue": 110,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/110",
+      "title": "FLT R5 · backend · POST /learning/reset {scope:\"all\"} wipes the whole memory without checking the typed confirmation word",
+      "severity": "major",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/schemas/learning.py",
+        "smartsched/backend/app/api/v1/learning.py",
+        "smartsched/backend/app/services/learning.py",
+        "smartsched/backend/tests/test_flt_r5_lane_be.py (new)"
+      ],
+      "cases": [
+        "R05-ADM-7 api"
+      ],
+      "findings": [
+        "FL-R5-ADM-014 (backend half)"
+      ],
+      "linked": [
+        111
+      ],
+      "lane": "BE-5"
+    },
+    {
+      "issue": 111,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/111",
+      "title": "FLT R5 · p19-ui · The memory reset dialog never sends the typed word to the server, so the word is a browser-only gate",
+      "severity": "major",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/lib/api/learning.ts",
+        "smartsched/frontend/src/components/learning/reset-dialog.tsx",
+        "smartsched/frontend/src/components/learning/reset-dialog.test.tsx (new)"
+      ],
+      "cases": [
+        "R05-ADM-7 desktop",
+        "R05-ADM-7 phone"
+      ],
+      "findings": [
+        "FL-R5-ADM-014 (frontend half)"
+      ],
+      "linked": [
+        110
+      ],
+      "lane": "FE-LEARN-5"
+    },
+    {
+      "issue": 112,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/112",
+      "title": "FLT R5 · backend · Undo of an accepted suggestion says the preference was removed but its LEARNED constraint stays (disabled) and a re-accept adds a second one",
+      "severity": "minor",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/services/learning.py",
+        "smartsched/backend/tests/test_flt_r5_lane_be.py (new)"
+      ],
+      "cases": [
+        "R05-ADM-5 api"
+      ],
+      "findings": [
+        "FL-R5-ADM-008"
+      ],
+      "linked": [],
+      "lane": "BE-5"
+    },
+    {
+      "issue": 113,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/113",
+      "title": "FLT R5 · backend · Notices and mails in English carry Turkish-order dates (\"B 201, 25.12.2026 P3 10:10-10:50\")",
+      "severity": "minor",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/services/channels/text.py",
+        "smartsched/backend/app/services/approvals.py",
+        "smartsched/backend/tests/test_flt_r5_lane_be.py (new)"
+      ],
+      "cases": [
+        "R05-USR-5 desktop",
+        "R05-USR-5 phone",
+        "R05-USR-7 mail"
+      ],
+      "findings": [
+        "FL-R5-NAI-004"
+      ],
+      "linked": [],
+      "lane": "BE-5"
+    },
+    {
+      "issue": 114,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/114",
+      "title": "FLT R5 · design-system · A button that goes `disabled` while its request is pending drops keyboard focus to <body> and shows the gerund without aria-busy",
+      "severity": "minor",
+      "area": "design-system",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/ui/button.tsx",
+        "smartsched/frontend/src/components/ui/button.test.tsx (new)"
+      ],
+      "cases": [
+        "R05-ADM-2 desktop",
+        "R05-ADM-2 phone",
+        "R05-ADM-6 desktop",
+        "R05-ADM-5 desktop",
+        "R05-ACA-3 desktop"
+      ],
+      "findings": [
+        "FL-R5-ADM-003",
+        "FL-R5-ADM-001 (root)",
+        "FL-R5-ADM-006 (root)",
+        "FL-R5-ADM-016 (root)"
+      ],
+      "linked": [
+        115
+      ],
+      "lane": "DS-5"
+    },
+    {
+      "issue": 115,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/115",
+      "title": "FLT R5 · p19-ui · Focus falls to <body> after the priority save, suggestion Undo/Reject/Snooze, the habit save and the duplicate-wish refusal",
+      "severity": "minor",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/moderation/priority-editor.tsx",
+        "smartsched/frontend/src/components/moderation/priority-editor.test.tsx",
+        "smartsched/frontend/src/components/moderation/matching-inspector.tsx",
+        "smartsched/frontend/src/components/learning/suggestion-card.tsx",
+        "smartsched/frontend/src/components/learning/suggestion-card.test.tsx",
+        "smartsched/frontend/src/components/learning/suggestion-list.tsx",
+        "smartsched/frontend/src/components/learning/learning-habits.tsx",
+        "smartsched/frontend/src/components/moderation/wish-sheet.tsx",
+        "smartsched/frontend/src/components/moderation/wish-sheet.test.tsx"
+      ],
+      "cases": [
+        "R05-ADM-2 desktop",
+        "R05-ADM-2 phone",
+        "R05-ADM-5 desktop",
+        "R05-ADM-6 desktop",
+        "R05-ACA-3 desktop",
+        "R05-ACA-3 phone"
+      ],
+      "findings": [
+        "FL-R5-ADM-001",
+        "FL-R5-ADM-006",
+        "FL-R5-ADM-016",
+        "FL-R5-ACA-001 (focus half)"
+      ],
+      "linked": [
+        114
+      ],
+      "lane": "FE-LEARN-5"
+    },
+    {
+      "issue": 116,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/116",
+      "title": "FLT R5 · p19-ui · The suggestion reject reasons have no \"Other reason\" chip: the free-text field is an unlabelled input the case's reason could not reach",
+      "severity": "minor",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/learning/suggestion-card.tsx",
+        "smartsched/frontend/src/components/learning/suggestion-card.test.tsx"
+      ],
+      "cases": [
+        "R05-ADM-5 desktop"
+      ],
+      "findings": [
+        "FL-R5-ADM-007"
+      ],
+      "linked": [],
+      "lane": "FE-LEARN-5"
+    },
+    {
+      "issue": 117,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/117",
+      "title": "FLT R5 · p19-ui · Phone: the snooze options and the weight menu of a suggestion card open as dropdown menus, not bottom sheets (M-04)",
+      "severity": "minor",
+      "area": "p19-ui",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/learning/suggestion-card.tsx",
+        "smartsched/frontend/src/components/learning/suggestion-card.test.tsx"
+      ],
+      "cases": [
+        "R05-ADM-5 phone"
+      ],
+      "findings": [
+        "FL-R5-ADM-015"
+      ],
+      "linked": [],
+      "lane": "FE-LEARN-5"
+    },
+    {
+      "issue": 118,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/118",
+      "title": "FLT R5 · p19-ui · A refused duplicate wish prints the refusal twice (own sentence + the server's lowercase copy) and the toast repeats both",
+      "severity": "minor",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/moderation/wish-sheet.tsx",
+        "smartsched/frontend/src/components/moderation/wish-sheet.test.tsx"
+      ],
+      "cases": [
+        "R05-ACA-3 desktop",
+        "R05-ACA-3 phone"
+      ],
+      "findings": [
+        "FL-R5-ACA-001 (text half)"
+      ],
+      "linked": [],
+      "lane": "FE-LEARN-5"
+    },
+    {
+      "issue": 119,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/119",
+      "title": "FLT R5 · shell-bookings · /rooms and /rooms/{id} fire GET /terms and GET /runs for a staff user, so every visit logs two 403 console errors",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/rooms/rooms-view.tsx",
+        "smartsched/frontend/src/components/rooms/room-detail.tsx",
+        "smartsched/frontend/src/components/timetable/use-calendar-data.ts",
+        "smartsched/frontend/src/components/rooms/rooms-view.test.tsx (new)"
+      ],
+      "cases": [
+        "RT #57 desktop",
+        "RT #57 phone"
+      ],
+      "findings": [
+        "FL-R5-NAI-002"
+      ],
+      "linked": [],
+      "lane": "FE-SHELL-5"
+    },
+    {
+      "issue": 120,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/120",
+      "title": "FLT R5 · mobile · Phone /rooms table: the 87 room-code links are 36–41 × 20 px and the rest of the row is dead (M-02)",
+      "severity": "minor",
+      "area": "mobile",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/rooms/rooms-view.tsx",
+        "smartsched/frontend/src/components/rooms/rooms-view.test.tsx (new)"
+      ],
+      "cases": [
+        "M-all@/rooms phone"
+      ],
+      "findings": [
+        "FL-R5-NAI-003"
+      ],
+      "linked": [],
+      "lane": "FE-SHELL-5"
+    },
+    {
+      "issue": 121,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/121",
+      "title": "FLT R5 · shell-bookings · The catalogue hides Delete for a course that has sections instead of saying \"used by 1 section\"",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/admin/catalog/catalog-forms.tsx",
+        "smartsched/frontend/src/components/admin/catalog/catalog-model.ts",
+        "smartsched/frontend/src/components/admin/catalog/catalog-forms.test.tsx (new)"
+      ],
+      "cases": [
+        "R05-ADM-8 desktop"
+      ],
+      "findings": [
+        "FL-R5-ADM-009"
+      ],
+      "linked": [],
+      "lane": "FE-SHELL-5"
+    },
+    {
+      "issue": 122,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/122",
+      "title": "FLT R5 · shell-bookings · Saving a catalogue record announces no \"Saved · PSY 277\"; the only live text is the record count",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/admin/catalog/catalog-admin.tsx",
+        "smartsched/frontend/src/components/admin/catalog/catalog-forms.tsx",
+        "smartsched/frontend/src/components/admin/catalog/catalog-forms.test.tsx (new)"
+      ],
+      "cases": [
+        "R05-ADM-8 desktop"
+      ],
+      "findings": [
+        "FL-R5-ADM-010"
+      ],
+      "linked": [],
+      "lane": "FE-SHELL-5"
+    },
+    {
+      "issue": 123,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/123",
+      "title": "FLT R5 · p19-ui · \"Changes not published\" lists every priority save as its own row and names the class twice (\"PSY 277, PSY 277\")",
+      "severity": "minor",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/moderation/changes-list.tsx",
+        "smartsched/frontend/src/components/moderation/changes-list.test.tsx (new)"
+      ],
+      "cases": [
+        "R05-ADM-2 desktop",
+        "R05-ADM-3 desktop"
+      ],
+      "findings": [
+        "FL-R5-ADM-002"
+      ],
+      "linked": [],
+      "lane": "FE-LEARN-5"
+    },
+    {
+      "issue": 124,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/124",
+      "title": "FLT R5 · design-system · Phone bottom sheets leave the focused text field under the keyboard line (priority note y 704–748, reset word y 672–716 of 844) (M-12)",
+      "severity": "minor",
+      "area": "design-system",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/moderation/responsive-dialog.tsx",
+        "smartsched/frontend/src/components/ui/sheet.tsx",
+        "smartsched/frontend/src/components/ui/phone-sheets-r1.test.tsx"
+      ],
+      "cases": [
+        "R05-ADM-2 phone",
+        "M-all@/moderation/learning phone"
+      ],
+      "findings": [
+        "FL-R5-ADM-005"
+      ],
+      "linked": [],
+      "lane": "DS-5"
+    },
+    {
+      "issue": 125,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/125",
+      "title": "FLT R5 · shell-bookings · The booking filters' room search is scoped to the selected group: \"606\" finds nothing although C 606 exists",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx (open PR #108 — after merge)"
+      ],
+      "cases": [
+        "RT #61 phone"
+      ],
+      "findings": [
+        "FL-R5-NAI-005"
+      ],
+      "linked": [],
+      "lane": null,
+      "note": "deferred until PR #108 merges (bookings-view.tsx)"
+    }
+  ],
+  "reopened": [
+    {
+      "issue": 64,
+      "title": "FLT R3 · shell-bookings · Derslerim has no today marker and past days look like today; the phone header actions wrap to two rows",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/my-classes/my-classes-view.tsx",
+        "smartsched/frontend/src/components/my-classes/my-classes-view.test.tsx"
+      ],
+      "cases": [
+        "RT-64 desktop",
+        "RT-64 phone"
+      ],
+      "findings": [
+        "FL-R5-ACA-002"
+      ],
+      "lane": "FE-CAL-5",
+      "remaining": "no today section when today has no class (render an empty 'Today · no classes' section when w.today is inside the week; string in strings_asks); phone header actions on two rows (y 127 / y 191). Past-day muting PASS."
+    },
+    {
+      "issue": 70,
+      "title": "FLT R3 · studio-calendar · The run verdict says '403 kabul edilmiş istisna' while the exception lines it lists add up to 479",
+      "severity": "minor",
+      "area": "studio-calendar",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/runs/run-view.tsx",
+        "smartsched/frontend/src/components/runs/run-truth.ts",
+        "smartsched/frontend/src/components/runs/run-truth.test.ts"
+      ],
+      "cases": [
+        "RT #70 desktop /runs/7, /runs/8"
+      ],
+      "findings": [
+        "FL-R5-ADM-017"
+      ],
+      "lane": "FE-CAL-5",
+      "remaining": "groups still a run-on sentence, 0 li on /runs/7; /runs/8 no exception line. The ul branch exists (run-view.tsx:114-128); find why the published run takes the fallback path (run-truth.ts:193 exceptionsShown vs the real report shape)."
+    }
+  ],
+  "builder_lanes": [
+    {
+      "lane": "BE-5",
+      "name": "backend · typed-word gate for the memory reset, LEARNED rule removed on undo, language-aware dates in notices/mails",
+      "owner_area": "backend",
+      "issues": [
+        110,
+        112,
+        113
+      ],
+      "files": [
+        "smartsched/backend/app/schemas/learning.py",
+        "smartsched/backend/app/api/v1/learning.py",
+        "smartsched/backend/app/services/learning.py",
+        "smartsched/backend/app/services/channels/text.py",
+        "smartsched/backend/app/services/approvals.py",
+        "smartsched/backend/tests/test_flt_r5_lane_be.py (new)"
+      ],
+      "note": "Disjoint from lane r4-be (find_room.py, bookings export/perms, runs.py, publish_guard.py, council.py, council/i18n.py). #110: enforce confirm_word for scope all (and the KVKK erase, recommended) with 422 reset_word_mismatch TR+EN; #112: delete the LEARNED rule on restore (the suggestion.restore audit row keeps the trail) so a re-accept makes exactly one; #113: pass the reader's language into the booking label (bookings_i18n.format_pattern). One PR, one commit per issue, TDD."
+    },
+    {
+      "lane": "DS-5",
+      "name": "design-system · Button busy prop (aria-busy, keeps focus), phone sheets keep the focused field above the keyboard",
+      "owner_area": "design-system",
+      "issues": [
+        114,
+        124
+      ],
+      "files": [
+        "smartsched/frontend/src/components/ui/button.tsx",
+        "smartsched/frontend/src/components/ui/button.test.tsx (new)",
+        "smartsched/frontend/src/components/moderation/responsive-dialog.tsx",
+        "smartsched/frontend/src/components/ui/sheet.tsx",
+        "smartsched/frontend/src/components/ui/phone-sheets-r1.test.tsx"
+      ],
+      "note": "Primitive only: no adopter files (they belong to FE-LEARN-5). Land first so FE-LEARN-5 can use busy={isPending}; FE-LEARN-5 must not block on it (local aria-busy fallback)."
+    },
+    {
+      "lane": "FE-LEARN-5",
+      "name": "p19-ui · learning + moderation screens: reset word sent, focus after decisions, Other-reason chip, phone sheets for snooze/weight, duplicate-wish text, staged list collapse, '0 new' marker",
+      "owner_area": "p19-ui",
+      "issues": [
+        111,
+        115,
+        116,
+        117,
+        118,
+        123,
+        126
+      ],
+      "files": [
+        "smartsched/frontend/src/lib/api/learning.ts",
+        "smartsched/frontend/src/components/learning/reset-dialog.tsx",
+        "smartsched/frontend/src/components/learning/reset-dialog.test.tsx (new)",
+        "smartsched/frontend/src/components/moderation/priority-editor.tsx",
+        "smartsched/frontend/src/components/moderation/priority-editor.test.tsx",
+        "smartsched/frontend/src/components/moderation/matching-inspector.tsx",
+        "smartsched/frontend/src/components/learning/suggestion-card.tsx",
+        "smartsched/frontend/src/components/learning/suggestion-card.test.tsx",
+        "smartsched/frontend/src/components/learning/suggestion-list.tsx",
+        "smartsched/frontend/src/components/learning/learning-habits.tsx",
+        "smartsched/frontend/src/components/moderation/wish-sheet.tsx",
+        "smartsched/frontend/src/components/moderation/wish-sheet.test.tsx",
+        "smartsched/frontend/src/components/moderation/changes-list.tsx",
+        "smartsched/frontend/src/components/moderation/changes-list.test.tsx (new)",
+        "smartsched/frontend/src/components/moderation/recreate-preview.tsx"
+      ],
+      "note": "Never touch moderation-console.tsx (open PR #109) or messages/{tr,en}.json (strings_asks). #117 reuses ResponsiveDialog as a consumer only (DS-5 owns the primitive)."
+    },
+    {
+      "lane": "FE-SHELL-5",
+      "name": "shell-bookings + mobile · rooms queries gated on planning permission, 44 px room rows on the phone, catalogue delete explanation and saved toast, getting-started pill dismiss",
+      "owner_area": "shell-bookings",
+      "issues": [
+        119,
+        120,
+        121,
+        122,
+        128
+      ],
+      "files": [
+        "smartsched/frontend/src/components/rooms/rooms-view.tsx",
+        "smartsched/frontend/src/components/rooms/rooms-view.test.tsx (new)",
+        "smartsched/frontend/src/components/rooms/room-detail.tsx",
+        "smartsched/frontend/src/components/timetable/use-calendar-data.ts",
+        "smartsched/frontend/src/components/admin/catalog/catalog-forms.tsx",
+        "smartsched/frontend/src/components/admin/catalog/catalog-model.ts",
+        "smartsched/frontend/src/components/admin/catalog/catalog-admin.tsx",
+        "smartsched/frontend/src/components/admin/catalog/catalog-forms.test.tsx (new)",
+        "smartsched/frontend/src/components/welcome/checklist/checklist-pill.tsx",
+        "smartsched/frontend/src/components/welcome/checklist/checklist-sheet.tsx"
+      ],
+      "note": "Do not touch lib/api/crbs.ts, bookings-view.tsx or find-room-view.tsx (open PR #108) nor timetable/calendar-view.tsx (PRs #107/#109); use-calendar-data.ts is free. May also pick up trivial_notes[0] (book-sheet.tsx) if cheap."
+    },
+    {
+      "lane": "FE-CAL-5",
+      "name": "studio-calendar · Derslerim today section + one-row phone header (#64), run verdict groups as list items (#70)",
+      "owner_area": "studio-calendar",
+      "issues": [
+        64,
+        70
+      ],
+      "files": [
+        "smartsched/frontend/src/components/my-classes/my-classes-view.tsx",
+        "smartsched/frontend/src/components/my-classes/my-classes-view.test.tsx",
+        "smartsched/frontend/src/components/runs/run-view.tsx",
+        "smartsched/frontend/src/components/runs/run-truth.ts",
+        "smartsched/frontend/src/components/runs/run-truth.test.ts"
+      ],
+      "note": "Do not touch runs/publish-run.tsx or runs/broken-banner.tsx (open PR #109). #64 needs the string myClasses.todayNoClasses (strings_asks): until it lands, reuse common.today + myClasses empty text."
+    }
+  ],
+  "deferred_until_merge": [
+    {
+      "issue": 125,
+      "blocked_by": "PR #108 (bookings-view.tsx)",
+      "then": "shell-bookings lane"
+    },
+    {
+      "issue": 127,
+      "blocked_by": "PR #109 (moderation-console.tsx)",
+      "then": "p19-ui lane"
+    },
+    {
+      "topic": "timetable move dialog focus → body after 'Moving…' (RT #67 note; same pattern as #114/#115)",
+      "blocked_by": "PRs #107/#109 (components/timetable/**)",
+      "then": "studio-calendar lane, no issue yet"
+    },
+    {
+      "topic": "#37 frontend half: read alternatives[kind=near_miss|largest] into fr-largest if the BE fix returns them that way",
+      "blocked_by": "lane r4-be + PR #108 (find-room-view.tsx)"
+    }
+  ],
+  "enhancements": [
+    {
+      "rank": 1,
+      "score": 6,
+      "personas": "academician, staff",
+      "what": "Dismiss the 'Getting started 2 / 5' pill from the pill itself on the phone",
+      "maps_to": "new (welcome checklist)",
+      "flows": "EN sweep phone",
+      "issue": 128,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/128",
+      "files": [
+        "smartsched/frontend/src/components/welcome/checklist/checklist-pill.tsx",
+        "smartsched/frontend/src/components/welcome/checklist/checklist-sheet.tsx"
+      ],
+      "lane": "FE-SHELL-5"
+    },
+    {
+      "rank": 2,
+      "score": 4,
+      "personas": "admin",
+      "what": "Preview 'Cannot be placed 10 (0 new)' + 'already in #7' row marker from newly_unplaced / was_placed",
+      "maps_to": "new",
+      "flows": "R05-ADM-3",
+      "issue": 126,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/126",
+      "files": [
+        "smartsched/frontend/src/components/moderation/recreate-preview.tsx"
+      ],
+      "lane": "FE-LEARN-5"
+    },
+    {
+      "rank": 3,
+      "score": 4,
+      "personas": "staff, academician",
+      "what": "'My requests' rows open their booking / class (withdraw reachable from the list)",
+      "maps_to": "new",
+      "flows": "R05-USR-1",
+      "issue": 127,
+      "url": "https://github.com/ArioMoniri/classroombookings/issues/127",
+      "files": [
+        "smartsched/frontend/src/components/moderation/moderation-console.tsx (PR #109)",
+        "smartsched/frontend/src/components/approvals/my-requests.tsx"
+      ],
+      "lane": null,
+      "note": "deferred until PR #109 merges"
+    },
+    {
+      "rank": 4,
+      "score": 3,
+      "personas": "admin",
+      "what": "`p` on a class row opens a compact 'Priority of PSY 277 §1' popover/sheet with the tier focused (3 interactions instead of 7) instead of the full inspector with three stacked editors",
+      "maps_to": "F-05 S08 (spec says popover)",
+      "flows": "R05-ADM-1/2",
+      "issue": null,
+      "files": [
+        "smartsched/frontend/src/components/moderation/moderation-console.tsx:437 (PR #109)",
+        "smartsched/frontend/src/components/moderation/matching-inspector.tsx",
+        "smartsched/frontend/src/components/moderation/priority-editor.tsx:160 (PriorityPopover exists)"
+      ],
+      "findings": [
+        "FL-R5-ADM-004"
+      ],
+      "note": "issue next round after PR #109 merges"
+    },
+    {
+      "rank": 5,
+      "score": 2,
+      "personas": "academician",
+      "what": "'Time window' wish kind disabled or explained before it is picked when every selectable class is fixed by the department",
+      "maps_to": "feature 11",
+      "flows": "R05-ACA-3",
+      "issue": null,
+      "files": [
+        "smartsched/frontend/src/components/moderation/wish-sheet.tsx:109,244"
+      ],
+      "findings": [
+        "FL-R5-ACA-003"
+      ]
+    },
+    {
+      "rank": 6,
+      "score": 2,
+      "personas": "staff",
+      "what": "The 'Department view' chip focuses the select it reveals, not the sheet container",
+      "maps_to": "new (#60 follow-up)",
+      "flows": "RT #60 phone",
+      "issue": null,
+      "files": [
+        "smartsched/frontend/src/components/bookings/department-lens.tsx"
+      ],
+      "findings": [
+        "naive friction #3"
+      ]
+    },
+    {
+      "rank": 7,
+      "score": 2,
+      "personas": "admin",
+      "what": "Suggestion split-button arrow shows the default weight ('Normal') as text, not only aria-label 'Choose weight'",
+      "maps_to": "new",
+      "flows": "R05-ADM-5",
+      "issue": null,
+      "files": [
+        "smartsched/frontend/src/components/learning/suggestion-card.tsx:204-220"
+      ],
+      "findings": [
+        "admin enhancement #5"
+      ]
+    },
+    {
+      "rank": 8,
+      "score": 1,
+      "personas": "academician",
+      "what": "The wish dry-run preview answers a quiet 200 {refused:'already_requested'} instead of a console 409",
+      "maps_to": "new",
+      "flows": "R05-ACA-3",
+      "issue": null,
+      "files": [
+        "smartsched/backend/app/api/v1/teacher_preferences*.py (dry_run)",
+        "smartsched/frontend/src/components/moderation/wish-sheet.tsx:404-419"
+      ],
+      "findings": [
+        "FL-R5-ACA-001 (console half)"
+      ]
+    }
+  ],
+  "strings_asks": [
+    {
+      "key": "myClasses.todayNoClasses",
+      "en": "Today · no classes",
+      "tr": "Bugün · ders yok",
+      "for": 64
+    },
+    {
+      "key": "glass.settings.appearanceHint",
+      "en": "Saved on your account: every device you sign in on follows it.",
+      "tr": "Hesabınıza kaydedilir: oturum açtığınız her cihaz bunu izler.",
+      "for": "FL-R5-ACA-004 (replace the stale 'Saved for you on this browser.' / 'Bu tarayıcıda sizin için saklanır.')"
+    },
+    {
+      "key": "moderation.diff.inheritedUnplaced",
+      "en": "already unplaced in #{run}",
+      "tr": "#{run} içinde de yerleşmemiş",
+      "for": 126
+    },
+    {
+      "key": "moderation.changes.subjectRequests",
+      "en": "{label} · {n} requests",
+      "tr": "{label} · {n} talep",
+      "for": 123
+    },
+    {
+      "key": "learning.snooze.title",
+      "en": "Snooze until",
+      "tr": "Şu zamana kadar ertele",
+      "for": 117
+    },
+    {
+      "key": "learning.weight.title",
+      "en": "Accept with a weight",
+      "tr": "Ağırlıkla kabul et",
+      "for": 117
+    },
+    {
+      "key": "welcome.check.dismiss",
+      "en": "Hide the getting-started pill",
+      "tr": "Başlangıç rozetini gizle",
+      "for": 128
+    },
+    {
+      "key": "catalog.blockedShort",
+      "en": "Used by {n} section(s): archive them first",
+      "tr": "{n} şubede kullanılıyor: önce onları arşivleyin",
+      "for": "121 (optional; catalog.blockedBody + catalog-delete-uses exist)"
+    },
+    {
+      "note": "backend TR+EN messages (reset_word_mismatch, date labels) live in Python, not in messages/*.json. After PR #109 merges the strings owner adds these keys to tr.json + en.json and runs tools.crbs_lang_import; builders must not edit messages/{tr,en}.json this round."
+    }
+  ],
+  "roadmap_reseen": [
+    {
+      "item": "F-MA-2 (ROADMAP:4160 tab labels clipped at 320/390, part done)",
+      "evidence": "R05-ACA-6 planner phone + every admin phone screen: 'Requests 99+' clipped / wraps (FL-R5-ACA-006, FL-R5-ADM-013), now in EN too",
+      "action": "no issue; the open roadmap item; badge outside the label line (components/shell/tab-bar.tsx)"
+    },
+    {
+      "item": "T1 (ROADMAP:475 busy buttons without aria-busy) · T4 (ROADMAP:485) · U-07 (ROADMAP:539) focus to body",
+      "evidence": "FL-R5-ADM-001/003/006/016, FL-R5-ACA-001, RT #67 note",
+      "action": "#114 (primitive) + #115 (screens) carry the acceptance; roadmap lines untouched"
+    },
+    {
+      "item": "#41 / #99 deep link lands at scrollY 0",
+      "evidence": "RT #22 admin desktop",
+      "action": "comment on #99; PR #109 expected to fix"
+    }
+  ],
+  "owner_decisions": [],
+  "recommended_choices": [
+    "#110: the typed word is also required for the KVKK erase (`scope: erase`), since the dialog already asks for it there — recommended, stated in the issue as 'if meant to'.",
+    "#112: delete the LEARNED rule on undo rather than keep a disabled row; the suggestion.restore audit row keeps the trail.",
+    "#120: on coarse pointers make the whole row the link (keep the table) rather than switching the default to cards."
+  ],
+  "trivial_notes": [
+    {
+      "finding": "FL-R5-NAI-006",
+      "what": "book sheet flashes 'the booking is still made' before the approval check settles",
+      "file": "smartsched/frontend/src/components/bookings/book-sheet.tsx:273-275 (render book-no-timetable after useRoomApprovalCheck settles)",
+      "lane_may_fix": "FE-SHELL-5"
+    },
+    {
+      "finding": "FL-R5-ACA-004",
+      "what": "appearance hint says 'Saved for you on this browser.' although the theme is on the account",
+      "file": "messages/{en,tr}.json glass.settings.appearanceHint → strings_asks"
+    },
+    {
+      "finding": "FL-R5-ACA-005",
+      "what": "phone term switcher is a native select without mine-term-select testid; focus to body after the change",
+      "file": "smartsched/frontend/src/components/ui/segmented-control.tsx (NativeSelect fallback: pass the testId through), moderation-console.tsx termSwitch (PR #109 — my-term-switch.test.tsx is in that PR)",
+      "for": "test planner + PR #109 follow-up"
+    },
+    {
+      "finding": "FL-R5-ADM-011",
+      "what": "locator drift: publish-confirm is the 'Publish' button; unchanged-note absent when nothing moved",
+      "file": "smartsched/frontend/src/components/moderation/recreate-preview.tsx:258",
+      "for": "test planner (CASE-BANK R05-ADM-3/4)"
+    },
+    {
+      "finding": "FL-R5-ADM-003",
+      "what": "'Saving…' without aria-busy",
+      "folded_into": 114
+    },
+    {
+      "finding": "naive friction #2",
+      "what": "refused /admin/catalog/courses keeps breadcrumb 'Setup / Planning / Catalogue' and the tab title",
+      "file": "app shell route meta",
+      "for": "backlog (score 1)"
+    }
+  ],
+  "stack_notes": [
+    "akademisyen.test ↔ instructor 157: the admin read `/users` instructor_id null and the people row linked_user:false, but the academician lane saw the 4 oracle rows of instructor 157 on /moderation/me and `w.linked` true on Derslerim (my-classes-ics rendered) — the link exists on this stack; the two admin fields probably read another link (users.instructor_id vs instructor.user_id). Test planner: verify which field each endpoint reports; no product issue filed.",
+    "R05-ADM-7's `POST /learning/reset {scope:all}` hid 24,173 observations for 26 s on the shared stack (undone exactly); any learning row the other lanes read in that window is suspect — none reported.",
+    "Hand-overs: USR-5/USR-7 (booking 3 decision) and ACA-4 (publish notice) were never answered within the window; the admin published run #8 (0 moved) but did not decide booking 3 (RT #25 locator). R06: the admin lane runs ADM-1 (decide the hand-over) first.",
+    "Left on the stack: booking 3 PENDING (B 201 · P3 · 25 Dec), run #8 published, PSY 277 §1 priority High + 2 staged rows, LEARNED constraints 74 (off) / 75 (on) for instructor 98, suggestion 5578 dismissed, 5762 snoozed, approval_mode=all, admin language back to tr."
+  ],
+  "retest_list_r06": {
+    "naive": [
+      "#119 #120 (/rooms as staff: 0 responses ≥ 400, 44 px rows)",
+      "#113 EN dates in bell + mail",
+      "#37 after lane r4-be (200 people → fr-none contains 156)",
+      "#125 after PR #108 ('606' finds C 606)",
+      "R4: #85 #88 #89 #90 #91 #92 after PRs #108 + r4-be",
+      "#34 (/rooms/5?date=…, /rooms/15 as TEACHER)"
+    ],
+    "academician": [
+      "#64 today section on a class-free day + one-row phone header",
+      "#118 duplicate wish one sentence (EN)",
+      "#115 focus on wish-error after the refusal",
+      "#103 after PR #107",
+      "#128 pill dismiss (phone)",
+      "#127 after PR #109"
+    ],
+    "admin": [
+      "#110 #111 reset word (api 422 + UI mismatch)",
+      "#112 accept→undo→accept one LEARNED rule",
+      "#114 #115 aria-busy + focus after priority/habit/card decisions",
+      "#116 Other reason chip",
+      "#117 phone sheets for snooze/weight",
+      "#121 #122 catalogue delete explanation + saved toast",
+      "#123 staged list collapse",
+      "#124 M-12 priority note / reset word fields",
+      "#126 '0 new' marker",
+      "#70 verdict li on /runs/7",
+      "#71 needs a week run (test planner seeds one)",
+      "#72-#76 with stepper-aware locators",
+      "#25 with approval-approve, #20 on an empty inbox, #22 + #99 after PR #109",
+      "R4: #93-#98 #100 #106 after PR #109, #86 #101 after PR #107 + r4-be"
+    ]
+  }
+}

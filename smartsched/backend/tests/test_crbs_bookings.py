@@ -52,6 +52,9 @@ async def test_published_timetable_and_other_bookings_block_a_slot(env):  # noqa
     assert p1["booking"]["user_hidden"] is True
     p4 = slots[(MON.isoformat(), env.periods["P4"])]
     assert p4["status"] == "timetable" and p4["label"] == "FZT 132"
+    # persona A-25: whose class it is (programme and class year), only on the timetable's own slots
+    assert p4["class_group"]["program"] and p4["class_group"]["years"], p4
+    assert "class_group" not in p1
     assert slots[(MON.isoformat(), env.periods["P2"])]["status"] == "available"
 
     # the DB refuses a second active holder of the same room/date/period even without the service
@@ -200,6 +203,11 @@ async def test_cancel_one_future_all_and_owner_rules(env):  # noqa: F811
         await c.post("/api/v1/bookings/cancel-multi", json={"booking_ids": [b1["id"], b2["id"]]}, headers=teacher)
     ).json()
     assert res["cancelled"] == [b1["id"]] and res["skipped"] == [{"id": b2["id"], "reason": "not_cancelable"}]
+    # motion audit T10: the answer names the event the toast's "Geri al" undoes
+    undone = await c.post(f"/api/v1/audit/{res['event_id']}/undo", headers=teacher)
+    assert undone.status_code == 200 and undone.json()["booking_ids"] == [b1["id"]], undone.text
+    none = await c.post("/api/v1/bookings/cancel-multi", json={"booking_ids": [b2["id"]]}, headers=teacher)
+    assert none.json()["cancelled"] == [] and none.json()["event_id"] is None
 
 
 async def test_limits_max_active_window_and_past(env):  # noqa: F811
@@ -414,7 +422,7 @@ async def test_booking_for_another_user_notifies_and_shows_on_dashboard(env):  #
     c = env.client
     _, teacher2 = await env.user("baska@uni.edu.tr")
     assert (await env.book(teacher2, "A101", MON, "P2", user_id=tid)).status_code == 403  # no set_user
-    r = await env.book(env.planner, "A101", date(2026, 2, 17), "P1", user_id=tid, notes="Fatih Bey ayırdı")
+    r = await env.book(env.planner, "A101", date(2026, 2, 17), "P1", user_id=tid, notes="Behçet Bey ayırdı")
     assert r.status_code == 201 and r.json()["user_id"] == tid
     dash = (await c.get("/api/v1/bookings/dashboard", headers=teacher)).json()
     assert [b["date"] for b in dash["user_bookings"]] == ["2026-02-17"]

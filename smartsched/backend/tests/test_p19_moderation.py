@@ -203,6 +203,35 @@ async def test_history_shows_planner_edits_and_linked_bookings(real: dict[str, A
     assert any(e.get("action") == "meeting_request.update" for e in it["planner_edits"])
 
 
+async def test_history_shows_what_was_done_to_the_class_on_the_timetable(real: dict[str, Any]) -> None:
+    """ROADMAP P19-02 follow-up: the locks (and moves) of the request's class, one entry per action although the
+    timetable has one row per week; the work on another class and on a copy nobody published stays out."""
+    from app.models import Assignment
+
+    c, h, rid, run_id = real["client"], real["admin"], real["phy102"], real["run_id"]
+    async with dbmod.get_session_factory()() as s:
+        mine = await s.scalars(
+            select(Assignment.id).where(Assignment.run_id == run_id, Assignment.meeting_request_id == rid)
+        )
+        ids = list(mine)
+        q = select(Assignment.id).where(Assignment.run_id == run_id, Assignment.meeting_request_id == real["phar240"])
+        other = list(await s.scalars(q))
+    assert ids and other
+    for locked, which in ((True, ids), (False, ids), (True, other)):
+        r = await c.post(
+            f"/api/v1/runs/{run_id}/assignments/bulk-lock", json={"ids": which, "locked": locked}, headers=h
+        )
+        assert r.status_code == 200, r.text
+    async with dbmod.get_session_factory()() as s:  # a draft made from the published timetable
+        s.add(ScheduleRun(term_id=real["term_id"], horizon="WEEK", status="FEASIBLE", parent_run_id=run_id))
+        await s.commit()
+    r = await c.get(f"/api/v1/moderation/people/{real['ins_phy102']}/history?terms=2026-BAHAR", headers=h)
+    edits = [e for e in _item(r.json()["terms"][0]["items"], rid)["planner_edits"] if e.get("entity") == "assignment"]
+    changed = [e["action"] for e in edits]
+    assert changed[-1] == "assignment.unlock" and set(changed) <= {"assignment.lock", "assignment.unlock"}, edits
+    assert len(edits) == len(changed) <= 2 and edits[-1]["after"] == {"is_locked": False} and edits[-1]["actor"]
+
+
 async def test_people_rows_rate_badge_and_search(real: dict[str, Any]) -> None:
     c, h = real["client"], real["admin"]
     r = await c.get(f"/api/v1/terms/{real['term_id']}/moderation/people", headers=h)
@@ -268,6 +297,33 @@ async def test_matchings_flags_on_known_rows(real: dict[str, Any]) -> None:
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["verdict"] == "satisfied" and d["detail"]["raw_row"] and d["detail"]["history"]
+
+
+async def test_a_joint_class_carries_the_students_of_all_its_groups(real: dict[str, Any]) -> None:
+    """P19-T2: MAT 112 §1 is taught to two programmes at once (rows 2 and 1001); the room picker of "Tercih ekle" needs
+    both numbers. HEM 236 in the same room overlaps by mistake (two locks): not a joint class."""
+    c, tid = real["client"], real["term_id"]
+
+    async def matchings() -> list[dict[str, Any]]:
+        r = await c.get(f"/api/v1/terms/{tid}/moderation/matchings?check=false", headers=real["admin"])
+        assert r.status_code == 200, r.text
+        return r.json()["items"]
+
+    items = await matchings()
+    joint = _item(items, real["mat112"])["joint"]
+    # the list gives no number for the second programme: the sum is a lower bound
+    assert joint == {"labels": ["MAT 112 §1"], "students": 180, "complete": False}
+    assert _item(items, real["mat112_twin"])["joint"] == joint
+    assert _item(items, real["hem236"])["joint"] is None and _item(items, real["phar240"])["joint"] is None
+    async with dbmod.get_session_factory()() as s:
+        twin = await s.get(MeetingRequest, real["mat112_twin"])
+        assert twin is not None
+        sec = await s.get(Section, twin.section_id)
+        assert sec is not None
+        sec.enrolment = 60
+        await s.commit()
+    joint = _item(await matchings(), real["mat112"])["joint"]
+    assert joint["students"] == 240 and joint["complete"] is True
 
 
 async def test_visibility_academician_own_viewer_all_unlinked_403(real: dict[str, Any]) -> None:

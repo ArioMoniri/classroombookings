@@ -111,6 +111,8 @@ DASHBOARDS: list[dict[str, Any]] = [
         ts(4, "Bellek (servisler) / Memory (services)", [
             ('process_resident_memory_bytes{job!="backend"}', "{{job}}"),
             ("max(smartsched_process_resident_memory_bytes)", "backend"),
+            ('max(smartsched_container_memory_bytes{kind="used"})', "backend kapsayıcısı / backend container"),
+            ('max(smartsched_container_memory_bytes{kind="limit"})', "backend kapsayıcı sınırı / container limit"),
             ("node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes", "sunucu kullanılan / host used"),
         ], 0, 5, unit="bytes"),
         ts(5, "CPU (sunucu) / CPU (host)", [

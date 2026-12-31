@@ -17,6 +17,7 @@ import csv
 import io
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from pathlib import PurePath
@@ -30,6 +31,7 @@ from app.ai.elicit import propose
 from app.ai.policy import ai_allowed
 from app.ai.resolve import load_term_context
 from app.ai.sanitize import clean_for_model, strip_controls
+from app.ai.source_rows import SourceTable, source_rows
 from app.core.safe_files import inspect_zip, open_workbook, run_isolated
 from app.importers.normalize import tr_casefold
 from app.schemas.ai import IngestOut, ProposedConstraint, ProposedSectionEdit, SourceRef, UsageOut
@@ -88,6 +90,7 @@ class Extracted:
     warnings: list[str] = field(default_factory=list)
     truncated: bool = False
     pages: int = 0  # PDFs: page count (a scan has pages but no units)
+    tables: list[SourceTable] = field(default_factory=list)  # for the review's "where this came from"
 
 
 def _cell(v: Any) -> str:
@@ -146,6 +149,7 @@ def _table_units(rows: list[tuple[int, list[str]]], filename: str, sheet: str | 
         roles = detect_columns(headers)
         for col, role in roles.items():
             out.columns.setdefault(role, headers[col])
+    out.tables.append(SourceTable(sheet, headers, rows if h is None else rows[h + 1 :]))
     for i, (rownum, cells) in enumerate(rows):
         if h is not None and i <= h:
             continue
@@ -331,10 +335,12 @@ async def extract_preferences(
     lang: str = "tr",
     *,
     client: AIClient | None,
+    on_part: Callable[[int, int], None] | None = None,
 ) -> IngestOut:
-    """See :func:`_extract_preferences`; every model call inside is metered as ``intake`` (W3-AI gateway)."""
+    """See :func:`_extract_preferences`; every model call inside is metered as ``intake`` (W3-AI gateway).
+    ``on_part(part, parts)`` is told before each part goes to the reader."""
     with ai_scope("intake"):
-        return await _extract_preferences(session, term_id, file_bytes, filename, lang, client=client)
+        return await _extract_preferences(session, term_id, file_bytes, filename, lang, client=client, on_part=on_part)
 
 
 async def _extract_preferences(
@@ -345,6 +351,7 @@ async def _extract_preferences(
     lang: str = "tr",
     *,
     client: AIClient | None,
+    on_part: Callable[[int, int], None] | None = None,
 ) -> IngestOut:
     """Uploaded file -> reviewed-later proposals with source references (nothing is applied).
 
@@ -358,6 +365,8 @@ async def _extract_preferences(
     for unit in ex.units:  # invisible / bidi characters never reach the reviewer's screen either
         unit.ref.excerpt = strip_controls(unit.ref.excerpt or "") or None
     if not ex.units and ex.file_kind == "pdf" and ex.pages > 0:
+        if on_part is not None:
+            on_part(1, 1)
         return await _scanned_pdf(session, term_id, file_bytes, name, ex, lang, client)
     if not ex.units:
         return IngestOut(
@@ -390,6 +399,8 @@ async def _extract_preferences(
     notes: list[str] = []
     for i, chunk in enumerate(chunks, start=1):
         by_n = {n: u for n, u in chunk}
+        if on_part is not None:
+            on_part(i, len(chunks))
 
         def lookup(ref: int, _by_n: dict[int, Unit] = by_n) -> SourceRef | None:
             u = _by_n.get(ref)
@@ -426,7 +437,15 @@ async def _extract_preferences(
         detected_columns=ex.columns,
         warnings=ex.warnings,
         redactions=redactions,
+        source_rows=source_rows(
+            ex.tables, [*(p.source_ref for p in proposals), *(e.source_ref for e in edits), *map(_ref, unparsed)]
+        ),
     )
+
+
+def _ref(unparsed: dict[str, Any]) -> dict[str, Any] | None:
+    ref = unparsed.get("source_ref")
+    return ref if isinstance(ref, dict) else None
 
 
 async def _scanned_pdf(
@@ -533,6 +552,7 @@ def _needs_ai(name: str, ex: Extracted, lang: str) -> IngestOut:
         detected_columns=ex.columns,
         warnings=warnings,
         needs_ai=True,
+        source_rows=source_rows(ex.tables, map(_ref, unparsed)),
     )
 
 

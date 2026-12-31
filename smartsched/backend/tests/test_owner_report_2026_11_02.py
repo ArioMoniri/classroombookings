@@ -4,7 +4,7 @@
    an idempotent upsert that retires rooms it no longer lists (never deletes them), moves a merged room's future
    bookings into the room it was merged into (or reports them) and files rooms into building groups;
 2. faculty rule: a room owned by the Tıp faculty is booked only by Tıp academicians; admins keep full access;
-3. "Boş derslik bul" answered "0 boş oda" on an install seeded from the planning files: no room was in a room
+3. "Boş derslik bul" answered "0 boş derslik" on an install seeded from the planning files: no room was in a room
    group, so CRBS's ungrouped-room rule hid every room;
 4. the occupancy heatmap was empty: the imported boards were never published (the heatmap reads published runs);
 5. imports: hyphenated course codes (``BP-230``), rows without a code as info, exam times off the period grid as
@@ -306,19 +306,24 @@ async def test_search_and_grid_hide_tip_rooms_from_other_faculties(env, tmp_path
     open_slots = [s for s in grid["slots"] if s["status"] == "available"]
     assert open_slots == []
     assert any(s.get("reason") == "permissions" for s in grid["slots"])
+    # #11: the grid names the faculty the room is reserved for; a room without an owner carries none
+    assert [r["owner_faculty"] for r in grid["rooms"]] == ["Tıp Fakültesi"]
+    params = {"display": "room", "date": MON.isoformat(), "room_id": env.rooms["A206"]}
+    open_room = (await env.client.get("/api/v1/bookings/grid", params=params, headers=other_user)).json()
+    assert [r["owner_faculty"] for r in open_room["rooms"]] == [None]
 
 
 # ------------------------------------------------------------------------------------------------- item 3
 async def test_find_room_finds_rooms_after_the_room_master_groups_them(env, tmp_path):  # noqa: F811
     """The live install: CRBS hides ungrouped rooms and no importer made a group, so every search answered
-    "0 boş oda · 1/1 tarih açık". The room master now files the rooms into building groups."""
+    "0 boş derslik · 1/1 tarih açık". The room master now files the rooms into building groups."""
     c = env.client
     r = await c.put("/api/v1/org/settings", json={"show_ungrouped_rooms": False}, headers=env.admin)
     assert r.status_code == 200, r.text
     _, teacher = await env.user("bos.derslik@uni.edu.tr")
     body = {"date": MON.isoformat(), "start": 1, "end": 2, "headcount": 58}
     before = (await c.post("/api/v1/rooms/find", json=body, headers=teacher)).json()
-    assert before["summary"]["rooms"] == 0 and before["summary"]["text_tr"].startswith("0 boş oda")
+    assert before["summary"]["rooms"] == 0 and before["summary"]["text_tr"].startswith("0 boş derslik")
     await _apply_master(MASTER.read_text(encoding="utf-8"), tmp_path)
     after = (await c.post("/api/v1/rooms/find", json=body, headers=teacher)).json()
     assert after["summary"]["free"] > 0, after["summary"]
@@ -383,6 +388,34 @@ async def test_publish_keeps_a_planner_published_run(unpublished):
     rows = {x["kind"]: x for x in await _session_do(publish_imported_boards)}
     assert rows["COURSE"] == {"term": "2026-BAHAR", "kind": "COURSE", "action": "kept", "run_id": rid}
     assert rows["EXAM"]["action"] == "published"
+
+
+async def test_a_re_solve_of_the_board_is_not_the_board(unpublished):
+    """A re-solve takes the board's params over, its source too: the figures and the publish step still take the
+    uploaded board, never the newer re-solve."""
+    from app.services import utilisation as util
+    from app.services.board_publish import publish_imported_boards
+
+    async def re_solve(s):  # type: ignore[no-untyped-def]
+        board = (await s.execute(select(ScheduleRun).where(ScheduleRun.kind == "COURSE"))).scalars().first()
+        child = ScheduleRun(
+            term_id=board.term_id,
+            kind="COURSE",
+            horizon="TERM",
+            status="FEASIBLE",
+            parent_run_id=board.id,
+            params={**board.params, "moderation": {"base_run_id": board.id}},
+        )
+        s.add(child)
+        await s.flush()
+        return board.id, board.term_id, child.id
+
+    board, term, child = await _session_do(re_solve)
+    data = await _session_do(lambda s: util.room_heatmap(s, term_id=term))
+    ids = {r["run_id"] for r in data["runs"]}
+    assert board in ids and child not in ids and data["overall"]["total"]["occupied"] > 0
+    rows = {x["kind"]: x for x in await _session_do(publish_imported_boards)}
+    assert rows["COURSE"]["run_id"] == board
 
 
 # ------------------------------------------------------------------------------------------------- item 5

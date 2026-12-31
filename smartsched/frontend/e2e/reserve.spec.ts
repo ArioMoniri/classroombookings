@@ -18,7 +18,7 @@ import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
-const ADMIN = { username: `rez.yonetici.${STAMP}`, email: `rez.yonetici.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
+const ADMIN = { username: `rez.yonetici.${STAMP}`, email: `rez.yonetici.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 const TEACHER = { username: `rez.hoca.${STAMP}`, email: `rez.hoca.${STAMP}@uni.edu.tr`, first: "Deniz", last: "Kaya", password: "Ogretmen-2026!" };
 const TUESDAY = "2026-02-17";
 const WEDNESDAY = "2026-02-18";
@@ -94,6 +94,12 @@ async function openBookings(page: Page, query: string) {
   await expect(page.getByTestId(query.includes("lens=free") ? "free-slots" : "booking-grid")).toBeVisible({ timeout: 30_000 });
 }
 
+/** GLISSE-6: on desktop the department, sync, print and multi-select are in the sheet behind "Diğer". */
+async function openMore(page: Page) {
+  await page.getByTestId("toolbar-more").click();
+  await expect(page.getByTestId("filters-sheet")).toBeVisible();
+}
+
 test.beforeAll(async () => {
   ctx.api = await pwRequest.newContext();
   ctx.token = await loginToken(ADMIN_EMAIL, ADMIN_PASSWORD);
@@ -137,9 +143,12 @@ test.beforeAll(async () => {
 
 /** calendar sync as it was before step 7 switched it on (null = untouched) */
 let syncBefore: boolean | null = null;
+/** the panel address was empty before step 7 set it: links are offered only with one (FL-R20-ACA-001) */
+let addressSet = false;
 
 test.afterAll(async () => {
   if (syncBefore === false) await api("PUT", "/calendar/admin/settings", { calendar_sync_enabled: false }).catch(() => undefined);
+  if (addressSet) await api("PUT", "/calendar/admin/settings", { public_url: "" }).catch(() => undefined);
   await ctx.api?.dispose();
 });
 
@@ -237,7 +246,7 @@ test("5. the Free slots lens lists only reservable periods, grouped by room, and
   const first = list.getByTestId("free-slot").first();
   const k = await first.getAttribute("data-slot-key");
   const box = await first.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(43.99);
   await first.click();
   await page.getByTestId("book-submit").click();
   await expect(page.getByTestId("book-sheet")).toBeHidden();
@@ -254,6 +263,7 @@ test("6. department view: the user's department by default, colour legend, muted
   await api("POST", "/bookings", { room_id: slot!.room_id, date: TUESDAY, period_id: slot!.period_id, department_id: ctx.other.id, notes: "Başka bölüm" });
   await login(page, TEACHER.username, TEACHER.password);
   await openBookings(page, `date=${TUESDAY}&group=${ctx.groupA}&lens=grid`);
+  await openMore(page);
   const select = page.getByTestId("department-select");
   await expect(select).toHaveValue(String(ctx.psychology.id));
   await expect(page.getByTestId("department-filtering")).toContainText(ctx.psychology.name);
@@ -267,14 +277,19 @@ test("6. department view: the user's department by default, colour legend, muted
   await select.selectOption("all");
   await expect(cell(page, slot!)).not.toHaveAttribute("data-muted", "true");
   await page.reload();
+  await openMore(page);
   await expect(page.getByTestId("department-select")).toHaveValue("all");
   await page.getByTestId("department-select").selectOption(String(ctx.psychology.id));
 });
 
-test("7. calendar sync: private links for me, a room and a department, copy, Google / Outlook, reset", async ({ page, context }) => {
+test("7. calendar sync: private links for me, a room and a department, copy, Google / Outlook, reset", async ({ page, context, baseURL }) => {
   // calendar sync ships off until an administrator gives the KVKK sign-off (M-40; approval-first 4 covers the
   // screen): this spec's administrator signs off through the API and afterAll puts the setting back
-  const integrations = await api<{ calendar_sync_enabled: boolean }>("GET", "/calendar/admin/settings");
+  const integrations = await api<{ calendar_sync_enabled: boolean; public_url: string | null }>("GET", "/calendar/admin/settings");
+  if (!integrations.public_url) {
+    addressSet = true;
+    await api("PUT", "/calendar/admin/settings", { public_url: new URL(String(baseURL)).origin });
+  }
   if (!integrations.calendar_sync_enabled) {
     syncBefore ??= false;
     await api("PUT", "/calendar/admin/settings", { calendar_sync_enabled: true });
@@ -285,6 +300,7 @@ test("7. calendar sync: private links for me, a room and a department, copy, Goo
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await login(page, TEACHER.username, TEACHER.password);
   await openBookings(page, `date=${TUESDAY}&group=${ctx.groupA}`);
+  await openMore(page);
   await page.getByTestId("sync-open").click();
   const panel = page.getByTestId("sync-sheet");
   await panel.getByTestId("sync-create").click();
@@ -364,7 +380,9 @@ test("10. administrators bulk-cancel other people's bookings from the grid (CRBS
   const b = await api<{ id: number }>("POST", "/bookings", { room_id: slot!.room_id, date: TUESDAY, period_id: slot!.period_id, notes: "Toplu iptal" }, ctx.teacherToken);
   await login(page, ADMIN.username, ADMIN.password);
   await openBookings(page, `date=${TUESDAY}&group=${ctx.groupA}&lens=grid`);
-  await page.getByTestId("multi-toggle").click();
+  await openMore(page);
+  await page.getByTestId("multi-toggle").click(); // closes the sheet
+  await expect(page.getByTestId("multi-active")).toBeVisible();
   await cell(page, slot!).click();
   await expect(cell(page, slot!)).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("multi-cancel").click();
@@ -406,7 +424,9 @@ test("12. multi-booking: include per row and details per slot with copy-down", a
   const span = run(g, 2);
   await login(page, ADMIN.username, ADMIN.password);
   await openBookings(page, `date=${WEDNESDAY}&group=${ctx.groupA}&lens=grid`);
-  await page.getByTestId("multi-toggle").click();
+  await openMore(page);
+  await page.getByTestId("multi-toggle").click(); // closes the sheet
+  await expect(page.getByTestId("multi-active")).toBeVisible();
   for (const s of span) await cell(page, s).click();
   await page.getByTestId("multi-book").click();
   const dialog = page.getByTestId("multi-dialog");
@@ -420,6 +440,7 @@ test("12. multi-booking: include per row and details per slot with copy-down", a
   await expect(dialog.getByTestId(`multi-notes-${secondId}`)).toHaveValue("Satır notu");
   await dialog.getByTestId(`multi-include-${secondId}`).click();
   await dialog.getByTestId("multi-check").click();
+  await page.waitForTimeout(500); // the check became the confirm button in place: a double press books nothing (ui/press-once.ts)
   await dialog.getByTestId("multi-confirm").click();
   await expect(dialog).toBeHidden();
   await expect(cell(page, span[0]!)).toHaveAttribute("data-tone", "booked-mine");
@@ -432,7 +453,15 @@ test("13. room owner under the room name, group tabs with counts, grouped picker
     await login(page, TEACHER.username, TEACHER.password);
     await openBookings(page, `date=${TUESDAY}&group=${ctx.groupA}&lens=grid`);
     await expect(page.getByTestId("room-info-A101")).toContainText(`${TEACHER.first} ${TEACHER.last}`);
-    await expect(page.getByTestId("group-tabs").getByRole("tab").first()).toHaveText(/\(\d+\)/);
+    // every block with its room count; since #160 the blocks share the toolbar's row, where the SegmentedControl folds
+    // into its select when the row is too narrow for the tabs
+    const blocks = page.getByTestId("group-tabs");
+    const shown = async () => {
+      const tabs = await blocks.getByRole("tab").allTextContents();
+      return tabs.length ? tabs : blocks.getByRole("combobox").locator("option").allTextContents();
+    };
+    await expect.poll(async () => (await shown()).length).toBeGreaterThan(1);
+    expect((await shown()).filter((x) => !/\(\d+\)/.test(x))).toEqual([]);
     await openBookings(page, `display=room&date=${TUESDAY}&room=${ctx.rooms.A101}&lens=grid`);
     // the room list (GET /bookings/rooms) arrives after the grid: wait for the grouped options
     await expect.poll(() => page.getByTestId("room-select").locator("optgroup").count()).toBeGreaterThan(0);

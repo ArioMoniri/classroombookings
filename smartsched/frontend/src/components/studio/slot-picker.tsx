@@ -56,7 +56,7 @@ export interface SlotContext {
 export function SlotEditor({ field, value, onChange, context }: { field: TemplateField; value: unknown; onChange: (v: unknown) => void; context?: SlotContext }) {
   const { t, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
-  const { rooms, classes, sentence, termWeeks } = useStudioData();
+  const { rooms, classes, classesError, sentence, termWeeks } = useStudioData();
   const [q, setQ] = useState("");
   const qf = fold(q).trim();
   const buildings = useMemo(() => [...new Set(rooms.map((r) => r.building_code))].sort(), [rooms]);
@@ -241,6 +241,12 @@ export function SlotEditor({ field, value, onChange, context }: { field: Templat
       return (
         <div className="grid gap-2">
           <SearchBox value={q} onChange={setQ} label={t("requests.course")} />
+          {/* an empty box said nothing while the class list was on its way, after a failed load, or without a match */}
+          {list.length ? null : (
+            <p role="status" className="px-1 text-xs text-label-2" data-testid="course-options-note">
+              {classes ? t("studio.classes.empty") : classesError ? t("studio.classes.loadError") : t("common.loading")}
+            </p>
+          )}
           <div className="max-h-56 space-y-0.5 overflow-y-auto" role="group" aria-label={t("requests.course")}>
             {list.map((c) => {
               // each meeting with its day and time (R2-M-12: ING 302 was listed twice with nothing to tell them apart)
@@ -317,7 +323,7 @@ export function SlotChip({ slot, onChange, readOnly, uncertain }: { slot: Slot; 
   const { t } = useI18n();
   const [draft, setDraft] = useState<unknown>(slot.value);
   const cls = cn(
-    "mx-0.5 inline-flex max-w-full items-center rounded-[var(--radius-xs)] border px-1.5 py-0.5 align-baseline font-medium leading-snug",
+    "mx-0.5 inline-flex max-w-full items-center rounded-xs border px-1.5 py-0.5 align-baseline font-medium leading-snug",
     slot.empty ? "border-dashed border-status-warning-border text-status-warning-fg" : "border-border-strong/60 bg-fill-2/60 text-foreground",
     uncertain && "underline decoration-dotted underline-offset-4",
   );

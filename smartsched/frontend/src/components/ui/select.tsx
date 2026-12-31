@@ -1,6 +1,7 @@
 "use client"
 // Source: shadcn/ui select (style base-nova, https://ui.shadcn.com) — Licence: MIT
-// Modified: yes — Liquid Glass v2: thick glass popup, transitions.dev "Panel reveal" (.t-panel-slide), tint highlight.
+// Modified: yes — Liquid Glass v2: thick glass popup, it grows from the value it shows (.gl-pop, glisse/transitions.css), tint highlight.
+// The list is the scroller in both layouts, and the scroll arrows sit on a fade instead of a solid band.
 // Touch (T-R1-01): options are at least 44 px tall on coarse pointers; a small trigger is 44 px tall there too (MOBILE.md M-02).
 
 import * as React from "react"
@@ -8,6 +9,7 @@ import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { cn } from "cn"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
+import "@/components/ui/glisse/transitions.css"
 import { fieldSurface } from "@/components/ui/field-styles"
 
 const Select = SelectPrimitive.Root
@@ -87,11 +89,11 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           data-align-trigger={alignItemWithTrigger}
-          className={cn("relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl glass-thick t-panel-slide text-label-1", className )}
+          className={cn("relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) flex flex-col overflow-hidden rounded-xl glass-thick gl-pop text-label-1", className )}
           {...props}
         >
           <SelectScrollUpButton />
-          <SelectPrimitive.List className="p-1">{children}</SelectPrimitive.List>
+          <SelectPrimitive.List className="min-h-0 flex-1 scroll-py-6 overflow-x-hidden overflow-y-auto p-1">{children}</SelectPrimitive.List>
           <SelectScrollDownButton />
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>
@@ -161,7 +163,7 @@ function SelectScrollUpButton({
     <SelectPrimitive.ScrollUpArrow
       data-slot="select-scroll-up-button"
       className={cn(
-        "top-0 z-10 flex w-full cursor-default items-center justify-center bg-(--mat-thick-solid) text-label-2 py-1 [&_svg:not([class*='size-'])]:size-4",
+        "top-0 z-10 flex w-full cursor-default items-center justify-center bg-linear-to-b from-(--mat-thick-solid) from-50% to-transparent text-label-2 py-1 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -180,7 +182,7 @@ function SelectScrollDownButton({
     <SelectPrimitive.ScrollDownArrow
       data-slot="select-scroll-down-button"
       className={cn(
-        "bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-(--mat-thick-solid) text-label-2 py-1 [&_svg:not([class*='size-'])]:size-4",
+        "bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-linear-to-t from-(--mat-thick-solid) from-50% to-transparent text-label-2 py-1 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}

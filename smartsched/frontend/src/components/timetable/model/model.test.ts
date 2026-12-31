@@ -14,10 +14,10 @@ import {
   zoomDeltaFromWheel,
 } from "./geometry";
 import { computeHeat, heatStep } from "./heat";
-import { buildModel, eventsOf, maskOf, weeksOfMask } from "./index-model";
+import { buildModel, eventsOf, maskOf, roomsFor, seatsFor, weeksOfMask } from "./index-model";
 import { assignment, fixtureIndex } from "@/test/fixtures/calendar-index";
 import { nearestValidStart, pullFactor, snapGhost } from "./magnet";
-import { lensDirection, lensForKey, parseViewState, serializeViewState, weekInRun } from "./view-state";
+import { lensDirection, lensForKey, openingWeek, parseViewState, serializeViewState, weekInRun, weeksCovered } from "./view-state";
 
 /* ------------------------------------------------ perf budget helpers */
 const PERF_BUDGET_MS = 1;
@@ -283,6 +283,29 @@ describe("lens switching and URL state", () => {
     expect(weekInRun([], [1, 2, 3, 4], 2)).toBe(2);
     expect(weekInRun([2, 5, 9], [], 6)).toBe(5);
   });
+  it("#143: a week from the address is clamped to the term, never to the run", () => {
+    const allWeeks = buildModel(fixtureIndex()).weeks; // 1–14
+    const open = (requested: number | null, over: Partial<Parameters<typeof openingWeek>[0]> = {}) => openingWeek({ requested, remembered: undefined, runWeeks: [], allWeeks, today: 7, ...over });
+    expect([0, 3, 15].map((w) => open(w))).toEqual([1, 3, 14]);
+    // a WEEK run keeps its "covers only week 3" notice for a real week outside it
+    expect(open(9, { runWeeks: [3] })).toBe(9);
+    // nothing asked: the remembered week, else the run's week closest to today
+    expect(open(null, { remembered: 5 })).toBe(5);
+    expect(open(null, { remembered: 15 })).toBe(7);
+    expect(open(null, { runWeeks: [3] })).toBe(3);
+    // the model is not loaded yet: the address stays
+    expect(open(15, { allWeeks: [] })).toBe(15);
+  });
+  it("#191: an imported board covers the weeks it has a sheet for and those with a class", () => {
+    const idx = fixtureIndex();
+    const at = (id: number, weeks: number[]) => assignment({ id, weeks, label: `X ${id}`, day: 1, sp: 1, ep: 2, rooms: [1] });
+    const board = (over: Partial<typeof idx.run>, assignments = [at(1, [1]), at(2, [2, 5])]) =>
+      weeksCovered(buildModel({ ...idx, run: { ...idx.run, ...over }, weeks: idx.weeks.map((w) => ({ ...w, no_sheet: w.index > 2 })), assignments }));
+    expect(board({ origin_import: true })).toEqual([1, 2, 5]);
+    expect(board({ origin_import: false })).toEqual([]); // a solved plan covers the term
+    expect(board({ horizon: "WEEK", weeks: [3] })).toEqual([3]);
+    expect(weeksCovered(buildModel({ ...idx, run: { ...idx.run, origin_import: true } }))).toEqual([]);
+  });
 });
 
 describe("dates", () => {
@@ -326,5 +349,25 @@ describe("period facts (derived from @/lib/time only)", async () => {
     expect(p.transitionPeriod()).toBe(12);
     expect([p.transition().start, p.transition().end]).toEqual(["17:30", "18:00"]);
     expect([p.lastDaytimePeriod(), p.firstEveningPeriod()]).toEqual([11, 13]);
+  });
+});
+
+describe("an imported exam board has one row per room (#329)", () => {
+  const cell = (id: number, room: number, cap: number) => assignment({ id, label: "FZT 264", day: 1, sp: 1, ep: 2, rooms: [room], size: 58, cap, ex: 7, origin: "IMPORT" });
+  it("counts the seats of all the exam's rooms, and the room's own seats for a class", () => {
+    const index = fixtureIndex([cell(50, 2, 104), cell(51, 1, 104)]);
+    const exam = buildModel({ ...index, run: { ...index.run, kind: "EXAM" } });
+    expect([50, 51].map((id) => seatsFor(exam, exam.eventByAid.get(id)![0]))).toEqual([104, 104]);
+    expect(seatsFor(exam, exam.eventByAid.get(2)![0])).toBe(30); // no sum sent: the exam seats of its room
+    expect(roomsFor(exam, exam.eventByAid.get(50)![0])).toEqual([2, 1]);
+    expect(roomsFor(exam, exam.eventByAid.get(2)![0])).toEqual([2]); // no exam of the list
+    const course = buildModel(index);
+    expect(roomsFor(course, course.eventByAid.get(50)![0])).toEqual([2]);
+    expect(seatsFor(course, course.eventByAid.get(50)![0])).toBe(58);
+  });
+  it("a class in several rooms at once has the seats of them all", () => {
+    const model = buildModel(fixtureIndex([assignment({ id: 60, label: "ING 301", day: 1, sp: 3, ep: 5, rooms: [1, 2], size: 90 })]));
+    const [r1, r2] = [1, 2].map((id) => model.roomById.get(id)!.capacity) as [number, number];
+    expect(model.eventByAid.get(60)!.map((e) => seatsFor(model, e))).toEqual([r1 + r2, r1 + r2]);
   });
 });

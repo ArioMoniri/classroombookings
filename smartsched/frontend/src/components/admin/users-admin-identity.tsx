@@ -29,12 +29,13 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Switch } from "@/components/ui/switch";
 import { useDepartments, useRoles, type AdminUser } from "@/lib/api/crbs";
 import { roleValueFor, type InvitePrefill } from "@/lib/handover";
-import { apiProblem, identity, identityKeys, useIdentityMutation, useInstructorSearch, type Invite, type InviteIn, type PublicAuth, type UserIdentityStatus } from "@/lib/api/identity";
+import { apiProblem, identity, identityKeys, PUBLIC_ADDRESS_HREF, useIdentityMutation, useInstructorSearch, type Invite, type InviteIn, type PublicAuth, type UserIdentityStatus } from "@/lib/api/identity";
 import { useI18n } from "@/lib/i18n/provider";
 import { roleDescription, roleLabel } from "@/lib/i18n/roles";
 import { useFinePointer } from "@/lib/motion";
 import { isPrivilegedRole, roleGrantCheck, usePermissions } from "@/lib/permissions";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
+import { CopyField } from "./integrations/copy-field";
 import { ConfirmDialog, Field, SelectField } from "./kit";
 import { cleanInviteEmail, methodView, selfSignupRecent, type MethodView, type StatusView } from "./users-admin-identity-model";
 
@@ -61,8 +62,8 @@ export function IdentityStatusCell({ view, inviterName }: { view: StatusView; in
           ? t("sso.users.expiredOn", { date: fmt.short(view.expiredAt.slice(0, 10)) || view.expiredAt.slice(0, 10) })
           : null;
   return (
-    <span className="flex flex-col" data-testid="identity-status" data-status={view.word}>
-      <StatusDot tone={view.tone}>{t(`sso.users.status.${view.word}`)}</StatusDot>
+    <span className="flex flex-col whitespace-normal" data-testid="identity-status" data-status={view.word}>
+      <StatusDot wrap tone={view.tone}>{t(`sso.users.status.${view.word}`)}</StatusDot>
       {sub ? <span className="pl-4 type-footnote text-label-3">{sub}</span> : null}
     </span>
   );
@@ -298,7 +299,7 @@ export function InviteSheet({ open, onOpenChange, auth, canListRoles, prefill = 
 
 function InviteForm({ onDone, domainHint, canListRoles, prefill, local }: { onDone: () => void; domainHint: string | null; canListRoles: boolean; prefill: InvitePrefill | null; local: boolean }) {
   const { t, locale } = useI18n();
-  const { perms } = usePermissions();
+  const { perms, can } = usePermissions();
   const roles = useRoles(canListRoles);
   const departments = useDepartments();
   const [email, setEmail] = useState(prefill?.email ?? "");
@@ -309,7 +310,10 @@ function InviteForm({ onDone, domainHint, canListRoles, prefill, local }: { onDo
   // RF-03: the invitation e-mail is on by default when SMTP is set up (/admin/email); without SMTP the switch
   // stays off and says so, with a link to set it up
   const mail = useQuery({ queryKey: identityKeys.inviteMail, queryFn: identity.inviteMail, retry: false, staleTime: 60_000 });
-  const mailReady = mail.data?.configured === true;
+  const noAddress = mail.data?.configured === true && !mail.data.public_url; // #283: an e-mail could not hold the link
+  const mailReady = mail.data?.configured === true && !noAddress;
+  /** the invitation that was made but not e-mailed: its link stays on screen until "Bitti" */
+  const [made, setMade] = useState<Invite | null>(null);
   const [sendChoice, setSendChoice] = useState<boolean | null>(null);
   const sendMail = mailReady && (sendChoice ?? true);
   const create = useIdentityMutation((body: InviteIn) => identity.createInvite(body), IDENTITY_KEYS);
@@ -324,11 +328,13 @@ function InviteForm({ onDone, domainHint, canListRoles, prefill, local }: { onDo
           const summary = roleDescription(t, r);
           return { value: `id:${r.id}`, label, summary: summary && summary !== label ? summary : null, privileged: isPrivilegedRole(r) };
         })
-    : SEEDED.filter((r) => roleGrantCheck(perms, { code: r.code }).allowed).map((r) => ({ value: `code:${r.code}`, label: t(r.key), summary: null, privileged: r.code === "ADMIN" }));
+    : roles.isLoading
+      ? []
+      : SEEDED.filter((r) => roleGrantCheck(perms, { code: r.code }).allowed).map((r) => ({ value: `code:${r.code}`, label: t(r.key), summary: null, privileged: r.code === "ADMIN" }));
   const groupName = useId();
   // the hand-over's role, once the options are known, and only one the inviter may grant
   const wantRole = prefill?.role ? roleValueFor(prefill.role, roles.data ? roles.data : undefined) : "";
-  const roleReady = !canListRoles || !!roles.data;
+  const roleReady = !roles.isLoading;
   const [rolePrefilled, setRolePrefilled] = useState(false);
   if (!rolePrefilled && roleReady && wantRole) {
     setRolePrefilled(true);
@@ -341,6 +347,7 @@ function InviteForm({ onDone, domainHint, canListRoles, prefill, local }: { onDo
     const body: InviteIn = { email: cleaned.email, full_name: name.trim() || null, department_id: dept ? Number(dept) : null, ...(role.startsWith("id:") ? { role_id: Number(role.slice(3)) } : { role: role.slice(5) }), send_email: sendMail, locale: locale === "en" ? "en" : "tr", ...(local ? { provider: "local" } : {}) };
     create.mutate(body, {
       onSuccess: (inv) => {
+        if (inv.email_status !== "SENT" && inv.link) return setMade(inv);
         const copy = inv.link ? { action: { label: t("sso.users.copyLink"), onClick: () => copyText(inv.link ?? "", t("sso.users.linkCopied"), t("sso.users.copyFailed")) } } : undefined;
         if (sendMail && inv.email_status === "SENT") toast.success(t("sso.users.invite.mailed", { email: inv.email }), copy);
         else if (sendMail) toast.warning(t("sso.users.invite.mailFailed"), copy);
@@ -361,6 +368,24 @@ function InviteForm({ onDone, domainHint, canListRoles, prefill, local }: { onDo
       },
     });
   };
+  if (made)
+    return (
+      <div className="flex min-h-0 flex-1 flex-col" data-testid="invite-made">
+        <SheetHeader className="pr-12">
+          <SheetTitle>{t("sso.users.invite.notMailedTitle")}</SheetTitle>
+          <SheetDescription>{t("sso.users.invite.notMailed", { email: made.email })}</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4 pb-4">
+          {made.email_status && made.email_status !== "NO_LINK" ? <Alert tone="warning">{t("sso.users.invite.mailFailed")}</Alert> : null}
+          <CopyField label={t("sso.users.invite.link")} value={made.link ?? ""} multiline testId="invite-link" />
+        </div>
+        <SheetFooter className="mt-auto flex-row justify-end">
+          <Button type="button" onClick={onDone} data-testid="invite-done">
+            {t("sso.users.invite.done")}
+          </Button>
+        </SheetFooter>
+      </div>
+    );
   return (
     <form
       className="flex min-h-0 flex-1 flex-col"
@@ -374,7 +399,7 @@ function InviteForm({ onDone, domainHint, canListRoles, prefill, local }: { onDo
         <SheetDescription>{t(local ? "sso.users.invite.leadLocal" : "sso.users.invite.lead")}</SheetDescription>
       </SheetHeader>
       <div className="flex flex-col gap-4 px-4 pb-4">
-        <Field label={t("sso.users.invite.email")} htmlFor="invite-email" hint={cleaned.domainMismatch || local ? undefined : domainHint ? t("sso.users.invite.emailHint", { domain: domainHint }) : t("sso.users.invite.emailHintPlain")}>
+        <Field label={t(local ? "sso.users.invite.emailLocal" : "sso.users.invite.email")} htmlFor="invite-email" hint={cleaned.domainMismatch || local ? undefined : domainHint ? t("sso.users.invite.emailHint", { domain: domainHint }) : t("sso.users.invite.emailHintPlain")}>
           <Input id="invite-email" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => cleaned.valid && setEmail(cleaned.email)} data-testid="invite-email" />
         </Field>
         {cleaned.domainMismatch ? (
@@ -383,7 +408,7 @@ function InviteForm({ onDone, domainHint, canListRoles, prefill, local }: { onDo
           </p>
         ) : null}
         <Field label={t("sso.users.invite.name")} htmlFor="invite-name">
-          <Input id="invite-name" value={name} placeholder={t("sso.users.invite.namePlaceholder")} onChange={(e) => setName(e.target.value)} data-testid="invite-name" />
+          <Input id="invite-name" value={name} placeholder={t(local ? "sso.users.invite.namePlaceholderLocal" : "sso.users.invite.namePlaceholder")} onChange={(e) => setName(e.target.value)} data-testid="invite-name" />
         </Field>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 type-footnote font-medium text-label-2">{t("sso.users.invite.role")}</legend>
@@ -412,9 +437,17 @@ function InviteForm({ onDone, domainHint, canListRoles, prefill, local }: { onDo
             <span className="block type-callout font-semibold text-label-1">{t("sso.users.invite.sendMail")}</span>
             <span className="block type-footnote text-label-2" id={`${groupName}-mail`} data-testid="invite-mail-hint">
               {/* while GET /invite-mail is pending the sheet does not claim "E-posta ayarlanmadı" (e2e 2026-10-18) */}
-              {mail.isPending ? t("busy.checking") : mailReady ? (sendMail ? t("sso.users.invite.sendMailOn") : t("sso.users.invite.sendMailSkip")) : t("sso.users.invite.sendMailOff")}
+              {mail.isPending ? t("busy.checking") : mailReady ? (sendMail ? t("sso.users.invite.sendMailOn") : t("sso.users.invite.sendMailSkip")) : t(noAddress ? "sso.users.invite.noAddress" : "sso.users.invite.sendMailOff")}
             </span>
-            {mail.isSuccess && !mailReady ? (
+            {noAddress ? (
+              can("setup.settings") ? (
+                <Link href={PUBLIC_ADDRESS_HREF} className="mt-1 inline-flex min-h-11 items-center type-footnote font-medium text-tint-text underline-offset-2 hover:underline sm:min-h-0" data-testid="invite-address-setup">
+                  {t("sso.users.invite.addressSetup")}
+                </Link>
+              ) : (
+                <span className="block type-footnote text-label-2">{t("sso.users.invite.addressAsk")}</span>
+              )
+            ) : mail.isSuccess && !mailReady ? (
               <Link href="/admin/email" className="mt-1 inline-flex min-h-11 items-center type-footnote font-medium text-tint-text underline-offset-2 hover:underline sm:min-h-0" data-testid="invite-mail-setup">
                 {t("sso.users.invite.mailSetup")}
               </Link>
@@ -422,7 +455,7 @@ function InviteForm({ onDone, domainHint, canListRoles, prefill, local }: { onDo
           </span>
           <Switch checked={sendMail} disabled={!mailReady} onCheckedChange={(v) => setSendChoice(!!v)} aria-label={t("sso.users.invite.sendMail")} aria-describedby={`${groupName}-mail`} data-testid="invite-send-mail" />
         </div>
-        <Alert tone="info">{cleaned.valid ? t("sso.users.invite.bindNote", { email: cleaned.email }) : t("sso.users.invite.bindNotePlain")}</Alert>
+        <Alert tone="info">{cleaned.valid ? t(local ? "sso.users.invite.localNote" : "sso.users.invite.bindNote", { email: cleaned.email }) : t(local ? "sso.users.invite.localNotePlain" : "sso.users.invite.bindNotePlain")}</Alert>
         {error ? (
           <Alert
             tone="error"

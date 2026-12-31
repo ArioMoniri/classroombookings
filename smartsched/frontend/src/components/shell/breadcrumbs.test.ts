@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { translate, type MessageKey } from "@/lib/i18n";
 import { isTintOnlyRoute } from "./blur-budget";
@@ -8,11 +10,16 @@ const en = (key: MessageKey, vars?: Record<string, string | number>) => translat
 const labels = (path: string, t: (key: MessageKey) => string) => breadcrumbs(path, t).map((c) => c.label);
 
 describe("breadcrumbs", () => {
-  it("localises /admin/* with the admin navigation labels", () => {
-    expect(labels("/admin/conflicts", tr)).toEqual(["Kurulum", "Rezervasyon çakışmaları"]);
-    expect(labels("/admin/conflicts", en)).toEqual(["Setup", "Booking conflicts"]);
-    expect(labels("/admin/authentication", en)).toEqual(["Setup", "Sign-in (LDAP)"]);
-    expect(labels("/admin/weeks", tr)).toEqual(["Kurulum", "Ders haftaları"]);
+  it("localises /admin/* with the admin navigation labels under their Kurulum section (ia-simplify §3.3)", () => {
+    expect(labels("/admin/conflicts", tr)).toEqual(["Kurulum", "Derslikler ve kurallar", "Rezervasyon çakışmaları"]);
+    expect(labels("/admin/conflicts", en)).toEqual(["Setup", "Rooms and rules", "Booking conflicts"]);
+    expect(labels("/admin/authentication", en)).toEqual(["Setup", "People and access", "Sign-in (LDAP)"]);
+    expect(labels("/admin/weeks", tr)).toEqual(["Kurulum", "Takvim", "Ders haftaları"]);
+    expect(labels("/admin/planning", tr)).toEqual(["Kurulum", "Planlama", translate("tr", "admin.planning.title")]);
+    expect(labels("/admin/approval-rules", tr)).toEqual(["Kurulum", "Derslikler ve kurallar", translate("tr", "wave1.rules.title")]);
+    // the section crumb opens the index scrolled to the section, like the rail's; the index itself has no section
+    expect(breadcrumbs("/admin/weeks", tr)[1]).toEqual({ href: "/admin#grp-calendar", label: "Takvim", current: false });
+    expect(labels("/admin", tr)).toEqual(["Kurulum"]);
   });
 
   it("names the wave-2 conflict resolver under the bookings; the run id folds into it (no raw '#3', T-R1-08)", () => {
@@ -23,7 +30,7 @@ describe("breadcrumbs", () => {
 
     it("tells /rooms (planning) from /admin/rooms (room setup) by the full path", () => {
     expect(labels("/rooms", en)).toEqual([translate("en", "nav.rooms")]);
-    expect(labels("/admin/rooms", en)).toEqual(["Setup", translate("en", "crbs.admin.rooms.title")]);
+    expect(labels("/admin/rooms", en)).toEqual(["Setup", "Rooms and rules", translate("en", "crbs.admin.rooms.title")]);
   });
 
   it("labels the CRBS pages and the planning pages; a run reads like its page title ('Çalıştırma #12', never a bare id)", () => {
@@ -77,10 +84,30 @@ describe("breadcrumbs", () => {
     expect(labels("/runs/compare", en)).toEqual([translate("en", "nav.runs"), "Scenario comparison"]);
   });
 
+  it("#281: /settings reads like its page title", () => {
+    expect(labels("/settings", tr)).toEqual(["Tercihler"]);
+    expect(labels("/settings", en)).toEqual(["Preferences"]);
+  });
+
+  it("#281: no page of the app is named by its route word", () => {
+    const pages: string[] = [];
+    const walk = (dir: string, path: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.isDirectory() && !e.name.startsWith("[")) walk(join(dir, e.name), e.name.startsWith("(") ? path : `${path}/${e.name}`);
+        else if (e.name === "page.tsx" && path) pages.push(path);
+      }
+    };
+    walk(join(process.cwd(), "src/app/(app)"), "");
+    expect(pages.length).toBeGreaterThan(20);
+    const raw = pages.filter((p) => p.split("/").includes(labels(p, tr).at(-1)!));
+    expect(raw).toEqual([]);
+  });
+
   it("marks only the last crumb current and links every level", () => {
     const crumbs = breadcrumbs("/admin/users", en);
     expect(crumbs.map((c) => [c.href, c.current])).toEqual([
       ["/admin", false],
+      ["/admin#grp-people", false],
       ["/admin/users", true],
     ]);
   });

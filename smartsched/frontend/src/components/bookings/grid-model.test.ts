@@ -105,3 +105,53 @@ describe("slot states and labels follow the viewer's permissions", () => {
     expect(css).toContain('td[data-c="5"] > button[data-tone="available"]');
   });
 });
+
+describe("flow-loop round 1 helpers", () => {
+  const D = "2026-11-12";
+  const T = "2026-12-23";
+  it("#17 isPastDay: a `past` slot before today is a past day; today's started period is not", async () => {
+    const { isPastDay } = await import("./grid-model");
+    expect(isPastDay({ date: D, reason: "past" }, T)).toBe(true);
+    expect(isPastDay({ date: T, reason: "past" }, T)).toBe(false);
+    expect(isPastDay({ date: D, reason: "limit" }, T)).toBe(false);
+    expect(isPastDay({ date: D, reason: "past" }, undefined)).toBe(false);
+  });
+  it("#11 restrictedRooms: only rooms whose every slot is unavailable/permissions", async () => {
+    const { restrictedRooms } = await import("./grid-model");
+    const rooms = [
+      { id: 10, name: "A 201", code: "A201" },
+      { id: 11, name: "A 202", code: "A202" },
+      { id: 1, name: "A 101", code: "A101" },
+    ];
+    const slots = [
+      { date: D, period_id: 1, room_id: 10, status: "unavailable" as const, reason: "permissions" },
+      { date: D, period_id: 2, room_id: 10, status: "unavailable" as const, reason: "permissions" },
+      { date: D, period_id: 1, room_id: 11, status: "unavailable" as const, reason: "permissions" },
+      { date: D, period_id: 2, room_id: 11, status: "booked" as const, reason: "single" },
+      { date: D, period_id: 1, room_id: 1, status: "available" as const, allow_single: true },
+    ];
+    expect(restrictedRooms({ rooms, slots }).map((r) => r.name)).toEqual(["A 201"]);
+    expect(restrictedRooms(undefined)).toEqual([]);
+  });
+  it("#18 mayBookStarted: true only when a started period is still reservable for the viewer", async () => {
+    const { mayBookStarted } = await import("./grid-model");
+    expect(mayBookStarted({ slots: [{ date: D, period_id: 1, room_id: 1, status: "available", allow_single: true, past: true }] })).toBe(true);
+    expect(mayBookStarted({ slots: [{ date: D, period_id: 1, room_id: 1, status: "unavailable", reason: "past", past: true }] })).toBe(false);
+    expect(mayBookStarted({ slots: [{ date: D, period_id: 1, room_id: 1, status: "available", allow_single: true }] })).toBe(false);
+  });
+  it("#24 roomMatches / rememberedGroup", async () => {
+    const { roomMatches, rememberedGroup, groupStorageKey } = await import("./grid-model");
+    const room = { code: "C606", name: "C 606" };
+    expect(roomMatches(room, "606")).toBe(true);
+    expect(roomMatches(room, "c 606")).toBe(true);
+    expect(roomMatches(room, "C6")).toBe(true);
+    expect(roomMatches(room, "A 1")).toBe(false);
+    expect(roomMatches(room, "")).toBe(true);
+    const groups = [{ id: 1 }, { id: 3 }];
+    expect(rememberedGroup("3", groups)).toBe(3);
+    expect(rememberedGroup("2", groups)).toBeUndefined();
+    expect(rememberedGroup(null, groups)).toBeUndefined();
+    expect(rememberedGroup("x", groups)).toBeUndefined();
+    expect(groupStorageKey(7)).toBe("smartsched.reserve.group.7");
+  });
+});

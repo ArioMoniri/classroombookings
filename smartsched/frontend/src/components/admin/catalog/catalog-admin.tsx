@@ -155,7 +155,7 @@ export function CatalogAdmin({ tab }: { tab: CatalogTab }) {
           ) : undefined
         }
       />
-      <nav aria-label={t("catalog.tabsLabel")} className="-mx-1 overflow-x-auto px-1 pb-1 scrollbar-thin">
+      <nav aria-label={t("catalog.tabsLabel")} className="-mx-1 -mt-1 overflow-x-auto p-1 scrollbar-thin">
         <ul className="flex w-max gap-1">
           {CATALOG_TABS.map((x) => (
             <li key={x.id}>
@@ -237,7 +237,7 @@ export function CatalogAdmin({ tab }: { tab: CatalogTab }) {
                     {c.header}
                   </TableHead>
                 ))}
-                <TableHead className="w-14 pr-4">
+                <TableHead pin="end" className="w-14 pr-4">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -251,7 +251,7 @@ export function CatalogAdmin({ tab }: { tab: CatalogTab }) {
                       {c.cell(r)}
                     </TableCell>
                   ))}
-                  <TableCell className="pr-4 text-right">
+                  <TableCell pin="end" className="pr-4 text-right">
                     <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" data-catalog-row={r.id} aria-label={t(canEdit ? "catalog.editNamed" : "catalog.openNamed", { name: rowTitle(tab, r) })} onClick={() => open(r)}>
                       <Pencil />
                     </Button>

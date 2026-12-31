@@ -12,14 +12,19 @@
  * Approvals (P1, wave 1): before submit the sheet asks `GET /approvals/rooms/{id}/check`; a room that needs
  * approval shows the rule ("Talep et" + who approves, lead time) and the submit button sends a request. The
  * backend answers 202 with `status: PENDING`; the toast says it went to the approvers.
+ *
+ * Unpublished week (A-24, flow-loop R1 #8): the "no timetable for this week" line is shown inline above the form
+ * before any press; the one primary acts at once (book or request, its label always names that action) and the
+ * request carries `confirm_unpublished`. There is no second "book anyway" step.
  */
-import { CalendarCheck, DoorOpen, Repeat, Stamp } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, CalendarCheck, ChevronDown, DoorOpen, Repeat, Stamp } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
-import { Chip } from "@/components/ui/chip";
+import { NoteBack } from "@/components/common/note-back";
 import { useShake } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -27,19 +32,24 @@ import { Textarea } from "@/components/ui/textarea";
 import { BOOKING_KEYS, crbs, crbsError, useBookingDates, useBookingUsers, useCrbsMe, useCrbsMutation, useDepartments, type Grid, type GridSlot, type MultiSlotChoice, type RecurringIn } from "@/lib/api/crbs";
 import { bookingCapabilities } from "@/lib/permissions";
 import { useRoomApprovalCheck } from "@/lib/api/wave1";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { Alert, Field, SelectField } from "@/components/admin/kit";
 import { PolicyWhy } from "@/components/policies/policy-why";
 import { violationText } from "@/lib/api/booking-policies";
 import { bookingErrorMessage } from "./booking-errors";
 import type { DateFormatter } from "./date-format";
+import { ChipToggleGroup } from "./chip-toggle-group";
 import { isSelectable, slotKey, timetableMissing } from "./grid-model";
-import { holidaysOnWeekday, initialPreview, instancesPayload, previewReducer, summarise } from "./recurring-preview";
+import { holidaysOnWeekday, initialPreview, instancesPayload, previewReducer, skippedDays, summarise } from "./recurring-preview";
 import { RecurringPreviewTable } from "./recurring-preview-table";
-import { freeRun, roomDay, toggleRange } from "./reserve-model";
+import { freeRun, periodSpan, roomDay, toggleRange } from "./reserve-model";
+import { isTaken, keptRun, refusedSlots, withoutPeriods, type RefusedSlot } from "./taken-slots";
 import { useIsPhone } from "./use-is-phone";
 import { cellSelector, focusAfter } from "./focus-after";
-import { DateField } from "@/components/ui/date-field";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
+import { dropKept, useKept } from "@/lib/unsent-text";
+import { DateField, stopAtRefusedDate } from "@/components/ui/date-field";
 
 type Kind = "single" | "recurring";
 type StartMode = "date" | "session" | "custom";
@@ -52,13 +62,22 @@ export interface BookTarget {
   span?: GridSlot[];
 }
 
-export function BookSheet({ target, onOpenChange, fmt, onOtherRooms }: { target: BookTarget | null; onOpenChange: (open: boolean) => void; fmt: DateFormatter; onOtherRooms?: (target: BookTarget) => void }) {
+export function BookSheet({ target, onOpenChange, fmt, onOtherRooms, onStale }: { target: BookTarget | null; onOpenChange: (open: boolean) => void; fmt: DateFormatter; onOtherRooms?: (target: BookTarget) => void; /** a period was taken meanwhile: a list that is no booking grid (those refresh by themselves) asks again */ onStale?: () => void }) {
   const phone = useIsPhone();
   const key = target ? `${slotKey(target.slot)}|${(target.span ?? []).map(slotKey).join(",")}` : "";
+  const popupRef = useRef<HTMLDivElement>(null);
   return (
     <Sheet open={!!target} onOpenChange={onOpenChange}>
-      <SheetContent side={phone ? "bottom" : "right"} className="gap-0 sm:max-w-lg data-[side=right]:sm:max-w-lg" data-testid="book-sheet">
-        {target ? <BookForm key={key} target={target} fmt={fmt} onDone={() => onOpenChange(false)} onBooked={(s) => focusAfter([cellSelector(s)])} onOtherRooms={onOtherRooms} /> : null}
+      {/* R1 #23: the sheet opens on its heading (never on the first period chip), so the reader hears room, period
+          and date first and the next Tab lands in the form */}
+      <SheetContent
+        ref={popupRef}
+        side={phone ? "bottom" : "right"}
+        className="gap-0 sm:max-w-lg data-[side=right]:sm:max-w-lg"
+        initialFocus={() => popupRef.current?.querySelector<HTMLElement>("[data-book-title]") ?? popupRef.current ?? true}
+        data-testid="book-sheet"
+      >
+        {target ? <BookForm key={key} target={target} fmt={fmt} onDone={() => onOpenChange(false)} onBooked={(s) => focusAfter([cellSelector(s), `[data-room-row="${s.room_id}"] button`])} onOtherRooms={onOtherRooms} onStale={onStale} /> : null}
       </SheetContent>
     </Sheet>
   );
@@ -72,9 +91,12 @@ function initialRange(run: GridSlot[], target: BookTarget): { lo: number; hi: nu
   return { lo, hi };
 }
 
-function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: BookTarget; fmt: DateFormatter; onDone: () => void; onBooked: (slot: GridSlot) => void; onOtherRooms?: (target: BookTarget) => void }) {
+function BookForm({ target, fmt, onDone, onBooked, onOtherRooms, onStale }: { target: BookTarget; fmt: DateFormatter; onDone: () => void; onBooked: (slot: GridSlot) => void; onOtherRooms?: (target: BookTarget) => void; onStale?: () => void }) {
   const { t, locale } = useI18n();
-  const { grid } = target;
+  const qc = useQueryClient();
+  // R20 NAI-001: the periods the server refused by name are no longer offered
+  const [lost, setLost] = useState<ReadonlySet<number>>(new Set());
+  const grid = useMemo(() => withoutPeriods(target.grid, target.slot, lost), [target, lost]);
   const me = useCrbsMe();
   const caps = bookingCapabilities(me.data?.permissions);
   const room = grid.rooms.find((r) => r.id === target.slot.room_id);
@@ -95,7 +117,11 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   const kinds: Kind[] = [...(chosen.every((s) => s.allow_single) ? (["single"] as const) : []), ...(chosen.every((s) => s.allow_recur) ? (["recurring"] as const) : [])];
   const [kindState, setKind] = useState<Kind>(kinds[0] ?? "single");
   const kind = kinds.includes(kindState) ? kindState : (kinds[0] ?? "single");
-  const [notes, setNotes] = useState("");
+  // R15 NAI-002: a note typed for this room, day and period before the session ended is back when the sheet opens again
+  const keep = `book|${slotKey(target.slot)}`;
+  const kept = useKept(keep);
+  const [typedNotes, setNotes] = useState<string | null>(null);
+  const notes = typedNotes ?? kept ?? "";
   const canDept = kind === "single" ? caps.setDepartment.single : caps.setDepartment.recurring;
   const canUser = kind === "single" ? caps.setUser.single : caps.setUser.recurring;
   const [dept, setDept] = useState<string>("");
@@ -116,27 +142,56 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   const termDates = useBookingDates({ term_id: grid.term.id }, kind === "recurring");
 
   const noTimetable = timetableMissing(grid);
-  const [ackTimetable, setAckTimetable] = useState(false);
-  const submitRef = useRef<HTMLButtonElement>(null);
+  // R1 #23: the 18 period chips open on demand; a span picked in the grid shows them at once
+  const [chipsOpen, setChipsOpen] = useState((target.span?.length ?? 0) > 1);
   // P1: does this room need approval for me? (no rule → CRBS behaviour, "book")
   const check = useRoomApprovalCheck(first.room_id, grid.term.id);
   const asks = check.data?.action === "request";
   const ruleSummary = check.data ? (locale === "tr" ? check.data.summary_tr : check.data.summary_en) : "";
 
   const roomName = (id: number) => grid.rooms.find((r) => r.id === id)?.name;
+  const names = (ids: readonly { period_id: number }[]) => ids.map((s) => periods.get(s.period_id)?.name ?? String(s.period_id));
+  /** R20 NAI-001: says which periods went, keeps the longest run of the others selected */
+  const leaveOut = (refused: readonly RefusedSlot[]) => {
+    const gone = new Set([...lost, ...refused.map((r) => r.period_id)]);
+    const kept = keptRun(chosen, gone);
+    const from = kept[0] ?? first;
+    const at = freeRun(withoutPeriods(target.grid, target.slot, gone), from).findIndex((s) => s.period_id === from.period_id);
+    setLost(gone);
+    setAnchor(from);
+    setRange({ lo: at, hi: at + Math.max(kept.length, 1) - 1 });
+    setChipsOpen(true);
+    const taken = names(refused.filter(isTaken));
+    const other = refused.filter((r) => !isTaken(r));
+    setError(
+      [
+        taken.length ? t("reserve.book.taken", { n: taken.length, periods: new Intl.ListFormat(intlLocale(locale)).format(taken) }) : t("crbs.errors.slots_unavailable"),
+        ...other.map((r) => `${names([r])[0]}: ${bookingErrorMessage(r.error, t, { roomName, formatDate: fmt.short, locale }).replace(/[^.!?]$/, "$&.")}`),
+        kept.length ? t("reserve.book.takenKept", { n: kept.length, periods: periodSpan(names(kept)) }) : t("reserve.book.takenNone"),
+      ].join(" "),
+    );
+    // the button now sends something else (or nothing): the focus goes to the sentence that says so
+    focusWhenDrawn(() => document.getElementById("book-refused"));
+  };
   const explain = (e: unknown) => {
     const err = crbsError(e);
+    const refused = kind === "single" ? refusedSlots(err, chosen) : [];
+    if (refused.length || err.code === "conflict") {
+      void qc.invalidateQueries({ queryKey: ["crbs", "grid"] });
+      onStale?.();
+    }
     // U-06: an identical open request exists; link to it instead of a second one
     setDuplicate(err.code === "duplicate_request" ? (Number(err.data.request_id) || null) : null);
     // P8: 409 policy_<rule> carries message_tr / message_en (bookingErrorMessage shows it); "Neden?" next to it
     setPolicyRefused(!!err.code?.startsWith("policy_"));
-    setError(err.code === "duplicate_request" ? t("reserve.book.duplicate") : bookingErrorMessage(err, t, { roomName, formatDate: fmt.short, locale }));
+    if (refused.length) leaveOut(refused);
+    else setError(err.code === "duplicate_request" ? t("reserve.book.duplicate") : bookingErrorMessage(err, t, { roomName, formatDate: fmt.short, locale }));
     shake();
   };
 
   const extras = () => ({
-    // A-24: the second press after the "no published timetable" warning books with the backend's confirmation
-    ...(noTimetable && ackTimetable ? { confirm_unpublished: true } : {}),
+    // A-24 / R1 #8: the warning is on screen before the press, so the one press carries the backend's confirmation
+    ...(noTimetable ? { confirm_unpublished: true } : {}),
     notes: notes.trim() || null,
     ...(canDept && dept !== "" ? { department_id: dept === "none" ? null : Number(dept) } : {}),
     ...(canUser && user !== "" ? { user_id: user === "none" ? null : Number(user) } : {}),
@@ -170,7 +225,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
         : {}),
     }));
     try {
-      return await crbs.bookings.multiCreate(sel.id, kind, choices, noTimetable && ackTimetable);
+      return await crbs.bookings.multiCreate(sel.id, kind, choices, noTimetable);
     } catch (e) {
       void crbs.bookings.dropSelection(sel.id).catch(() => undefined);
       throw e;
@@ -178,33 +233,28 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   }, BOOKING_KEYS);
 
   const runPreview = () => {
+    if (stopAtRefusedDate()) return;
     setError(null);
     previewM.mutate(undefined, {
       onSuccess: (plan) => {
         const a = plan.instances[0]?.date ?? first.date;
         const b = plan.instances[plan.instances.length - 1]?.date ?? grid.term.end;
-        dispatch({ type: "load", plan, holidays: holidaysOnWeekday(termDates.data?.dates ?? [], plan.weekday, a, b) });
+        dispatch({ type: "load", plan, holidays: skippedDays(plan) ?? holidaysOnWeekday(termDates.data?.dates ?? [], plan.weekday, a, b) });
       },
       onError: explain,
     });
   };
 
   const submit = () => {
+    if (stopAtRefusedDate()) return;
     setError(null);
-    // A-24: no published timetable for the week: the first press asks, the second books
-    if (noTimetable && !ackTimetable) {
-      setAckTimetable(true);
-      // video lane (fix-h-2026-10-18): the second step is the same one primary, now "Yine de rezerve et"; focus stays on
-      // it (a re-render never drops it to <body>) and the warning above says to press it once more
-      window.requestAnimationFrame(() => submitRef.current?.focus());
-      return;
-    }
     if (isSpan) {
       spanM.mutate(undefined, {
         onSuccess: (res) => {
           const created = Array.isArray(res.created) ? (res.created as { status?: unknown }[]) : [];
           if (created.some((b) => b.status === "PENDING")) toast.success(t("wave1.book.requested", { room: room?.name ?? "" }));
           else toast.success(t("reserve.book.doneN", { room: room?.name ?? "", date: fmt.weekday(first.date), n: chosen.length }));
+          dropKept(keep);
           onDone();
           onBooked(first);
         },
@@ -218,6 +268,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
           // 202 PENDING: a request the approvers decide (P1)
           if (b.status === "PENDING") toast.success(t("wave1.book.requested", { room: b.room_name }));
           else toast.success(t("crbs.book.done", { room: b.room_name, date: fmt.weekday(b.date), period: b.period_name ?? "" }));
+          dropKept(keep);
           onDone();
           onBooked(first);
         },
@@ -229,6 +280,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
       onSuccess: (res) => {
         if (res.status === "PENDING") toast.success(t("wave1.book.requestedSeries", { room: room?.name ?? "", n: res.created.length }));
         else toast.success(t("crbs.recur.done", { created: res.created.length, skipped: res.skipped.length }));
+        dropKept(keep);
         onDone();
         onBooked(first);
       },
@@ -248,20 +300,35 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
   };
 
   const busy = single.isPending || recur.isPending || spanM.isPending;
+  const noneLeft = lost.has(first.period_id);
   const periodName = isSpan ? `${p0?.name ?? ""}–${p1?.name ?? ""}` : (p0?.name ?? "");
   const title = `${room?.name ?? ""} · ${periodName}`;
+  const timeRange = p0 && p1 ? `${fmt.time(p0.time_start)}–${fmt.time(p1.time_end)}` : "";
 
   return (
     <>
       <SheetHeader className="px-5 pt-5 pb-3">
-        <SheetTitle className="type-title-3">{title}</SheetTitle>
+        <SheetTitle className="type-title-3 outline-hidden" tabIndex={-1} data-book-title>{title}</SheetTitle>
         <SheetDescription className="type-callout text-label-2">
           {fmt.long(first.date)}
-          {p0 && p1 ? ` · ${fmt.time(p0.time_start)}–${fmt.time(p1.time_end)}` : ""}
+          {timeRange ? ` · ${timeRange}` : ""}
           {room?.capacity ? ` · ${t("crbs.grid.seats", { n: room.capacity })}` : ""}
         </SheetDescription>
       </SheetHeader>
       <div ref={shakeRef} className="t-input flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4">
+        {/* R1 #8: the unpublished-week line is read before anything is typed or pressed; it never becomes a second step.
+            FLT R3 #59: the page banner already says the week has no timetable; the sheet says only what changes here */}
+        {noTimetable ? (
+          <Alert tone="warning" testId="book-no-timetable" live="off">
+            <span data-testid="book-no-timetable-note">{t(asks ? "wave1.grid.noTimetableSheetRequest" : "wave1.grid.noTimetableSheetBook")}</span>
+          </Alert>
+        ) : null}
+        {/* R1 #18 (U-04 kept): an approver may record a period that already started; the sheet says so, like the cell */}
+        {first.past ? (
+          <Alert tone="info" testId="book-started">
+            {t("reserve.book.startedAdmin")}
+          </Alert>
+        ) : null}
         {/* mobile-a fix 7: "Tek seferlik / Her hafta" comes first (it sat below 18 period chips, at y 685 on a phone) */}
         {kinds.length > 1 ? (
           <SegmentedControl<Kind>
@@ -279,9 +346,14 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
         ) : null}
         {/* HX12B-F11 (fix-h-2026-10-18): one control for the period. With a run of free periods the chips below are
             it; the select (CRBS single_form) stays only when the chips cannot show, to move a lone period */}
-        {dayChoices.length > 1 && run.length <= 1 ? (
+        {dayChoices.length > (noneLeft ? 0 : 1) && run.length <= 1 ? (
           <Field label={t("reserve.book.period")} htmlFor="book-period">
             <SelectField id="book-period" value={String(first.period_id)} onChange={(e) => pickPeriod(Number(e.target.value))} data-testid="book-period">
+              {noneLeft ? (
+                <option value={first.period_id} disabled>
+                  {`${p0?.name ?? ""} · ${t("crbs.multi.blocked")}`}
+                </option>
+              ) : null}
               {dayChoices.map((s) => {
                 const p = periods.get(s.period_id);
                 return (
@@ -293,40 +365,48 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
             </SelectField>
           </Field>
         ) : null}
-        {run.length > 1 ? (
-          <fieldset className="flex flex-col gap-2" data-testid="book-periods">
+        {run.length > 1 && !chipsOpen ? (
+          <div className="flex flex-wrap items-center justify-between gap-2" data-testid="book-period-summary">
+            <span className="type-callout text-label-1 tabular-nums">
+              {periodName}
+              {timeRange ? ` · ${timeRange}` : ""}
+            </span>
+            <Button variant="ghost" size="sm" className="pointer-coarse:h-11" aria-expanded={false} aria-controls="book-periods" onClick={() => setChipsOpen(true)} data-testid="book-periods-toggle">
+              <ChevronDown aria-hidden />
+              {t("reserve.book.addPeriods")}
+            </Button>
+          </div>
+        ) : null}
+        {run.length > 1 && chipsOpen ? (
+          <fieldset className="flex flex-col gap-2" id="book-periods" data-testid="book-periods">
             <legend className="mb-1 type-subheadline font-medium text-label-1">{t("reserve.book.periods")}</legend>
-            <div className="flex flex-wrap gap-1.5">
-              {run.map((s, i) => {
+            <ChipToggleGroup
+              className="flex flex-wrap gap-1.5"
+              chipClassName="min-h-11 sm:min-h-0"
+              onToggle={(i) => {
+                setRange((r) => toggleRange(r, i));
+                setError(null); // it may name the selection
+              }}
+              items={run.map((s, i) => {
                 const p = periods.get(s.period_id);
-                return (
-                  <Chip key={s.period_id} size="md" selected={i >= range.lo && i <= range.hi} onSelectedChange={() => setRange((r) => toggleRange(r, i))} className="min-h-11 sm:min-h-0" data-period-id={s.period_id}>
-                    {p?.name}
-                    <span className="font-normal text-label-3 tabular-nums">{p ? fmt.time(p.time_start) : ""}</span>
-                  </Chip>
-                );
+                return {
+                  id: s.period_id,
+                  selected: i >= range.lo && i <= range.hi,
+                  label: (
+                    <>
+                      {p?.name}
+                      <span className="font-normal text-label-3 tabular-nums">{p ? fmt.time(p.time_start) : ""}</span>
+                    </>
+                  ),
+                };
               })}
-            </div>
+            />
             {/* T-R2-16 (R2-A-07): the helper promises what the submit does: a request under approval-first */}
             <p className="type-footnote text-label-3">{t(asks ? "reserve.book.periodsHintRequest" : "reserve.book.periodsHint")}</p>
           </fieldset>
         ) : null}
-        <Field label={t("crbs.book.notes")} htmlFor="book-notes" hint={t("crbs.book.notesHint", { n: 255 - notes.length })}>
-          <Textarea id="book-notes" maxLength={255} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("crbs.book.notesPlaceholder")} />
-        </Field>
-        {canDept ? (
-          <Field label={t("crbs.book.department")} htmlFor="book-dept">
-            <SelectField id="book-dept" value={dept} onChange={(e) => setDept(e.target.value)}>
-              <option value="">{t("crbs.book.departmentMine")}</option>
-              <option value="none">{t("crbs.book.departmentNone")}</option>
-              {(departments.data ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </SelectField>
-          </Field>
-        ) : null}
+        {/* #45 (MOBILE.md M-12, FL-R2-ADM-006): who the booking is for comes before the note about it, so on a phone the
+            picker sits above the keyboard line; the note is the last field before the footer */}
         {canUser ? (
           <Field label={t("crbs.book.user")} htmlFor="book-user" hint={t("crbs.book.userHint")}>
             <SelectField id="book-user" value={user} onChange={(e) => setUser(e.target.value)} data-testid="book-user">
@@ -340,6 +420,23 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
             </SelectField>
           </Field>
         ) : null}
+        {canDept ? (
+          <Field label={t("crbs.book.department")} htmlFor="book-dept">
+            <SelectField id="book-dept" value={dept} onChange={(e) => setDept(e.target.value)}>
+              <option value="">{t("crbs.book.departmentMine")}</option>
+              <option value="none">{t("crbs.book.departmentNone")}</option>
+              {(departments.data ?? []).map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </SelectField>
+          </Field>
+        ) : null}
+        <Field label={t("crbs.book.notes")} htmlFor="book-notes" hint={t("crbs.book.notesHint", { n: 255 - notes.length })}>
+          <Textarea id="book-notes" data-keep={keep} data-keep-place={`${roomName(target.slot.room_id) ?? ""} · ${fmt.short(target.slot.date)}${periods.has(target.slot.period_id) ? ` · ${periods.get(target.slot.period_id)!.name}` : ""}`} maxLength={255} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("crbs.book.notesPlaceholder")} />
+          <NoteBack shown={kept !== null && notes === kept} />
+        </Field>
         {kind === "recurring" ? (
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 type-headline text-label-1">{t("crbs.recur.range")}</legend>
@@ -402,7 +499,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
               <>
                 {/* mobile-a fix 7: the first preview is the footer's primary action; here only "refresh" once a plan exists */}
                 {preview.plan ? (
-                  <Button variant="outline" onClick={runPreview} disabled={previewM.isPending} className="self-start" data-testid="recur-preview-btn" aria-busy={previewM.isPending || undefined}>
+                  <Button variant="outline" onClick={runPreview} busy={previewM.isPending} className="self-start" data-testid="recur-preview-btn">
                     <BusyLabel busy={previewM.isPending} label={t("busy.checking")}>
                     {t("crbs.recur.refresh")}</BusyLabel>
                   </Button>
@@ -411,12 +508,6 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
               </>
             )}
           </fieldset>
-        ) : null}
-        {noTimetable ? (
-          <Alert tone="warning" testId="book-no-timetable" live={ackTimetable ? "assertive" : "polite"} title={t("wave1.grid.noTimetableTitle")}>
-            {t("wave1.grid.noTimetable")}
-            {ackTimetable ? <span className="mt-1 block font-medium" data-testid="book-no-timetable-confirm">{t("wave1.grid.noTimetableConfirm")}</span> : null}
-          </Alert>
         ) : null}
         {asks ? (
           <Alert tone="info" title={t("wave1.book.needsApproval")} testId="book-approval">
@@ -431,6 +522,7 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
           </Alert>
         ) : null}
         {error ? (
+          <div id="book-refused" tabIndex={-1} className="outline-hidden">
           <Alert tone="error" testId="book-error">
             {error}
             {policyRefused ? (
@@ -447,7 +539,16 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
                 </Link>
               </>
             ) : null}
+            {/* the grid's sheet has "Other available rooms" in its footer. The button that opened the sheet is gone with the
+                old list, so the focus goes to the line that says how many rooms there are */}
+            {lost.size && !onOtherRooms ? (
+              <Button variant="outline" size="sm" className="mt-2 flex pointer-coarse:h-11" onClick={() => (onDone(), focusAfter([]))} data-testid="book-back-to-list">
+                <ArrowLeft aria-hidden />
+                {t("reserve.book.backToList")}
+              </Button>
+            ) : null}
           </Alert>
+          </div>
         ) : null}
       </div>
       <SheetFooter className="hairline-t flex-row flex-wrap items-center justify-end gap-2 px-5 py-3">
@@ -462,17 +563,15 @@ function BookForm({ target, fmt, onDone, onBooked, onOtherRooms }: { target: Boo
         </Button>
         {/* mobile-a fix 7: until a weekly series has its preview, the footer's one primary action is "Önizle" */}
         {kind === "recurring" && !isSpan && !preview.plan ? (
-          <Button className="pointer-coarse:h-11" onClick={runPreview} disabled={previewM.isPending} data-testid="recur-preview-btn" aria-busy={previewM.isPending || undefined}>
+          <Button className="pointer-coarse:h-11" onClick={runPreview} busy={previewM.isPending} data-testid="recur-preview-btn">
             <BusyLabel busy={previewM.isPending} label={t("busy.checking")}>
             {t("crbs.recur.preview")}</BusyLabel>
           </Button>
         ) : (
-        /* T-R1-12 (R1-A-16): aria-busy at once, "Gönderiliyor…" / "Kaydediliyor…" while waiting, focus kept */
-        <Button ref={submitRef} className="pointer-coarse:h-11" onClick={submit} {...busyProps(busy, !kinds.length || (kind === "recurring" && !isSpan && (!preview.plan || summary.willCreate === 0)))} data-testid="book-submit">
-          <BusyLabel busy={busy} label={t(asks ? "busy.sending" : "busy.saving")} icon={asks ? <Stamp aria-hidden /> : null}>
-          {noTimetable && ackTimetable
-            ? t("wave1.grid.bookAnyway")
-            : asks
+        /* T-R1-12 (R1-A-16): aria-busy at once, a gerund that names the action while waiting, focus kept */
+        <Button className="pointer-coarse:h-11" onClick={submit} {...busyProps(busy, !kinds.length || noneLeft || (kind === "recurring" && !isSpan && (!preview.plan || summary.willCreate === 0)))} data-testid="book-submit">
+          <BusyLabel busy={busy} label={t(asks ? "reserve.book.busyRequest" : "reserve.book.busyBook")} icon={asks ? <Stamp aria-hidden /> : null}>
+          {asks
             ? isSpan
               ? t("wave1.book.requestN", { n: chosen.length })
               : kind === "single"

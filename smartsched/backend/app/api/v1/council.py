@@ -40,8 +40,9 @@ from app.api.deps import DB, CurrentAccess, Planner, Viewer
 from app.api.v1.imports import locked_409
 from app.core import kvkk_guard, safe_files
 from app.core.config import get_settings
-from app.core.db import get_session_factory
-from app.council import airows, formats, formats_mail, i18n, memory_admin, storage
+from app.core.db import get_session_factory, release
+from app.core.error_texts import refusal
+from app.council import airows, formats, formats_mail, holidays, i18n, memory_admin, storage
 from app.council import text as tx
 from app.council.commit import CommitError, commit
 from app.council.dryrun import dry_run
@@ -62,6 +63,7 @@ from app.schemas.council import (
 )
 from app.schemas.messages import problem
 from app.services import seasons, term_lock
+from app.services.bookings_perms import Access
 from app.workers.queue import get_queue, worker_id
 
 log = logging.getLogger(__name__)
@@ -193,9 +195,11 @@ async def create_job(
             # depth, ICS expansion, image pixels) in the rlimit child, before a job exists (app/council/formats.py)
             fmt = await safe_files.run_isolated(formats.precheck, name, data)
         except RenderError as exc:  # in the uploader's language (T-R1-26: a renamed photo is refused by name)
-            raise HTTPException(400, f"{name}: {i18n.localize(str(exc), lang)}") from exc
+            text = str(exc)
+            raise refusal(400, f"{name}: {i18n.localize(text, lang)}", f"{name}: {i18n.localize(text, 'tr')}") from exc
         except safe_files.UnsafeFileError as exc:
-            raise HTTPException(exc.status, f"{name}: {exc.message}") from exc
+            tr = f"{name}: {i18n.localize(exc.message, 'tr')}"
+            raise refusal(exc.status, f"{name}: {exc.message}", tr) from exc
         try:  # KVKK guard of recording / test stacks (FIX-J E2EA-F01); the except below removes the files
             kvkk_guard.check(data, name)
         except kvkk_guard.KvkkRefused as exc:
@@ -225,7 +229,8 @@ async def create_job(
             try:
                 size = await safe_files.save_upload(f, target, limit)
             except safe_files.UnsafeFileError as exc:
-                raise HTTPException(exc.status, f"{name}: {exc.message}") from exc
+                tr = f"{name}: {i18n.localize(exc.message, 'tr')}"
+                raise refusal(exc.status, f"{name}: {exc.message}", tr) from exc
             yield name, size, target.read_bytes()  # at most `limit` bytes
         if token:
             ext, data, meta = await take(request, user, token)
@@ -241,8 +246,8 @@ async def create_job(
         async for name, size, data in incoming():
             index = len(entries)
             stored = storage.stored_name(index, name)
-            if not size:
-                raise HTTPException(400, f"{name}: empty file")
+            if not size:  # FLT R4 #87: coded, both languages (the frontend shows one sentence per refused file)
+                raise problem(400, "empty_file", f"{name}: dosya boş", f"{name}: the file is empty", filename=name)
             fmt = await admit(name, stored, size, data)
             if fmt != "eml":
                 continue
@@ -291,6 +296,7 @@ async def job_events(job_id: int, db: DB, _: Viewer, lang: str | None = None) ->
     """SSE: ``event: snapshot`` with the full job (as ``GET /council/jobs/{id}``) whenever a step or file
     changes, ``: keep-alive`` comments in between, and ``event: done`` when the job stops running."""
     await _job(db, job_id)
+    await release(db)  # the stream borrows its own connection per look
     factory = get_session_factory()
 
     async def gen() -> Any:
@@ -337,6 +343,9 @@ def _redact(item: dict[str, Any]) -> dict[str, Any]:
             if k in ("id", "kind", "blocking", "decision", "file_index", "reason", "distance", "default", "existing_id")
         }
         out["title"] = "Same person?"
+    if item.get("kind") == "holiday":  # the row's text: the question and its dates only
+        out = {k: v for k, v in out.items() if k in ("id", "kind", "blocking", "decision", "file_index", "state")}
+        out["title"] = "Holiday"
     if item.get("kind") in ("issue", "rule", "rule_text", "file"):
         out["title"] = {"issue": "Finding", "rule": "Rule proposal", "rule_text": "Rule-like texts", "file": "File"}[
             item["kind"]
@@ -344,14 +353,18 @@ def _redact(item: dict[str, Any]) -> dict[str, Any]:
         if item.get("kind") == "rule":
             out["current"] = {k: v for k, v in (item.get("current") or {}).items() if k != "nl_text"}
     if item.get("kind") == "mapping":
-        out["title"] = f"column {item.get('column')} -> {(item.get('current') or {}).get('field') or '(not used)'}?"
+        field, number = (item.get("current") or {}).get("field"), int(item.get("column") or 0) + 1
+        out["title"] = f"Column {number} → {i18n.field_name(field, 'en')}?"
+        out["title_tr"] = f"{number}. sütun → {i18n.field_name(field, 'tr')}?"
     return out
 
 
 async def _review_out(
-    db: DB, job: CouncilJob, *, content: bool = True, lang: str | None = None, **extra: Any
+    db: DB, job: CouncilJob, access: Access, *, content: bool = True, lang: str | None = None, **extra: Any
 ) -> ReviewOut:
     items = await build_items(db, job)
+    if not access.can(holidays.PERMISSION):
+        items = [holidays.permission_note(it) if it["kind"] == "holiday" else it for it in items]
     plan = effective_plan(job.plan or {}, await decisions(db, job.id)) if job.plan else None
     blocking = sum(1 for it in items if it["blocking"] and it["decision"] is None)
     if not content:
@@ -377,11 +390,13 @@ async def get_review(job_id: int, db: DB, _: Viewer, access: CurrentAccess, lang
     """Review items. Sample cell values, rule texts, sources and the names of merge pairs are file content
     (names, notes): they are returned to planning.edit only, like ``/records``; viewers see the items' kinds,
     confidences and decisions."""
-    return await _review_out(db, await _job(db, job_id), content=access.can("planning.edit"), lang=lang)
+    return await _review_out(db, await _job(db, job_id), access, content=access.can("planning.edit"), lang=lang)
 
 
 @router.post("/jobs/{job_id}/review", response_model=ReviewOut)
-async def post_review(job_id: int, body: ReviewIn, db: DB, user: Planner, lang: str | None = None) -> ReviewOut:
+async def post_review(
+    job_id: int, body: ReviewIn, db: DB, user: Planner, access: CurrentAccess, lang: str | None = None
+) -> ReviewOut:
     """Decide items (one ``council.review`` audit event). A mapping or classification change queues the
     deterministic re-read of its files (``rerun_queued``); the job is ``RUNNING`` until it has finished (watch
     ``GET /council/jobs/{id}/events``)."""
@@ -393,9 +408,10 @@ async def post_review(job_id: int, body: ReviewIn, db: DB, user: Planner, lang: 
     return await _review_out(
         db,
         job,
+        access,
         lang=lang,
         saved=res["saved"],
-        errors=res["errors"],
+        errors=[str(i18n.localize(e, _lang(job, lang))) for e in res["errors"]],
         rerun_files=res["rerun_files"],
         rerun_queued=res["rerun_queued"],
     )
@@ -418,7 +434,7 @@ async def _commit_term_code(db: DB, job: CouncilJob, body: CommitIn) -> str | No
 
 
 @router.post("/jobs/{job_id}/commit")
-async def post_commit(job_id: int, body: CommitIn, db: DB, user: Planner) -> dict[str, Any]:
+async def post_commit(job_id: int, body: CommitIn, db: DB, user: Planner, access: CurrentAccess) -> dict[str, Any]:
     """Write the job into a term. ``dry_run`` runs the same importers and writer in a transaction that is
     rolled back and answers the per-entity create / update / unchanged / conflict counts with the row diffs
     (app/council/dryrun.py). A real commit holds the term's write lock (app/services/term_lock.py): while an
@@ -434,6 +450,8 @@ async def post_commit(job_id: int, body: CommitIn, db: DB, user: Planner) -> dic
         user_id=user.id,
         on_conflict=body.on_conflict,
         baseline=body.baseline.model_dump(),
+        add_holidays=access.can(holidays.PERMISSION),
+        confirm_outside_dates=body.confirm_outside_dates,
     )
     try:
         if body.dry_run:

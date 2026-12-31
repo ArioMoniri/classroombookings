@@ -34,16 +34,6 @@ KINDS = (
     "rules",
     "other",
 )
-KIND_LABELS = {
-    "room_list": "room list",
-    "request_list": "course / request list",
-    "exam_list": "exam list",
-    "timetable_grid": "existing timetable grid",
-    "calendar": "calendar / holidays",
-    "staff_list": "staff list",
-    "rules": "preferences / rules",
-    "other": "other",
-}
 MULTI_FIELDS = {"notes"}
 MIN_AXIS = 4
 HEADER_SCAN = 30
@@ -390,7 +380,6 @@ def analyze(rendered: Rendered) -> list[SheetAnalysis]:
 
 __all__ = [
     "KINDS",
-    "KIND_LABELS",
     "ColumnMap",
     "SheetAnalysis",
     "TimeAxis",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import io
 import os
+import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -147,16 +148,6 @@ def stub_solver(monkeypatch):  # type: ignore[no-untyped-def]
 
 
 @pytest.fixture(autouse=True)
-def _fresh_login_limiter():
-    """The in-process login failure limiter (app/core/ratelimit.py) must not leak between tests."""
-    from app.core import ratelimit
-
-    ratelimit.reset()
-    yield
-    ratelimit.reset()
-
-
-@pytest.fixture(autouse=True)
 def _fresh_channel_registry():
     """``app.services.notify_dispatch`` keeps its channels in a process-wide list. ``app.main.lifespan`` (the start-up
     hook, run by tests/test_api_ops_fixes.py) registers the Apprise/web-push adapters there for the life of the
@@ -200,6 +191,10 @@ def _fresh_worker_state():
     qmod.reset_queue()
     with cancel._lock:
         cancel._tokens.clear()
+    # the helper counts tries per user id in the process, and every test's first user has the same id: on a fast host
+    # the tries of the tests before it refused a test's own
+    if (registry := sys.modules.get("app.ai.helper.actions.registry")) is not None:
+        registry.RATE.reset()
 
 
 #: the heaviest tests (each >~15 s on the real workbooks, ~4.5 min together). ``make check`` runs
@@ -220,6 +215,8 @@ SLOW_TESTS = frozenset(
         "tests/test_planner_level_real.py::test_bahar_week3_is_valid_at_planner_level",
         "tests/test_planner_level_real.py::test_bahar_week3_is_deterministic",
         "tests/test_planner_level_real.py::test_final_is_valid_at_planner_level",
+        "tests/test_planner_level_real.py::test_the_planners_rooms_are_reproduced[bahar_w3]",
+        "tests/test_planner_level_real.py::test_the_planners_rooms_are_reproduced[final]",
         "tests/test_planner_level_real.py::test_fix_button_cases_leave_planner_valid_runs",
         "tests/test_planner_level_real.py::test_bahar_term_is_valid_at_planner_level",
     }

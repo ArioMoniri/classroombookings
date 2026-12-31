@@ -56,7 +56,7 @@ function refusalText(e: unknown, t: ReturnType<typeof useI18n>["t"], locale: str
   }
   if (w.code === "department_not_allowed" && !(locale === "tr" ? w.messageTr : null)) return t("calendarExport.reason.department_not_allowed");
   // a coded refusal carries its own sentence (API.md: message_tr first, never the code)
-  if (w.code && (w.messageTr || typeof w.data.message_en === "string")) return locale === "tr" ? (w.messageTr ?? String(w.data.message_en)) : String(w.data.message_en ?? w.message);
+  if (w.code && (w.messageTr || typeof w.data.message_en === "string")) return locale === "tr" ? (w.messageTr ?? w.message) : String(w.data.message_en ?? w.message);
   return t("calendarExport.failed", { message: backendText(e, locale) });
 }
 
@@ -259,7 +259,7 @@ function Flow({ onClose, resume }: { onClose: () => void; resume: PendingPush | 
         {o?.enabled && step === "approve" && choice && channel ? (
           <ApproveStep choice={choice} channel={channel} fields={approvalFields(choice, o.fields)} needsConsent={needsConsent} consent={tick} onConsent={setTick} consentRef={consentRef} locale={locale} />
         ) : null}
-        {step === "done" && result ? <Done result={result} choice={choice} resumed={resumed} since={since} /> : null}
+        {step === "done" && result ? <Done result={result} channels={channels} choice={choice} resumed={resumed} since={since} /> : null}
         {error ? (
           <p role="alert" className="type-footnote text-status-infeasible-fg" data-testid="cal-error">
             {error}
@@ -300,7 +300,16 @@ function doneTitle(result: Result | null, t: ReturnType<typeof useI18n>["t"]): s
   return t("calendarExport.sheetTitle");
 }
 
-function Done({ result, choice, resumed, since }: { result: Result; choice: ScopeChoice | null; resumed: PendingPush | null; since: number }) {
+/** FL-R20-ACA-002: how the calendar stays up to date, naming only what step 2 offered */
+function fileNote(channels: Channel[]) {
+  const link = channels.some((c) => c.kind === "link");
+  const account = channels.some((c) => c.kind === "push");
+  if (link && account) return "calendarExport.done.fileNote";
+  if (link) return "calendarExport.done.fileNoteLink";
+  return account ? "calendarExport.done.fileNoteAccount" : "calendarExport.approve.fileNote";
+}
+
+function Done({ result, channels, choice, resumed, since }: { result: Result; channels: Channel[]; choice: ScopeChoice | null; resumed: PendingPush | null; since: number }) {
   const { t } = useI18n();
   const kind = choice?.kind ?? resumed?.kind ?? "my_classes";
   const departmentId = choice?.departmentId ?? resumed?.departmentId ?? null;
@@ -310,7 +319,7 @@ function Done({ result, choice, resumed, since }: { result: Result; choice: Scop
     return (
       <div className="grid gap-2" data-testid="cal-file-done">
         <p className="type-callout text-label-1">{t("calendarExport.done.fileName", { name: result.name })}</p>
-        <p className="rounded-xl bg-status-warning px-3 py-2 type-footnote text-status-warning-fg">{t("calendarExport.done.fileNote")}</p>
+        <p className="rounded-xl bg-status-warning px-3 py-2 type-footnote text-status-warning-fg" data-testid="cal-file-note">{t(fileNote(channels))}</p>
       </div>
     );
   }

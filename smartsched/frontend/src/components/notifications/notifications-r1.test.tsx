@@ -28,10 +28,10 @@ const prefs = (): NotificationPrefs => ({
     { name: "email", label_tr: "E-posta", label_en: "E-mail", enabled: true, available: true, default_enabled: true },
   ],
   events: [
-    { event: "approval.requested", label_tr: "Onayımı bekleyen yeni oda talepleri", label_en: "New room requests awaiting my approval", channels: { in_app: true, email: true } },
+    { event: "approval.requested", label_tr: "Onayımı bekleyen yeni derslik talepleri", label_en: "New room requests awaiting my approval", channels: { in_app: true, email: true } },
     { event: "approval.approved", label_tr: "Talebim onaylandı", label_en: "My request was approved", channels: { in_app: true, email: true } },
     { event: "booking.created", label_tr: "Rezervasyon oluşturuldu", label_en: "Booking created", channels: { in_app: true, email: false } },
-    { event: "room_owner.booking", label_tr: "Sorumlu olduğum odaya rezervasyon yapıldı", label_en: "A room I look after was booked", channels: { in_app: true, email: true } },
+    { event: "room_owner.booking", label_tr: "Sorumlu olduğum dersliğe rezervasyon yapıldı", label_en: "A room I look after was booked", channels: { in_app: true, email: true } },
     { event: "timetable.published", label_tr: "Program yayınlandı", label_en: "Timetable published", channels: { in_app: true, email: true } },
   ],
 });
@@ -97,8 +97,8 @@ describe("Profil › Bildirimler on a phone (T-R1-05)", () => {
     expect(await screen.findByText("Talebim onaylandı")).toBeInTheDocument();
     expect(document.querySelector("table")).toBeNull();
     expect(screen.getByTestId("prefs-cards-approvals")).toBeInTheDocument();
-    expect(screen.queryByText("Onayımı bekleyen yeni oda talepleri")).toBeNull();
-    expect(screen.queryByText("Sorumlu olduğum odaya rezervasyon yapıldı")).toBeNull();
+    expect(screen.queryByText("Onayımı bekleyen yeni derslik talepleri")).toBeNull();
+    expect(screen.queryByText("Sorumlu olduğum dersliğe rezervasyon yapıldı")).toBeNull();
     // the switches sit in 44 px label rows: the label is the row's tap target
     const row = screen.getByTestId("pref-approval.approved-email").closest("li")!;
     expect(row).toHaveClass("min-h-11");
@@ -108,9 +108,9 @@ describe("Profil › Bildirimler on a phone (T-R1-05)", () => {
   it("an approver keeps the approver and room-owner rows", async () => {
     stubFetch(APPROVER);
     wrap(<NotificationPreferencesPanel />);
-    expect(await screen.findByText("Onayımı bekleyen yeni oda talepleri")).toBeInTheDocument();
+    expect(await screen.findByText("Onayımı bekleyen yeni derslik talepleri")).toBeInTheDocument();
     // the bookings group is closed on a phone: the row is in the tree, inside its <details>
-    expect(screen.getByText("Sorumlu olduğum odaya rezervasyon yapıldı")).toBeInTheDocument();
+    expect(screen.getByText("Sorumlu olduğum dersliğe rezervasyon yapıldı")).toBeInTheDocument();
   });
 });
 
@@ -131,7 +131,7 @@ describe("the bell below md (T-R1-04)", () => {
     wrap(<NotificationBell />);
     const bell = screen.getByTestId("notification-bell");
     await waitFor(() => expect(screen.getByTestId("notification-count")).toHaveTextContent("1"));
-    expect(screen.getByTestId("notification-count")).toHaveClass("text-[11px]");
+    expect(screen.getByTestId("notification-count")).toHaveClass("text-[min(0.6875rem,13px)]");
     await userEvent.click(bell);
     const panel = await screen.findByTestId("notification-panel");
     expect(panel).toHaveAttribute("data-variant", "sheet");
@@ -151,5 +151,26 @@ describe("the bell below md (T-R1-04)", () => {
     const panel = await screen.findByTestId("notification-panel");
     expect(panel).toHaveAttribute("data-slot", "popover-content");
     expect(within(panel).getByTestId("notification-1")).toHaveClass("min-h-11");
+  });
+});
+
+describe("the panel by keyboard (FL-R19-ACA-003)", () => {
+  it("the arrows, Home and End walk the rows", async () => {
+    mockMedia([]);
+    stubFetch(TEACHER);
+    wrap(<NotificationBell />);
+    (await screen.findByTestId("notification-bell")).focus();
+    await userEvent.keyboard("{Enter}");
+    const first = await screen.findByTestId("notification-1");
+    const second = screen.getByTestId("notification-2");
+    (await screen.findByTestId("notifications-read-all")).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(first).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(second).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(first).toHaveFocus();
+    await userEvent.keyboard("{End}{ArrowUp}");
+    expect(first).toHaveFocus();
   });
 });

@@ -2,7 +2,7 @@
 /**
  * "Tercih ekle" (P19-T2, F-05 S03; owner: academicians add their own wishes, coordinators moderate them, nothing
  * is ever applied by itself): a side sheet on desktop and a bottom sheet on phones. Pick the classes you teach,
- * the kind (oda / bina / zaman aralığı) and its fields, an optional note. Rooms come from a searchable picker
+ * the kind (derslik / bina / zaman aralığı) and its fields, an optional note. Rooms come from a searchable picker
  * grouped by building with the capacity (`GET /moderation/me/rooms`); a typed code is still accepted. Before
  * sending, the server previews the wish (`?dry_run=1`, debounced, same body): the summary shows its own
  * `items[].text` and `effective` (a local sentence only while it loads) and a refusal reads like the real one.
@@ -11,7 +11,7 @@
  * department's request).
  */
 import { CheckCircle2, Search } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 import { BusyGlyph, busyProps } from "@/components/ui/busy-label";
@@ -27,11 +27,12 @@ import type { Matching } from "@/lib/api/moderation";
 import { useSubmitWish, useWishPreview, useWishRooms, wishError, WISH_KINDS, type SubmitOut, type WishIn, type WishKind } from "@/lib/api/teacher-preferences";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import { PERIODS, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { pairText, requestedText } from "./moderation-model";
 import { usePhone } from "./use-media";
-import { MAX_ROOMS, NOTE_MAX, buildingCode, classLabel, classOrder, buildingOf, buildingsOf, emptyWish, fixedClasses, formIssues, groupRooms, isKnownError, listedRoom, previewBody, roomCode, wishBody, wishSentence, type FormIssue, type WishForm } from "./wish-model";
+import { MAX_ROOMS, NOTE_MAX, buildingCode, classLabel, classOrder, buildingOf, buildingsOf, emptyWish, fitsJoint, fixedClasses, formIssues, groupRooms, isKnownError, jointClasses, listedRoom, previewBody, roomCode, wishBody, wishSentence, type FormIssue, type WishForm } from "./wish-model";
 
 /** 44 px rows and controls on touch (MOBILE.md M-02) */
 const ROW = "flex min-h-11 items-start gap-3 rounded-md px-2 py-2 md:min-h-9 md:py-1.5 hover:bg-fill-3";
@@ -51,7 +52,13 @@ function useDebounced<T>(value: T, ms: number): T {
 /** focus a node the moment it mounts (a callback ref: no effect, no timer) */
 const focusOnMount = (el: HTMLElement | null) => el?.focus({ preventScroll: false });
 
-/** a refusal as the sheet reads it: our own sentence for a known code, plus the server's when it says more */
+/** "This preference was already sent…" and "this preference was already sent" are the same sentence (FLT R5 #118) */
+export function sameSentence(a: string, b: string, lang: "tr" | "en"): boolean {
+  const fold = (s: string) => s.toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en").replace(/[\s.,;:!?…'"“”‘’()]+/g, " ").trim();
+  return fold(a) === fold(b);
+}
+
+/** a refusal as the sheet reads it: our own sentence for a known code, plus the server's only when it says more */
 function useRefusalText() {
   const { t, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
@@ -60,23 +67,24 @@ function useRefusalText() {
     if (!err) return { code: "generic", text: t("moderation.wish.err.generic"), detail: e instanceof Error ? e.message : null };
     const own = isKnownError(err.code) ? t(`moderation.wish.err.${err.code}` as MessageKey) : t("moderation.wish.err.generic");
     const server = (lang === "tr" ? err.message_tr : err.message) || null;
-    return { code: err.code, text: own, detail: server && server !== own ? server : null };
+    // the server's text is a detail only when it adds something: never a case / punctuation variant of our own sentence
+    return { code: err.code, text: own, detail: server && !sameSentence(server, own, lang) ? server : null };
   };
 }
 
-export function WishSheet({ open, onOpenChange, classes, initial }: { open: boolean; onOpenChange: (v: boolean) => void; classes: readonly Matching[]; initial: readonly number[] }) {
+export function WishSheet({ open, onOpenChange, classes, initial, department = false }: { open: boolean; onOpenChange: (v: boolean) => void; classes: readonly Matching[]; initial: readonly number[]; /** a secretary proposes for the department's classes */ department?: boolean }) {
   const phone = usePhone();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={phone ? "bottom" : "right"} className="gap-4 overflow-y-auto p-5 sm:max-w-lg md:p-6" data-testid="wish-sheet" data-variant={phone ? "sheet" : "side"}>
         {/* a fresh form each time the sheet opens on a row (the row's class preselected) */}
-        {open ? <WishFormBody key={initial.join(",")} classes={classes} initial={initial} onClose={() => onOpenChange(false)} /> : null}
+        {open ? <WishFormBody key={initial.join(",")} classes={classes} initial={initial} department={department} onClose={() => onOpenChange(false)} /> : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function WishFormBody({ classes, initial, onClose }: { classes: readonly Matching[]; initial: readonly number[]; onClose: () => void }) {
+function WishFormBody({ classes, initial, department, onClose }: { classes: readonly Matching[]; initial: readonly number[]; department: boolean; onClose: () => void }) {
   const { t, locale, n } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const [form, setForm] = useState<WishForm>(() => emptyWish(initial));
@@ -87,6 +95,8 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
   const submit = useSubmitWish();
   const refusal = useRefusalText();
   const ids = useId();
+  // FLT R5 #115: a refused send moves the focus to the refusal (the send button kept it while busy; the alert is the answer)
+  const errorRef = useRef<HTMLDivElement>(null);
   // the bookable rooms a wish may name (403 not_linked or any error: the typed-code path stays)
   const rooms = useWishRooms();
   const roomList = useMemo(() => rooms.data?.items ?? [], [rooms.data]);
@@ -104,6 +114,7 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
     setForm((f) => ({ ...f, ...patch }));
   };
   const selected = classes.filter((m) => form.requestIds.includes(m.request_id));
+  const joint = jointClasses(selected);
   const labels = classOrder(selected.map((m) => classLabel(m.label)));
   const fixed = fixedClasses(classes, form.requestIds);
   const allFixed = selected.length > 0 && fixed.length === selected.length;
@@ -132,13 +143,18 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
   const body = selected.length && !localBlock ? previewBody(form) : null;
   const bodyKey = body ? JSON.stringify(body) : null;
   const askedKey = useDebounced(bodyKey, PREVIEW_MS);
-  const preview = useWishPreview(askedKey ? (JSON.parse(askedKey) as WishIn) : null);
   const current = askedKey !== null && askedKey === bodyKey;
+  // #140: only the form on screen is asked about: never a sent wish (behind the receipt, or in the moment "Bir tercih
+  // daha" clears the form), whose dry run is a refusal by then
+  const preview = useWishPreview(current && !sent ? (JSON.parse(askedKey) as WishIn) : null);
   const server = current && preview.data ? preview.data : null;
   const previewRefusal = current && preview.isError ? refusal(preview.error) : null;
   // the send waits for a preview that would refuse it (the preview's own words say why, above)
   const blocked = localBlock ?? (previewRefusal ? t("moderation.wish.blockedPreview") : null);
 
+  // the note's own error stands under the note (round 16: it was one screen away, behind the footer)
+  const noteLong = tried && issues.includes("noteLong");
+  const listed = issues.filter((i) => i !== "noteLong");
   const issueText = (i: FormIssue) => t(`moderation.wish.issue.${i}` as MessageKey, { n: i === "tooManyRooms" ? MAX_ROOMS : NOTE_MAX });
 
   const send = async () => {
@@ -151,6 +167,7 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
       toast.success(t("moderation.wish.sentToast"));
     } catch (e) {
       setServerError(refusal(e));
+      focusWhenSettled(() => errorRef.current);
     }
   };
 
@@ -202,7 +219,7 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
           <span className="min-w-0 flex-1">{t("moderation.wish.classes")}</span>
           <span className="type-footnote font-normal text-label-2">{t("moderation.wish.classesCount", { n: n(selected.length) })}</span>
         </legend>
-        <p id={`${ids}-classes-hint`} className="type-footnote text-label-2">{t("moderation.wish.classesHint")}</p>
+        <p id={`${ids}-classes-hint`} className="type-footnote text-label-2">{t(department ? "moderation.wish.classesHintDept" : "moderation.wish.classesHint")}</p>
         <div className="flex flex-wrap gap-2 py-1">
           <Button type="button" size="sm" variant="outline" className="max-md:h-11" onClick={() => set({ requestIds: classes.map((m) => m.request_id) })}>{t("moderation.wish.selectAll")}</Button>
           {form.requestIds.length ? <Button type="button" size="sm" variant="ghost" className="max-md:h-11" onClick={() => set({ requestIds: [] })}>{t("moderation.wish.clear")}</Button> : null}
@@ -251,7 +268,7 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
         <div className="flex flex-col gap-1.5" data-testid="wish-rooms">
           <label htmlFor={`${ids}-room-q`} className="type-headline">{t("moderation.wish.rooms", { n: MAX_ROOMS })}</label>
           {roomCount ? (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("moderation.wish.roomsPicked", { n: n(roomCount) })} data-testid="wish-rooms-picked">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("moderation.wish.roomsPicked", { n: roomCount })} data-testid="wish-rooms-picked">
               {form.roomIds.map((id, i) => (
                 <Chip key={id} size="sm" className="pointer-coarse:h-9" removeLabel={t("moderation.wish.removeRoom", { room: roomNames[i] ?? "" })} onRemove={() => set({ roomIds: form.roomIds.filter((x) => x !== id) })}>
                   {roomNames[i]}
@@ -264,6 +281,11 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
               ))}
             </div>
           ) : null}
+          {joint.map((j) => (
+            <p key={j.label} className="type-footnote text-label-2" data-testid="wish-joint">
+              {t(j.complete ? "moderation.wish.joint" : "moderation.wish.jointAtLeast", { label: j.label, n: n(j.students) })}
+            </p>
+          ))}
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-label-3" aria-hidden />
             <Input id={`${ids}-room-q`} type="search" value={roomQ} onChange={(e) => setRoomQ(e.target.value)} onKeyDown={(e) => {
@@ -291,13 +313,14 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
                 return (
                   <section key={g.building} aria-labelledby={head} data-testid="wish-room-group" data-building={g.building}>
                     <h4 id={head} className="px-2 pt-1.5 pb-0.5 type-footnote font-semibold text-label-2">
-                      {t("moderation.wish.roomGroup", { name: g.name || t("moderation.wish.building", { b: g.building }), n: n(g.rooms.length) })}
+                      {t("moderation.wish.roomGroup", { name: g.name || t("moderation.wish.building", { b: g.building }), n: g.rooms.length })}
                     </h4>
                     <ul className="flex flex-col">
                       {g.rooms.map((r) => {
                         const id = `${ids}-r${r.id}`;
                         const on = form.roomIds.includes(r.id);
                         const full = !on && roomCount >= MAX_ROOMS;
+                        const fits = fitsJoint(r.capacity, joint);
                         return (
                           <li key={r.id}>
                             <label htmlFor={id} className={cn(ROW, "items-center", full && "opacity-60")} data-testid="wish-room" data-code={r.code}>
@@ -306,7 +329,16 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
                                 {r.name || r.code}
                                 {r.tags.length ? <span className="ml-1.5 type-caption text-label-3">{r.tags.join(" · ")}</span> : null}
                               </span>
-                              {r.capacity ? <span className="shrink-0 type-footnote text-label-2 tnum">{t("moderation.wish.seats", { n: n(r.capacity) })}</span> : null}
+                              {r.capacity ? (
+                                <span className="shrink-0 text-right type-footnote text-label-2 tnum">
+                                  {t("moderation.wish.seats", { n: n(r.capacity) })}
+                                  {fits === null ? null : (
+                                    <span className={cn("block", fits ? "text-status-feasible-fg" : "text-status-warning-fg")} data-testid="wish-room-fit" data-fits={fits}>
+                                      {t(fits ? "moderation.wish.jointFits" : "moderation.wish.jointTooSmall")}
+                                    </span>
+                                  )}
+                                </span>
+                              ) : null}
                             </label>
                           </li>
                         );
@@ -397,7 +429,8 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
       {/* 4 · note */}
       <div className="flex flex-col gap-1">
         <label htmlFor={`${ids}-note`} className="type-headline">{t("moderation.wish.note")}</label>
-        <Textarea id={`${ids}-note`} rows={2} value={form.note} maxLength={NOTE_MAX + 50} onChange={(e) => set({ note: e.target.value })} placeholder={t("moderation.wish.notePh")} aria-describedby={`${ids}-note-count`} data-testid="wish-note" />
+        <Textarea id={`${ids}-note`} rows={2} value={form.note} maxLength={NOTE_MAX + 50} onChange={(e) => set({ note: e.target.value })} placeholder={t("moderation.wish.notePh")} aria-invalid={noteLong || undefined} aria-describedby={noteLong ? `${ids}-note-error ${ids}-note-count` : `${ids}-note-count`} data-testid="wish-note" />
+        {noteLong ? <p id={`${ids}-note-error`} role="alert" className="type-footnote text-status-infeasible-fg" data-testid="wish-note-error">{issueText("noteLong")}</p> : null}
         <span id={`${ids}-note-count`} className={cn("self-end type-caption", form.note.trim().length > NOTE_MAX ? "text-status-infeasible-fg" : "text-label-3")}>{t("moderation.wish.noteCount", { n: n(form.note.trim().length), max: n(NOTE_MAX) })}</span>
       </div>
 
@@ -438,28 +471,31 @@ function WishFormBody({ classes, initial, onClose }: { classes: readonly Matchin
         )}
       </section>
 
-      {tried && issues.length ? (
+      {tried && listed.length ? (
         <Alert tone="error" data-testid="wish-issues">
           <ul className="flex flex-col">
-            {issues.map((i) => <li key={i}>{issueText(i)}</li>)}
+            {listed.map((i) => <li key={i}>{issueText(i)}</li>)}
           </ul>
         </Alert>
       ) : null}
       {serverError ? (
-        <Alert tone={serverError.code === "fixed_by_department" || serverError.code === "already_requested" ? "warning" : "error"} live="assertive" data-testid="wish-error" >
-          <span data-code={serverError.code}>{serverError.text}</span>
-          {serverError.detail ? <span className="block type-footnote opacity-90">{serverError.detail}</span> : null}
-        </Alert>
+        <div ref={errorRef} tabIndex={-1} className="rounded-lg outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" data-testid="wish-error">
+          <Alert tone={serverError.code === "fixed_by_department" || serverError.code === "already_requested" ? "warning" : "error"} live="assertive">
+            <span data-code={serverError.code}>{serverError.text}</span>
+            {serverError.detail ? <span className="block type-footnote opacity-90">{serverError.detail}</span> : null}
+          </Alert>
+        </div>
       ) : null}
 
-      {/* the actions stay in reach while the form scrolls: a fade into the sheet's material, edge to edge */}
-      <SheetFooter className="sticky -bottom-5 -mx-5 -mb-5 flex-col-reverse gap-2 bg-linear-to-t from-(--mat-thick-solid) from-70% to-transparent px-5 pt-6 pb-5 sm:flex-row sm:justify-end md:-bottom-6 md:-mx-6 md:-mb-6 md:px-6 md:pb-6 max-md:[&_button]:h-11 max-md:[&_button]:w-full">
+      {/* the actions stay in reach while the form scrolls: a fade into the sheet's material, edge to edge; one row on phones
+          too (GLISSE-6: two stacked buttons covered half of the room search) */}
+      <SheetFooter className="sticky -bottom-5 -mx-5 -mb-5 flex-row flex-wrap gap-2 bg-linear-to-t from-(--mat-thick-solid) from-85% to-transparent px-5 pt-6 pb-5 sm:flex-nowrap sm:justify-end md:-bottom-6 md:-mx-6 md:-mb-6 md:px-6 md:pb-6 max-md:[&_button]:h-11 max-sm:[&_button]:flex-1">
         <Button type="button" variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
         <Button type="submit" {...busyProps(submit.isPending, !!blocked)} aria-describedby={blocked ? `${ids}-blocked` : undefined} data-testid="wish-submit">
           {submit.isPending ? t("busy.sending") : t("moderation.wish.submit")}
         </Button>
         {blocked ? (
-          <p id={`${ids}-blocked`} className="type-footnote text-label-2 sm:order-first sm:mr-auto sm:self-center" data-testid="wish-blocked">
+          <p id={`${ids}-blocked`} className="order-first basis-full type-footnote text-label-2 sm:mr-auto sm:basis-auto sm:self-center" data-testid="wish-blocked">
             {blocked}
           </p>
         ) : null}

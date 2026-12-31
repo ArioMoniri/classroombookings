@@ -79,7 +79,7 @@ export function SignInPage({ org, params, invite, lastMethodLocal: lastLocalCook
     <SignInShell logoUrl={org?.logo_url} kvkkUrl={org?.kvkk_notice_url ?? null} testId="signin-page" hero>
       <Notices org={org} params={params} error={error} invite={invite} base={base} offline={doors.offline} />
       <h1 id="signin-title" className="type-large-title text-label-1">
-        {t("signin.title")}
+        {t(localInvite ? "signin.invite.title" : "signin.title")}
       </h1>
       <p className="mt-1.5 type-callout text-label-2" data-testid="signin-subtitle">
         {orgName ? t("signin.subtitle", { org: orgName }) : t("signin.subtitleNoOrg")}
@@ -89,6 +89,13 @@ export function SignInPage({ org, params, invite, lastMethodLocal: lastLocalCook
         <div className="mt-7 flex flex-col gap-2" data-testid="signin-local-invite">
           {/* AUX-05: SetPasswordForm brings its own title "Parolanızı belirleyin" and the account line */}
           <LocalInviteAccept token={invite.token} org={orgName} next={params.next} />
+          {/* #294: one form on this page; the sign-in form is one link away */}
+          <p className="mt-2 type-footnote text-label-2">
+            {t("signin.invite.haveAccount")}{" "}
+            <Link href="/login" className="inline-flex items-center font-medium text-tint-text underline-offset-2 hover:underline pointer-coarse:min-h-11" data-testid="signin-invite-login">
+              {t("signin.title")}
+            </Link>
+          </p>
         </div>
       ) : multi ? (
         <div className="mt-7 min-[600px]:[@media(max-height:960px)]:mt-5">
@@ -150,9 +157,9 @@ export function SignInPage({ org, params, invite, lastMethodLocal: lastLocalCook
             ) : null}
           </AnimatePresence>
         </div>
-      ) : formPrimary ? (
+      ) : formPrimary && !localInvite ? (
         <div className="mt-7 min-[600px]:[@media(max-height:960px)]:mt-5" id="signin-door2">
-          <LocalSignInForm next={params.next} primary resetLink={doors.resetLink} lastMethodLocal={false} autoFocus={fine && !error && !localInvite && !params.mfa} footnote={doors.offline || localInvite ? undefined : t("signin.local.noAccount")} passkeySignIn={passkeySignIn && !localInvite} lastMethodPasskey={lastMethodPasskey} />
+          <LocalSignInForm next={params.next} primary resetLink={doors.resetLink} lastMethodLocal={false} autoFocus={fine && !error && !params.mfa} footnote={doors.offline ? undefined : t("signin.local.noAccount")} passkeySignIn={passkeySignIn} lastMethodPasskey={lastMethodPasskey} />
         </div>
       ) : null}
     </SignInShell>
@@ -180,7 +187,7 @@ function NoticeAction({ href, children, testId }: { href: string; children: Reac
 }
 
 function Notices({ org, params, error, invite, base, offline }: { org: SignInPageProps["org"]; params: SignInParams; error: SsoErrorCode | null; invite: InviteState; base: string | null; offline: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const orgName = org?.name?.trim() || null;
   const items: ReactNode[] = [];
 
@@ -239,7 +246,7 @@ function Notices({ org, params, error, invite, base, offline }: { org: SignInPag
   if (invite?.state === "valid") {
     items.push(
       <Alert key="invite" tone="info" icon={<Mail />} title={invite.inviter ? t("signin.invite.banner", { inviter: invite.inviter }) : t("signin.invite.bannerNoInviter")} data-testid="signin-invite">
-        {invite.role ? t("signin.invite.details", { role: invite.role, masked: invite.masked ?? "—", n: invite.daysLeft }) : t("signin.invite.detailsNoRole", { masked: invite.masked ?? "—", n: invite.daysLeft })}
+        {invite.role ? t("signin.invite.details", { role: invite.roleLabel?.[locale] || invite.role, masked: invite.masked ?? "—", n: invite.daysLeft }) : t("signin.invite.detailsNoRole", { masked: invite.masked ?? "—", n: invite.daysLeft })}
       </Alert>,
     );
   }

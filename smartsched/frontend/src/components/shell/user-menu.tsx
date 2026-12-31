@@ -1,14 +1,11 @@
 "use client";
 
-import { clearHelperFileSession } from "@/components/helper/file-session";
-import { useQueryClient } from "@tanstack/react-query";
-import { Keyboard, LogOut, UserRound } from "lucide-react";
+import { Keyboard, Languages, LogOut, Monitor, SlidersHorizontal, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAppVersion } from "@/lib/api/crbs";
-import { api } from "@/lib/api/endpoints";
 import { useMeFull } from "@/lib/api/shell-extra";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
@@ -18,7 +15,10 @@ import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
 import { HelpMenuGroup } from "@/components/welcome";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useNextLanguage } from "./account-locale-toggle";
 import { AskHelperMenuItem } from "./ask-helper";
+import { useCycleTheme } from "./theme-toggle";
+import { useSignOut } from "./use-sign-out";
 
 export function initials(name: string | null | undefined, email: string): string {
   const src = name?.trim() || email;
@@ -34,7 +34,8 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
   const me = useMeFull();
   const { t } = useI18n();
   const router = useRouter();
-  const qc = useQueryClient();
+  const cycleTheme = useCycleTheme();
+  const language = useNextLanguage();
   const setShortcutsOpen = useUiStore((s) => s.setShortcutsOpen);
   const hydrated = useHydrated();
   const user = hydrated ? me.data : undefined;
@@ -42,14 +43,7 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
   const touch = useMediaQuery(COARSE_POINTER);
   // CRBS layout footer: the running version (backend GET /health), so a bug report can name it
   const version = useAppVersion();
-  const logout = async () => {
-    // KVKK (HB-23 review, condition 10): the helper's file hand-over and stages go before the session does
-    await clearHelperFileSession().catch(() => undefined);
-    await api.auth.logout();
-    qc.clear();
-    router.push("/login?reason=signed_out"); // "Çıkış yaptınız." (sign-in.md §6.2)
-    router.refresh();
-  };
+  const logout = useSignOut();
   const trigger = (
     <Button
       variant="ghost"
@@ -95,16 +89,27 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          {/* ia-simplify §3.1: Ayarlar left the sidebar; the person's own settings (Genel, Görünüm) are "Tercihler" here */}
+          <DropdownMenuItem onClick={() => router.push("/settings")} data-testid="user-menu-prefs">
+            <SlidersHorizontal /> {t("nav.prefs")}
+          </DropdownMenuItem>
           {/* CRBS header "Display name" -> profile/edit: names, e-mail, language, password (UI gap audit #1) */}
           <DropdownMenuItem onClick={() => router.push("/profile")} data-testid="user-menu-profile">
             <UserRound /> {t("crbs.nav.profile")}
           </DropdownMenuItem>
-          {/* Ayarlar is a sidebar entry ("g s"); the menu keeps what is about the person only */}
+          {/* the menu keeps what is about the person only; "g s" opens Kurulum */}
           {touch ? null : (
             <DropdownMenuItem onClick={() => setShortcutsOpen(true)} data-testid="user-menu-shortcuts">
               <Keyboard /> {t("shortcuts.title")}
             </DropdownMenuItem>
           )}
+          {/* FL-R19-NAI-001: theme and language have no key of their own any more */}
+          <DropdownMenuItem onClick={cycleTheme} data-testid="user-menu-theme">
+            <Monitor /> {t("palette.toggleTheme")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={language.change} data-testid="user-menu-language">
+            <Languages /> <span className="min-w-0 flex-1 truncate">{t("palette.toggleLang")}</span> <span className="text-label-3">{language.name}</span>
+          </DropdownMenuItem>
         </DropdownMenuGroup>
         {/* WG-06: Yardım (Turu yeniden başlat, Başlarken listesi, Yenilikler); HX-03: "Yardımcıya sor" first */}
         {/* "Yenilikler" is the header's own button (with the unread dot), so the menu does not list it twice */}

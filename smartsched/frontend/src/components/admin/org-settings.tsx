@@ -6,7 +6,7 @@
  * languages and translation overrides; what's new.
  */
 import { ImageUp, Plus, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
@@ -24,8 +24,10 @@ import { Alert, FieldRow, Loading, PageTitle, SectionTitle, SelectField } from "
 import { useErrorToast } from "./admin-gate";
 import { WhatsNewPanel } from "./whats-new";
 import { BookingApprovalFields } from "@/components/settings/booking-approval";
+import { markLanded } from "@/components/settings/settings-landing";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 import { focusAfter } from "@/components/bookings/focus-after";
+import { useReduce } from "@/lib/motion";
 
 const KEYS = [["crbs", "org-settings"], ["crbs", "org-public"], ["crbs", "context"], ["crbs", "grid"], ["crbs", "roles"]];
 const TIMEZONES = ["Europe/Istanbul", "Europe/London", "Europe/Berlin", "UTC", "Asia/Baku", "Asia/Dubai", "America/New_York"];
@@ -38,9 +40,45 @@ function shownLanguages(list: readonly string[] | null | undefined): Locale[] {
   return out.length ? out : [...LOCALES];
 }
 
+/**
+ * FLT R4 #99 (#41's deep link): the cards render after the settings query resolves, so the browser's own hash jump
+ * fired on an empty page and `/admin/settings#approval-mode` landed at scrollY 0 with focus on <body>. Once the
+ * form is on the page, the element the hash names (`#general`, `#approval-mode`, `#org-login`, …) is scrolled under
+ * the sticky header (`scroll-mt-16` on the cards) and takes focus; reduced motion → no smooth scroll.
+ * Returns the element it landed on, or null.
+ */
+export function landOnHash(reduced: boolean, hash: string = typeof window === "undefined" ? "" : window.location.hash): HTMLElement | null {
+  const id = decodeURIComponent(hash.replace(/^#/, ""));
+  if (!id) return null;
+  const el = document.getElementById(id);
+  if (!el) return null;
+  if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+  el.classList.add("outline-hidden");
+  if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+  el.focus({ preventScroll: true });
+  markLanded(el);
+  return el;
+}
+
 export function OrgSettingsView() {
   const { t } = useI18n();
   const q = useOrgSettings();
+  const reduced = useReduce();
+  const loaded = Boolean(q.data);
+  const landed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!loaded) return;
+    // once per hash (a save re-keys the form; the person's scroll position is not taken back), and again when the
+    // Kurulum search changes the hash on an already open page
+    const land = () => {
+      const hash = window.location.hash;
+      if (!hash || landed.current === hash) return;
+      if (landOnHash(reduced, hash)) landed.current = hash;
+    };
+    land();
+    window.addEventListener("hashchange", land);
+    return () => window.removeEventListener("hashchange", land);
+  }, [loaded, reduced]);
   if (q.isLoading) return <Loading />;
   if (!q.data) return <Alert tone="error">{bookingErrorMessage(crbsError(q.error), t)}</Alert>;
   return <OrgForm key={JSON.stringify(q.data)} data={q.data} />;
@@ -80,12 +118,16 @@ function OrgForm({ data }: { data: OrgSettings & { grid_highlight?: boolean } })
       {/* T-R1-12 (lane B2 ask): the save capsule unmounts after a save, so focus is moved here first, never to <body> */}
       <section aria-labelledby="org-org" id="org-form-top" tabIndex={-1} className="outline-hidden" data-focus-fallback>
         <SectionTitle id="org-org">{t("crbs.org.organisation")}</SectionTitle>
-        <Card className="gap-0 px-4 py-1">
+        {/* FLT R2 #42: the old /settings?tab=general redirects to #general (settings-redirects.ts) */}
+        <Card id="general" className="gap-0 px-4 py-1 scroll-mt-16">
           <FieldRow label={t("crbs.org.name")} htmlFor="org-name">
             <Input id="org-name" className="w-72" maxLength={255} value={v.name ?? ""} onChange={(e) => set("name", e.target.value)} data-testid="org-name" />
           </FieldRow>
           <FieldRow label={t("crbs.org.website")} hint={t("crbs.org.websiteHint")} htmlFor="org-web" className="hairline-t">
             <Input id="org-web" type="url" className="w-72" placeholder="https://" value={v.website ?? ""} onChange={(e) => set("website", e.target.value)} />
+          </FieldRow>
+          <FieldRow label={t("crbs.org.noticeUrl")} hint={t("crbs.org.noticeUrlHint")} htmlFor="org-notice-url" className="hairline-t">
+            <Input id="org-notice-url" type="url" className="w-72" placeholder="https://" maxLength={1024} value={v.kvkk_notice_url ?? ""} onChange={(e) => set("kvkk_notice_url", e.target.value)} />
           </FieldRow>
           <FieldRow label={t("crbs.org.logo")} hint={t("crbs.org.logoHint")} className="hairline-t">
             {/* eslint-disable-next-line @next/next/no-img-element -- uploaded by an administrator, served by the backend */}
@@ -251,7 +293,7 @@ function OrgForm({ data }: { data: OrgSettings & { grid_highlight?: boolean } })
       {error ? <Alert tone="error">{error}</Alert> : null}
       {/* phones: the capsule sits above the tab bar (--shell-bottom-h = bar + safe area, globals.css), not behind "Diğer" */}
       {dirty ? (
-        <div className="glass-chrome fixed bottom-[calc(var(--shell-bottom-h,0px)+max(1rem,env(safe-area-inset-bottom)))] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full py-1.5 pr-1.5 pl-4" role="region" aria-label={t("crbs.org.unsaved")} data-testid="org-unsaved">
+        <div className="glass-chrome max-lg:[--mat-chrome-filter:none] max-lg:[--mat-chrome:var(--mat-chrome-solid)] fixed bottom-[calc(var(--shell-bottom-h,0px)+max(1rem,env(safe-area-inset-bottom)))] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full py-1.5 pr-1.5 pl-4" role="region" aria-label={t("crbs.org.unsaved")} data-testid="org-unsaved">
           <span className="type-callout text-label-1">{t("crbs.org.unsaved")}</span>
           <Button variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={() => setD({})}>
             {t("crbs.common.cancel")}
@@ -259,7 +301,7 @@ function OrgForm({ data }: { data: OrgSettings & { grid_highlight?: boolean } })
           <Button
             size="sm"
             className="pointer-coarse:h-11"
-            disabled={save.isPending}
+            busy={save.isPending}
             data-testid="org-save"
             onClick={() => {
               setError(null);
@@ -272,8 +314,7 @@ function OrgForm({ data }: { data: OrgSettings & { grid_highlight?: boolean } })
                 },
                 (e: unknown) => setError(bookingErrorMessage(crbsError(e), t)),
               );
-            }}
-           aria-busy={save.isPending || undefined}>
+            }}>
             <BusyLabel busy={save.isPending} label={t("busy.saving")}>
             {t("crbs.common.save")}</BusyLabel>
           </Button>

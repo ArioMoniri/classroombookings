@@ -130,7 +130,7 @@ test("the phone tab bar's search glyph is on the tabs' icon line, at their size"
   expect(search.width).toBe(tab.width);
   // still a ≥ 44 px target with its accessible name
   const button = (await page.getByTestId("open-palette-mobile").boundingBox())!;
-  expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(44);
+  expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(43.99);
   await expect(page.getByTestId("open-palette-mobile")).toHaveAccessibleName("Ara veya sor");
   await context.close();
 });

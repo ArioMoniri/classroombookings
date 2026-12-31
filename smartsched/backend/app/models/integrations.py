@@ -176,6 +176,25 @@ class CalendarSyncJob(Base):
     done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class CalendarCleanup(Base):
+    """Work left at a calendar provider after a connection was removed (alembic 0056_ops_state): delete the pushed
+    events, revoke the grant. The connection and its person may be erased by then, so the row names neither; the tokens
+    and ids are encrypted together. Deleted when done or given up."""
+
+    __tablename__ = "calendar_cleanups"
+    __table_args__ = (Index("ix_calendar_cleanups_due", "status", "next_attempt_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(String(16))
+    payload_enc: Mapped[str] = mapped_column(Text)  # Fernet (APP_SECRET)
+    status: Mapped[str] = mapped_column(String(10), default=PENDING)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class OAuthState(Base):
     """One pending authorisation (PKCE): the ``state`` is stored hashed, the code verifier encrypted."""
 

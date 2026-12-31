@@ -9,8 +9,9 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { Monitor, Smartphone } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
+import { focusAfter } from "@/components/bookings/focus-after";
 import { Badge } from "@/components/ui/badge";
 import { BusyButton } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import { RememberedDevices } from "./trusted-devices";
 import "@/components/auth/auth.css";
 
 export const SESSIONS_VISIBLE = 5;
+const SESSION_LIST = '[data-testid="session-list"]';
 
 const isPhone = (device: string | null | undefined) => /iPhone|iPad|Android|iOS/i.test(device ?? "");
 
@@ -48,7 +50,6 @@ export function SessionsRow({ devices, onChanged }: { devices: TrustedDevice[]; 
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState<number | "others" | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const footerRef = useRef<HTMLButtonElement>(null);
   const list = orderSessions(q.data ?? []);
   const shown = all ? list : list.slice(0, SESSIONS_VISIBLE);
   const others = list.filter((s) => !s.current).length;
@@ -60,8 +61,12 @@ export function SessionsRow({ devices, onChanged }: { devices: TrustedDevice[]; 
       await authSecurity.endSession(s.id);
       toast.success(t("auth.security.sessionEnded"));
       refresh();
-      // the row leaves: keep focus in the block, never on <body>
-      requestAnimationFrame(() => footerRef.current?.focus());
+      // the pressed button goes with its row, and the block's own button with the last one: the next session's button,
+      // else the one before, else the list, which stays (#304)
+      const rows = shown.filter((x) => !x.current);
+      const i = rows.findIndex((x) => x.id === s.id);
+      const near = rows[i + 1] ?? rows[i - 1];
+      focusAfter([near ? `[data-session-id="${near.id}"] [data-testid="session-end"]` : null, SESSION_LIST], 0);
     } catch (e) {
       toast.error(mfaErrorText(e, locale) ?? t("auth.admin.errGeneric"));
     } finally {
@@ -78,6 +83,8 @@ export function SessionsRow({ devices, onChanged }: { devices: TrustedDevice[]; 
       setConfirm(false);
       refresh();
       onChanged();
+      // the button that asked goes with the sessions it ended (#304)
+      focusAfter([SESSION_LIST]);
     } catch (e) {
       toast.error(mfaErrorText(e, locale) ?? t("auth.admin.errGeneric"));
     } finally {
@@ -87,13 +94,13 @@ export function SessionsRow({ devices, onChanged }: { devices: TrustedDevice[]; 
 
   return (
     <SecurityRow title={t("auth.security.sessions")} status={q.isLoading || list.length ? null : t("auth.security.sessionsNone")} testId="security-sessions">
-      {q.isLoading ? <Skeleton className="h-16 w-full" /> : null}
+      {q.isLoading ? <Skeleton data-settling className="h-16 w-full" /> : null}
       {shown.length ? (
-        <ul className="flex flex-col divide-y divide-(--hairline) rounded-xl bg-fill-3" aria-label={t("auth.security.sessions")} data-testid="session-list">
+        <ul tabIndex={-1} className="flex flex-col divide-y divide-(--hairline) rounded-xl bg-fill-3 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" aria-label={t("auth.security.sessions")} data-testid="session-list">
           {shown.map((s) => {
             const Glyph = isPhone(s.os ?? s.device) ? Smartphone : Monitor;
             return (
-              <li key={s.id} className="auth-row-in flex flex-wrap items-center gap-3 px-3 py-2.5" data-testid="session-row">
+              <li key={s.id} className="auth-row-in flex flex-wrap items-center gap-3 px-3 py-2.5" data-session-id={s.id} data-testid="session-row">
                 <Glyph aria-hidden className="size-5 shrink-0 text-label-2" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="flex min-w-0 flex-wrap items-center gap-2 type-callout font-semibold text-label-1">
@@ -123,7 +130,7 @@ export function SessionsRow({ devices, onChanged }: { devices: TrustedDevice[]; 
       ) : null}
       <RememberedDevices devices={devices} onChanged={onChanged} />
       {others > 0 || devices.length > 0 ? (
-        <Button ref={footerRef} type="button" variant="secondary" shape="rect" className="self-start text-status-infeasible-fg max-sm:w-full" onClick={() => setConfirm(true)} data-testid="sessions-end-others">
+        <Button type="button" variant="secondary" shape="rect" className="self-start text-status-infeasible-fg max-sm:w-full" onClick={() => setConfirm(true)} data-testid="sessions-end-others">
           {t("auth.security.endOthers")}
         </Button>
       ) : null}

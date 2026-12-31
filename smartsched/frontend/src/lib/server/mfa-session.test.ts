@@ -27,10 +27,10 @@ describe("generic proxy (AU-17)", () => {
   it("auth/login with a second step: 200, methods only, the challenge in ss_mfa; ss_td forwarded", async () => {
     jar.set("ss_td", "TD1");
     fetchMock.mockResolvedValueOnce(json(200, { access_token: null, expires_in: 0, mfa_required: true, challenge_token: "SECRET-CH", mfa_methods: ["totp"] }));
-    const res = await call("auth/login", { username: "fatih", password: "x" });
+    const res = await call("auth/login", { username: "behcet", password: "x" });
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toMatchObject({ status: "mfa", methods: ["totp"], masked: "fa•••" });
+    expect(body).toMatchObject({ status: "mfa", methods: ["totp"], masked: "be•••" });
     expect(JSON.stringify(body)).not.toContain("SECRET");
     expect(cookieOf(res, "ss_mfa")).toMatch(/HttpOnly/i);
     expect(sentHeaders().get("x-trusted-device")).toBe("TD1");
@@ -59,7 +59,7 @@ describe("generic proxy (AU-17)", () => {
 
   it("auth/login in the grace period: the session cookie plus mfa_setup_required / grace passed through", async () => {
     fetchMock.mockResolvedValueOnce(json(200, { access_token: "JWT5", expires_in: 3600, mfa_setup_required: true, mfa_grace_until: "2026-11-01T00:00:00", mfa_setup_methods: ["totp", "passkey"] })).mockResolvedValueOnce(json(200, { id: 5 }));
-    const res = await call("auth/login", { username: "fatih", password: "x" });
+    const res = await call("auth/login", { username: "behcet", password: "x" });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ user: { id: 5 }, mfa_setup_required: true, mfa_grace_until: "2026-11-01T00:00:00", mfa_setup_methods: ["totp", "passkey"] });
     expect(cookieOf(res, "smartsched_token")).toMatch(/JWT5/);
@@ -67,7 +67,51 @@ describe("generic proxy (AU-17)", () => {
 
   it("auth/login with neither a token nor a second step is still a 502", async () => {
     fetchMock.mockResolvedValueOnce(json(200, { access_token: null }));
-    const res = await call("auth/login", { username: "fatih", password: "x" });
+    const res = await call("auth/login", { username: "behcet", password: "x" });
     expect(res.status).toBe(502);
+  });
+});
+
+describe("#215: the new session is recorded with the browser that signed in", () => {
+  const UA = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
+  const FROM = { "user-agent": UA, "x-forwarded-for": "203.0.113.9", "x-real-ip": "203.0.113.9" };
+  const OK = { access_token: "JWT", expires_in: 3600 };
+  const post = async (url: string, body: unknown, headers: Record<string, string>) => {
+    const req = new NextRequest(`http://web.test${url}`, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", origin: "http://web.test", ...headers } });
+    if (url.startsWith("/api/auth/mfa/")) {
+      const step = await import("@/app/api/auth/mfa/[step]/route");
+      return step.POST(req, { params: Promise.resolve({ step: url.split("/").pop()! }) });
+    }
+    return POST(req, { params: Promise.resolve({ path: url.replace("/api/v1/", "").split("/") }) });
+  };
+  /** the headers of the token's first use, `GET /auth/me`: the backend labels the session row from them */
+  const firstUse = () => {
+    const call = fetchMock.mock.calls.find((c) => String(c[0] instanceof Request ? c[0].url : c[0]).endsWith("/auth/me"))!;
+    return new Headers(call[0] instanceof Request ? call[0].headers : (call[1] as RequestInit).headers);
+  };
+  it.each([
+    ["the sign-in form", "/api/auth/mfa/login", { identifier: "a.k", password: "x" }, OK],
+    ["the proxied login", "/api/v1/auth/login", { username: "a.k", password: "x" }, OK],
+    ["the SSO ticket", "/api/v1/auth/sso/exchange", { ticket: "t" }, OK],
+    ["a second step", "/api/v1/auth/mfa/verify", { challenge_token: "c", code: "123456" }, OK],
+    ["a new password", "/api/v1/auth/password-reset/confirm", { token: "abcdefgh", password: "a long sentence" }, { ok: true, session: OK }],
+  ])("%s", async (_name, url, body, answer) => {
+    fetchMock.mockResolvedValueOnce(json(200, answer)).mockResolvedValueOnce(json(200, { id: 5 }));
+    const res = await post(url, body, FROM);
+    expect(res.status).toBe(200);
+    const h = firstUse();
+    expect(h.get("authorization")).toBe("Bearer JWT");
+    expect(h.get("user-agent")).toBe(UA);
+    expect(h.get("x-forwarded-for")).toBe("203.0.113.9");
+    expect(h.get("x-real-ip")).toBe("203.0.113.9");
+  });
+  it("a script keeps its own name, and a request without one gets none invented", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, OK)).mockResolvedValueOnce(json(200, { id: 5 }));
+    await post("/api/v1/auth/login", { username: "a.k", password: "x" }, { "user-agent": "curl/8.5.0" });
+    expect(firstUse().get("user-agent")).toBe("curl/8.5.0");
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValueOnce(json(200, OK)).mockResolvedValueOnce(json(200, { id: 5 }));
+    await post("/api/auth/mfa/login", { identifier: "a.k", password: "x" }, {});
+    expect(firstUse().get("user-agent")).toBeNull();
   });
 });

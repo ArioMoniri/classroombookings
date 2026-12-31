@@ -5,6 +5,7 @@ import { Check, ChevronRight, Database, FileSpreadsheet, Grid3x3, ListChecks, Wa
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import { PageHeader } from "@/components/common/page-header";
 import { TermSelect } from "@/components/common/term-create";
 import { useActiveTerm } from "@/components/shell/term-switcher";
@@ -14,7 +15,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { HttpError } from "@/lib/api/client";
 import { helperRefusal } from "@/lib/api/helper";
-import { uploadImportWithProgress } from "@/lib/api/shell-extra";
+import { api } from "@/lib/api/endpoints";
+import { uploadImportWithProgress, waitForImport } from "@/lib/api/shell-extra";
 import { dropStage, helperFilesApi, isStageGone, sidOf, type FileCard, type Stage } from "@/lib/api/helper-files";
 import { fileHandoffHref, handedFile, useFileHandoffStore, useHelperFileHandoff } from "@/components/helper/file-handoff";
 import { KIND_KEYS } from "@/components/helper/kind-labels";
@@ -32,6 +34,8 @@ import { RoomMasterImport, type FlowStep } from "./room-master-import";
 import { BareButton } from "@/components/shell/bare-button";
 import { ImportHistory } from "./import-history";
 import { ImportPreview } from "./import-preview";
+import { parseServerTime } from "@/lib/server-time";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 
 const KINDS: { kind: ImportKind; icon: LucideIcon; label: MessageKey; desc: MessageKey }[] = [
   { kind: "planning-list", icon: FileSpreadsheet, label: "import.planning", desc: "import.planningDesc" },
@@ -49,14 +53,14 @@ const STEPS: MessageKey[] = ["import.stepKind", "import.stepUpload", "import.ste
 function Stepper({ step }: { step: number }) {
   const { t } = useI18n();
   return (
-    <ol className="mb-6 flex items-center gap-2 type-footnote" aria-label={t("glass.import.steps")}>
+    <ol className="mb-6 flex items-center gap-2 type-footnote max-[18rem]:gap-1" aria-label={t("glass.import.steps")}>
       {STEPS.map((key, i) => (
-        <li key={key} aria-current={i === step ? "step" : undefined} className="flex items-center gap-2">
+        <li key={key} aria-current={i === step ? "step" : undefined} className="flex items-center gap-2 max-[18rem]:gap-1">
           <span className={cn("flex size-6 items-center justify-center rounded-full font-semibold tabular-nums", i < step ? "bg-tint text-tint-foreground" : i === step ? "bg-tint-soft text-tint-text" : "bg-fill-2 text-label-3")}>
             {i < step ? <Check className="size-3.5" aria-hidden /> : i + 1}
           </span>
           <span className={cn("hidden sm:inline", i === step ? "font-medium text-label-1" : "text-label-3")}>{t(key)}</span>
-          {i < STEPS.length - 1 ? <span className={cn("h-px w-6 sm:w-10", i < step ? "bg-tint" : "bg-hairline-strong")} aria-hidden /> : null}
+          {i < STEPS.length - 1 ? <span className={cn("h-px w-6 max-[18rem]:w-2 sm:w-10", i < step ? "bg-tint" : "bg-hairline-strong")} aria-hidden /> : null}
         </li>
       ))}
     </ol>
@@ -65,12 +69,14 @@ function Stepper({ step }: { step: number }) {
 
 /** step 0: the file and the server's params go into the hand-over slot (the same path as the helper's card) */
 function handOverDetected(f: File, c: FileCard, params: Record<string, string | number | boolean>, st: Stage | null) {
-  const exp = st ? Date.parse(st.expires_at) : NaN;
+  const exp = st ? parseServerTime(st.expires_at) : NaN;
   useFileHandoffStore.getState().set(
     { featureId: "import", kind: c.kind ?? null, params, items: [{ token: st?.upload_token ?? null, sid: st ? sidOf(st) : null, name: f.name, size: f.size, format: st?.format ?? null, expiresAt: Number.isFinite(exp) ? exp : null }], at: Date.now() },
     [f],
   );
 }
+
+const stageAlive = (st: Stage) => parseServerTime(st.expires_at) > Date.now();
 
 export function ImportWizard() {
   const { t, n, locale } = useI18n();
@@ -122,14 +128,17 @@ export function ImportWizard() {
   const reviewed = kind !== null && REVIEWED.includes(kind);
   const step = !kind ? 0 : reviewed ? FLOW_STEP[flow] : job ? 3 : preview ? 2 : 1;
   const effectiveTerm = termId ?? (termParam && terms.some((x) => x.id === termParam) ? termParam : null) ?? term?.id ?? 1;
+  // null until the terms are in: the upload names its term, so "Önizle" is off until then (a press did nothing before)
+  const targetTerm = terms.find((x) => x.id === effectiveTerm) ?? term ?? null;
+  const termReady = targetTerm !== null;
   const focusZone = () => requestAnimationFrame(() => document.querySelector('[data-testid="import-dropzone"]')?.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]')?.focus());
   // the handed-over file is here: the page's own primary ("Önizle") takes the focus (§10)
   const handedToken = handedItem ? (handedItem.token ?? `file:${handedItem.name}`) : null;
   useEffect(() => {
-    if (!handedToken) return;
+    if (!handedToken || !termReady) return;
     const id = requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="import-start"]:not([disabled])')?.focus());
     return () => cancelAnimationFrame(id);
-  }, [handedToken]);
+  }, [handedToken, termReady]);
   // the token ran out on this page: the zone comes back and takes the focus
   useEffect(() => {
     if (handedExpired) focusZone();
@@ -139,6 +148,32 @@ export function ImportWizard() {
     handed.remove();
     focusZone();
   };
+
+  /** R18 ADM-005: the job of this page stands in the address (`null`: none any more), so a reload finds it again */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+  const jobAddress = (id: number | null, k: ImportKind | null = kind) => {
+    if (!here.current) return; // the server answered after the person went to another page
+    const p = new URLSearchParams(params);
+    if (k) p.set("kind", k);
+    if (id) {
+      p.set("job", String(id));
+      if (targetTerm) p.set("term", String(targetTerm.id));
+    } else p.delete("job");
+    router.replace(`/import?${p.toString()}`);
+  };
+
+  // FL-R19-ADM-001: the list of kinds goes with the pressed row (once the address has changed); the heading of the step it
+  // leads to takes the focus
+  const kindPressed = useRef(false);
+  useEffect(() => {
+    if (!kind || !kindPressed.current) return;
+    kindPressed.current = false;
+    focusWhenSettled(() => document.getElementById("import-kind-title"));
+  }, [kind]);
 
   const chooseKindReset = () => {
     setFlow("upload");
@@ -154,6 +189,7 @@ export function ImportWizard() {
     setFlow("upload");
     setSuggested(null);
     router.replace(`/import?kind=${k}`);
+    kindPressed.current = true;
   };
 
   /** a preview from the history that was never applied */
@@ -161,10 +197,11 @@ export function ImportWizard() {
     setJob(null);
     setPreview(j);
     setFlow("upload");
-    router.replace(`/import?kind=${j.kind}`);
+    router.replace(`/import?kind=${j.kind}&job=${j.id}`);
   };
 
   const cancelPreview = () => {
+    if (params.get("job")) jobAddress(null);
     setPreview(null);
     setFile(null);
     setUpload({ phase: "idle" });
@@ -263,10 +300,10 @@ export function ImportWizard() {
   /** Real progress: bytes from XMLHttpRequest, then the server's parse (no fake percentages). */
   const start = async () => {
     if (!kind) return;
-    const t0 = terms.find((x) => x.id === effectiveTerm) ?? term;
+    const t0 = targetTerm;
     if (!t0) return;
     // the step-1 probe staged this very file for this kind: send its token, not the bytes again
-    const probeToken = !handedItem && probe && probe.file === file && probe.kind === kind && probe.stage && Date.parse(probe.stage.expires_at) > Date.now() ? probe.stage.upload_token : null;
+    const probeToken = !handedItem && probe && probe.file === file && probe.kind === kind && probe.stage && stageAlive(probe.stage) ? probe.stage.upload_token : null;
     const token = handedItem?.token ?? probeToken;
     // the bytes go this time: the check's stage is not needed any more (KVKK N2)
     if (!probeToken && probe?.stage) {
@@ -284,6 +321,7 @@ export function ImportWizard() {
           const pct = total ? Math.round((loaded / total) * 100) : 0;
           setUpload(pct >= 100 ? { phase: "processing" } : { phase: "uploading", pct });
         },
+        onJob: (j) => jobAddress(j.id),
       });
       setUpload({ phase: "done" });
       if (handedItem) handed.consumed();
@@ -302,34 +340,77 @@ export function ImportWizard() {
         setUpload({ phase: "idle" });
         return;
       }
-      const status = e instanceof HttpError ? e.status : 0;
-      // a FAILED job comes back as the detail: the server's reason and, for a wrong file, what it looks like
-      const failed = e instanceof HttpError && e.detail && typeof e.detail === "object" && "summary" in e.detail ? (e.detail as ImportJob) : null;
-      const detected = KINDS.find((k) => k.kind === failed?.summary.detected_kind && k.kind !== kind)?.kind ?? null;
-      setSuggested(detected);
-      // a coded refusal (KVKK guard, term check…) carries its own reason: show it, not the template hint
-      const coded = !detected && !failed ? helperRefusal(e) : null;
-      const reason = coded && coded.code !== "error" && coded.code !== "network" ? (locale === "en" ? coded.en : coded.tr) : null;
-      setUpload({
-        phase: "error",
-        message: reason
-          ? reason
-          : detected
-          ? t("importFlows.wrongFile", { kind: t(KINDS.find((k) => k.kind === detected)!.label) })
-          : status === 413
-            ? t("glass.import.tooLarge")
-            : status === 0
-              ? t("glass.auth.offline")
-              : status === 409
-                ? t("importFlows.locked")
-                : status === 400 || status === 422
-                  ? t("glass.import.badFile")
-                  : t("glass.import.failed"),
-      });
+      showFailure(e);
     }
   };
 
-  const canStart = (file !== null && !refused) || !!handedItem;
+  /** Why there is no preview: the server's own reason where it gave one. */
+  const showFailure = (e: unknown) => {
+    const status = e instanceof HttpError ? e.status : 0;
+    // a FAILED job comes back as the detail: the server's reason and, for a wrong file, what it looks like
+    const failed = e instanceof HttpError && e.detail && typeof e.detail === "object" && "summary" in e.detail ? (e.detail as ImportJob) : null;
+    const detected = KINDS.find((k) => k.kind === failed?.summary.detected_kind && k.kind !== kind)?.kind ?? null;
+    setSuggested(detected);
+    // a coded refusal (KVKK guard, term check…) carries its own reason: show it, not the template hint
+    const coded = !detected && !failed ? helperRefusal(e) : null;
+    const reason = coded && coded.code !== "error" && coded.code !== "network" ? (locale === "en" ? coded.en : coded.tr) : null;
+    setUpload({
+      phase: "error",
+      message: reason
+        ? reason
+        : detected
+        ? t("importFlows.wrongFile", { kind: t(KINDS.find((k) => k.kind === detected)!.label) })
+        : status === 413
+          ? t("glass.import.tooLarge")
+          : status === 0
+            ? t("glass.auth.offline")
+            : status === 409
+              ? t("importFlows.locked")
+              : status === 400 || status === 422
+                ? t("glass.import.badFile")
+                : t("glass.import.failed"),
+    });
+  };
+
+  /** The page opened with a job in its address: its progress, then its preview or its report. */
+  const resume = async (id: number, signal: AbortSignal): Promise<void> => {
+    setUpload({ phase: "processing" });
+    try {
+      const j = await waitForImport(await api.imports.get(id), signal);
+      if (signal.aborted) return;
+      // applied meanwhile: the import itself is what counts now
+      if (j.summary.dry_run && j.summary.applied_job_id) return await resume(j.summary.applied_job_id, signal);
+      if (j.summary.undone_at) {
+        setUpload({ phase: "error", message: t("importFlows.jobUndone", { name: j.filename }) });
+        jobAddress(null);
+        return;
+      }
+      setUpload({ phase: "done" });
+      if (j.summary.dry_run) setPreview(j);
+      else setJob(j);
+      if (j.kind !== kind || String(j.id) !== params.get("job")) jobAddress(j.id, j.kind as ImportKind);
+    } catch (e) {
+      if (signal.aborted) return;
+      if (e instanceof HttpError && (e.status === 404 || e.status === 403)) {
+        setUpload({ phase: "error", message: t("importFlows.jobGone") });
+        jobAddress(null);
+      } else showFailure(e);
+    }
+  };
+  const resumeRef = useRef(resume);
+  useEffect(() => {
+    resumeRef.current = resume;
+  });
+  // only the job the page was opened with; its own uploads are followed by `start`
+  const [openedJob] = useState(() => (kind && !REVIEWED.includes(kind) ? Number(params.get("job")) || null : null));
+  useEffect(() => {
+    if (!openedJob) return;
+    const ctrl = new AbortController();
+    void resumeRef.current(openedJob, ctrl.signal);
+    return () => ctrl.abort();
+  }, [openedJob]);
+
+  const canStart = termReady && ((file !== null && !refused) || !!handedItem);
   const counts = job ? countBySeverity(job.summary.warnings) : null;
 
   return (
@@ -345,7 +426,7 @@ export function ImportWizard() {
               {KINDS.map((k) => (
                 <li key={k.kind} className="[&:not(:last-child)]:hairline-b">
                   <BareButton onClick={() => chooseKind(k.kind)} data-testid={`import-kind-${k.kind}`} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-fill-3">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fill-2 text-label-1"><k.icon className="size-[18px] stroke-[1.75]" aria-hidden /></span>
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-fill-2 text-label-1"><k.icon className="size-[18px] stroke-[1.75]" aria-hidden /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block type-body font-medium text-label-1">{t(k.label)}</span>
                       <span className="block type-callout text-label-2">{t(k.desc)}</span>
@@ -369,7 +450,7 @@ export function ImportWizard() {
 
       {step === 1 && kind && !reviewed ? (
         <Card className="max-w-3xl">
-          <CardHeader><CardTitle>{t(KINDS.find((k) => k.kind === kind)?.label ?? "import.title")}</CardTitle></CardHeader>
+          <CardHeader><CardTitle><h2 id="import-kind-title" tabIndex={-1} className="outline-hidden">{t(KINDS.find((k) => k.kind === kind)?.label ?? "import.title")}</h2></CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-1.5 sm:max-w-xs">
               <Label htmlFor="term">{t("import.term")}</Label>
@@ -422,8 +503,9 @@ export function ImportWizard() {
           onCancel={cancelPreview}
           onApplied={(j) => {
             setJob(j);
+            jobAddress(j.id);
             void imports.refetch();
-            requestAnimationFrame(() => reportRef.current?.focus());
+            focusWhenDrawn(() => reportRef.current);
           }}
         />
       ) : null}

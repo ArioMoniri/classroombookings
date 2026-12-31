@@ -44,7 +44,7 @@ export function MyChannels({ email, compact = false }: { email?: string | null; 
   const [removing, setRemoving] = useState<LinkedChannel | null>(null);
   const unlink = useChannelMutation((id: number) => channels.unlink(id), [channelKeys.mine]);
   const test = useChannelMutation((id: number) => channels.test(id));
-  if (q.isLoading) return <p className="type-callout text-label-2">{t("channels.me.loading")}</p>;
+  if (q.isLoading) return <p data-settling className="type-callout text-label-2">{t("channels.me.loading")}</p>;
   if (q.isError) return <Alert tone="error">{apiProblem(q.error, locale).text ?? t("channels.me.loadError")}</Alert>;
   const data = q.data ?? { available: [], linked: [] };
   const labelOf = (kind: string) => {

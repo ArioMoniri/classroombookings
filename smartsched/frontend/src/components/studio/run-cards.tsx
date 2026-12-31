@@ -35,12 +35,20 @@ export interface RunDelta {
   soft: number | null;
   hard: number | null;
   placed: number | null;
-  conflicts: number | null;
+  broken: number | null;
   unplaced: number | null;
 }
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
 const diff = (a: number | null, b: number | null) => (a === null || b === null ? null : a - b);
+
+/** Hard rules the stored timetable breaks. `stats.conflicts` is not it: CP-SAT writes its search-conflict count there. */
+function brokenOf(run: ScheduleRun): number | null {
+  return truthOf((run.stats_detail ?? run.stats).truth)?.broken_count ?? null;
+}
+function unplacedOf(run: ScheduleRun): number | null {
+  return truthOf((run.stats_detail ?? run.stats).truth)?.unplaced ?? num(run.stats.unplaced);
+}
 
 /** Client-side comparison of two runs (scores and counts; `/runs/compare` is v2). */
 export function compareRuns(cur: ScheduleRun, prev: ScheduleRun): RunDelta {
@@ -48,8 +56,8 @@ export function compareRuns(cur: ScheduleRun, prev: ScheduleRun): RunDelta {
     soft: diff(cur.soft_score, prev.soft_score),
     hard: diff(cur.hard_score, prev.hard_score),
     placed: diff(placedOf(cur.stats).placed, placedOf(prev.stats).placed),
-    conflicts: diff(num(cur.stats.conflicts), num(prev.stats.conflicts)),
-    unplaced: diff(num(cur.stats.unplaced), num(prev.stats.unplaced)),
+    broken: diff(brokenOf(cur), brokenOf(prev)),
+    unplaced: diff(unplacedOf(cur), unplacedOf(prev)),
   };
 }
 
@@ -98,6 +106,12 @@ function TruthLine({ truth }: { truth: RunTruth }) {
   );
 }
 
+/** The heading id of the run card: the step's card keeps `run-status-title` (Generate focuses it), the compact
+ *  summary-panel card gets its own, so the two never share one id (round-3 FL-R3-ADM-004). */
+export function runTitleId(compact?: boolean): string {
+  return compact ? "run-status-title-compact" : "run-status-title";
+}
+
 /** Run status → result card; the summary panel and Step 5 both show it. */
 export function RunCard({ compact }: { compact?: boolean }) {
   const { t, n, locale } = useI18n();
@@ -125,12 +139,12 @@ export function RunCard({ compact }: { compact?: boolean }) {
       initial={reduce ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={springs.smooth}
-      aria-labelledby="run-status-title"
+      aria-labelledby={runTitleId(compact)}
       className={cn("rounded-xl border bg-card p-4 text-sm", r && runTone(r.status) === "good" && "border-status-feasible-border", r && runTone(r.status) === "partial" && "border-status-warning-border", r && r.status === "INFEASIBLE" && "border-status-infeasible-border")}
       data-testid="run-card"
       data-status={r?.status ?? "QUEUED"}
     >
-      <h3 id="run-status-title" tabIndex={-1} className="flex items-center gap-2 font-semibold outline-hidden" aria-live={live}>
+      <h3 id={runTitleId(compact)} tabIndex={-1} className="flex items-center gap-2 font-semibold outline-hidden" aria-live={live}>
         {!r || running ? <BusyGlyph className="size-4 text-tint-text" /> : GOOD.has(r.status) ? <CheckCircle2 className="size-4 text-status-feasible-fg" aria-hidden /> : r.status === "FEASIBLE_PARTIAL" ? <AlertTriangle className="size-4 text-status-warning-fg" aria-hidden /> : r.status === "INFEASIBLE" ? <OctagonX className="size-4 text-status-infeasible-fg" aria-hidden /> : <XCircle className="size-4 text-status-infeasible-fg" aria-hidden />}
         {t("studio.run.title", { id: active.runId })} · {r ? t(`runs.status.${r.status}`) : t("runs.status.QUEUED")}
       </h3>
@@ -170,7 +184,7 @@ export function RunCard({ compact }: { compact?: boolean }) {
           ) : r.status === "FEASIBLE_PARTIAL" ? (
             // a best-effort run: the honest count, amber (UX fix "partial runs never show a green 100/100")
             <p data-testid="run-result" className="text-status-warning-fg">
-              {t("runs.partialRing", { placed: n(num(r.stats.placed) ?? 0), total: n(num(r.stats.events_total) ?? 0) })}
+              {t(r.kind === "EXAM" ? "runs.partialRingExam" : "runs.partialRing", { placed: n(num(r.stats.placed) ?? 0), total: n(num(r.stats.events_total) ?? 0) })}
             </p>
           ) : (
             <p data-testid="run-result">
@@ -260,8 +274,8 @@ export function CompareTable({ cur, prev }: { cur: ScheduleRun; prev: ScheduleRu
     { label: t("runs.hardScore"), a: prev.hard_score, b: cur.hard_score, delta: d.hard },
     { label: t("runs.softScore"), a: prev.soft_score, b: cur.soft_score, delta: d.soft },
     { label: t("studio.run.placed"), a: placedOf(prev.stats).placed, b: placedOf(cur.stats).placed, delta: d.placed },
-    { label: t("dashboard.conflicts"), a: num(prev.stats.conflicts), b: num(cur.stats.conflicts), delta: d.conflicts },
-    { label: t("runs.unplaced"), a: num(prev.stats.unplaced), b: num(cur.stats.unplaced), delta: d.unplaced },
+    { label: t("studio.run.brokenRules"), a: brokenOf(prev), b: brokenOf(cur), delta: d.broken },
+    { label: t("runs.unplaced"), a: unplacedOf(prev), b: unplacedOf(cur), delta: d.unplaced },
   ];
   return (
     <table className="w-full text-xs" data-testid="compare-table">

@@ -20,6 +20,8 @@
 #                                           import preview rows, audit rows and uploads): fails when a name is left.
 #                                           Works on a live stack (the append-only audit rows go through the KVKK
 #                                           anonymise window).
+#   scripts/record/stack.sh plain          KVKK: the letters that tell two people apart go too ("Ad. K." -> "A. K."), before
+#                                           the snapshot the pictures are taken from
 #   scripts/record/stack.sh fixtures       KVKK: masked copies of the seed workbooks in $REC_WORKDIR/fixtures (`up`
 #                                           makes them too). They are the only workbooks the stack's /import and
 #                                           council accept (KVKK_UPLOAD_GUARD, app/core/kvkk_guard.py): use
@@ -43,6 +45,8 @@
 #      REC_CAL_SIGNOFF=0 (leave calendar sync off with no KVKK sign-off record; default 1 signs it off for the
 #      recordings; the flow tests use 0, docs/testing/flows/README.md §4.2).
 #      REC_SNAPSHOT_NAME (rec.snapshot): the snapshot file `snapshot` writes and `REC_SNAPSHOT=1 up` restores.
+#      REC_CLOCK (ISO date-time, default: the real clock): the day the booking pages call today. The workbooks end with
+#      Güz 2026-27; after its last teaching day there is nothing left to book (refresh.sh sets a day of that term).
 #      Every process the stack starts runs without the caller's credentials (GH_TOKEN, AWS_*, API keys; see
 #      SECRET_VARS); REC_KEEP_ENV="NAME ..." keeps the named ones.
 #      REC_IGNORE_TS=1: build the copy with `typescript.ignoreBuildErrors` (a checkpoint commit whose in-flight lanes do
@@ -87,6 +91,7 @@ wait_http() { # url, seconds
 backend_env() {
   export ENVIRONMENT=dev
   export DATABASE_URL="sqlite+aiosqlite:///$WORK/rec.db"
+  export PUBLIC_URL="http://127.0.0.1:$WEB_PORT"  # calendar feed links (their secret part is blurred in the pictures)
   export ADMIN_EMAIL="$EMAIL" ADMIN_PASSWORD="$PASSWORD"
   export APP_SECRET="${REC_APP_SECRET:-recording-only-secret-recording-only-secret}"
   export UPLOAD_DIR="$WORK/uploads"
@@ -112,7 +117,15 @@ seed_via_api() {
       >>"$WORK/import.log" 2>&1 && log "booking setup done (Güz 2026-27 open, admin language ${REC_LANG:-en}, calendar sync $([[ "${REC_CAL_SIGNOFF:-1}" == 0 ]] && echo off || echo 'signed off'))" \
       || die "booking setup failed, see $WORK/import.log"
   fi
+}
+
+# REC_TEACHER=1: the staff account; also after a restored snapshot, which holds none
+seed_teacher() {
   [[ "${REC_TEACHER:-0}" == 1 ]] || return 0
+  local api="http://127.0.0.1:$API_PORT/api/v1" token
+  token="$(curl -fsS -X POST "$api/auth/login" -H 'content-type: application/json' \
+    -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" | "$PYTHON" -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')" \
+    || die "admin login failed"
   curl -fsS -o /dev/null -X POST "$api/users" -H "Authorization: Bearer $token" -H 'content-type: application/json' \
     -d "{\"email\":\"${REC_TEACHER_EMAIL:-ogretmen@smartsched.local}\",\"full_name\":\"Akademik Personel\",\"role\":\"TEACHER\",\"password\":\"${REC_TEACHER_PASSWORD:-Teacher-2026!}\"}" \
     && log "teacher ${REC_TEACHER_EMAIL:-ogretmen@smartsched.local} ready" || log "teacher not created (exists, or the TEACHER role is not available yet)"
@@ -123,6 +136,8 @@ cmd_down() {
     if [[ -f "$WORK/$name.pid" ]]; then
       local pid; pid="$(cat "$WORK/$name.pid")"
       kill -TERM -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
+      # the port is free only once it has gone: the next `up` would otherwise find the old server still answering
+      for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
       rm -f "$WORK/$name.pid"
       log "stopped $name"
     fi
@@ -197,12 +212,19 @@ cmd_up() {
   # ---- backend ----------------------------------------------------------------------------------
   # exec + setsid: the PID file names the server itself (a session leader, so `down` can stop its
   # whole process group) and no shell keeps the caller's stdout open
-  (cd "$BACKEND" && exec "${CLEAN_ENV[@]}" setsid "$PYTHON" -m uvicorn app.main:app --host 127.0.0.1 --port "$API_PORT" \
+  # REC_CLOCK: the same pinned booking day as the browser tests (pod-ci/gates/e2e-backend-serve.py)
+  local -a serve=(-m uvicorn app.main:app) clock=()
+  if [[ -n "${REC_CLOCK:-}" ]]; then
+    serve=("$ROOT/smartsched/deploy/pod-ci/gates/e2e-backend-serve.py")
+    clock=("E2E_BOOKING_CLOCK=$REC_CLOCK")
+  fi
+  (cd "$BACKEND" && exec "${CLEAN_ENV[@]}" "${clock[@]}" setsid "$PYTHON" "${serve[@]}" --host 127.0.0.1 --port "$API_PORT" \
       >"$WORK/backend.log" 2>&1 </dev/null) &
   echo $! >"$WORK/backend.pid"
   wait_http "http://127.0.0.1:$API_PORT/api/v1/health" 60 || die "backend did not start, see $WORK/backend.log"
   log "backend ready on :$API_PORT (db $WORK/rec.db)"
   [[ $restored -eq 1 ]] || seed_via_api "$fresh"
+  seed_teacher
 
   # ---- frontend (isolated copy, real mode) -------------------------------------------------------
   local web="$WORK/frontend"
@@ -275,6 +297,12 @@ cmd_snapshot() {
   log "snapshot saved: $WORK/$SNAP_NAME.db"
 }
 
+# Person keys ("Ad. K.") -> plain initials ("A. K."), once the imports and solver runs that need the keys are done
+cmd_plain() {
+  "$PYTHON" -I "$ROOT/scripts/record/kvkk_mask.py" "$WORK/rec.db" --plain --names "$WORK/kvkk-names.json" | tee -a "$WORK/kvkk.log" \
+    || die "plain initials failed"
+}
+
 # KVKK mask on the running stack's database (after the fresh-database journeys imported their workbooks)
 cmd_mask() {
   # safe on a live stack: SQLite waits for the API's writers (timeout 60 s); audit rows go through the KVKK window
@@ -290,6 +318,8 @@ cmd_mask() {
 
 case "${1:-}" in
   snapshot) cmd_snapshot ;;
+  plain) cmd_plain ;;
+  teacher) REC_TEACHER=1 seed_teacher ;;
   mask) cmd_mask ;;
   fixtures) backend_env; ensure_fixtures ;;
   up) shift; cmd_up "$@" ;;

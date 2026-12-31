@@ -27,7 +27,7 @@ def _choice(arg: str, rooms: list[Any], args: dict[str, Any], action_name: str) 
         id=cards.new_id(),
         action=action_name,
         arg=arg,
-        question=cards.txt("Hangi salon?", "Which room?"),
+        question=cards.txt("Hangi derslik?", "Which room?"),
         options=[
             s.Option(
                 value=str(r.id),  # the room arguments are text (code, name or id)
@@ -113,6 +113,7 @@ async def find_free_rooms(ctx: Ctx, args: FindFreeRoomsArgs) -> s.CardBase:
     except fsvc.FindError as exc:
         raise ActionRefused(exc.status, exc.code, exc.message_tr, exc.message) from exc
     good = [r for r in out["results"] if r["status"] in ("free", "requestable") and r.get("action") != "none"]
+    why = out["closed_dates"][0]["label"] if out["closed_dates"] else out["blocked"]
     tr_day, en_day = day_label(d)
     time_text = f"{out['time'].get('start', args.start)}–{out['time'].get('end', args.end)}".strip("–")
     rows = []
@@ -140,16 +141,19 @@ async def find_free_rooms(ctx: Ctx, args: FindFreeRoomsArgs) -> s.CardBase:
     return s.ListCard(
         id=cards.new_id(),
         action="find_free_rooms",
-        title=cards.txt(f"Boş salonlar · {tr_day} {time_text}", f"Free rooms · {en_day} {time_text}"),
+        title=cards.txt(f"Boş derslikler · {tr_day} {time_text}", f"Free rooms · {en_day} {time_text}"),
         columns=[
-            s.Column(key="room", label=cards.txt("Salon", "Room"), kind="room"),
+            s.Column(key="room", label=cards.txt("Derslik", "Room"), kind="room"),
             s.Column(key="capacity", label=cards.txt("Kapasite", "Capacity"), kind="number"),
             s.Column(key="status", label=cards.txt("Durum", "Status"), kind="status"),
         ],
         rows=rows,
         total=len(good),
         more="find_room",
-        empty=cards.txt("Bu saatte uygun salon yok.", "No room is free at this time."),
+        # #276 / #277: a closed day or a booking rule is the answer, not "no room is free"
+        empty=cards.txt(why["tr"], why["en"])
+        if why
+        else cards.txt("Bu saatte uygun derslik yok.", "No room is free at this time."),
     )
 
 
@@ -174,7 +178,7 @@ SLOT_TEXT = {
     kind="read",
     permission=("room.view",),
     args=RoomDayArgs,
-    summary_tr="Salonun günlük durumu",
+    summary_tr="Dersliğin günlük durumu",
     summary_en="A room's day",
     description="Show one room's periods on one day: free, booked or in the timetable.",
     route="GET /bookings/grid",
@@ -189,7 +193,7 @@ async def room_day_schedule(ctx: Ctx, args: RoomDayArgs) -> s.CardBase:
         raise ActionRefused(
             404,
             "room_not_found",
-            f"“{args.room}” adında bir salon bulunamadı.",
+            f"“{args.room}” adında bir derslik bulunamadı.",
             f"No room called “{args.room}” was found.",
         )
     if len(rooms) > 1:
@@ -209,8 +213,9 @@ async def room_day_schedule(ctx: Ctx, args: RoomDayArgs) -> s.CardBase:
             use_room_groups=org["use_room_groups"],
         )
     except CalendarError as exc:
-        raise ActionRefused(409, "calendar", str(exc), str(exc)) from exc
+        raise ActionRefused(409, "calendar", exc.message_tr or str(exc), exc.message_en or str(exc)) from exc
     periods = {p["id"]: p for p in grid["periods"]}
+    shut = next((x["closed"] for x in grid["dates"] if x["date"] == d.isoformat()), None)
     rows = []
     for slot in grid["slots"]:
         if slot["room_id"] != room.id or slot["date"] != d.isoformat():
@@ -220,6 +225,8 @@ async def room_day_schedule(ctx: Ctx, args: RoomDayArgs) -> s.CardBase:
             continue
         st = slot["status"]
         tr, en = SLOT_TEXT.get(st, ("Kapalı", "Closed"))
+        if st == "unavailable" and shut:
+            tr, en = shut["tr"], shut["en"]
         actions = []
         if st == "available" and slot.get("allow_single") and not slot.get("past"):
             actions.append(
@@ -266,7 +273,7 @@ async def room_day_schedule(ctx: Ctx, args: RoomDayArgs) -> s.CardBase:
 
 
 class MyBookingsArgs(Args):
-    days: Annotated[int, Field(ge=0, le=120, description="how many days ahead; 0 = the next 14 days")] = 0
+    days: Annotated[int, Field(ge=0, le=120, description="how many days ahead; 0 = all upcoming")] = 0
 
 
 @action(
@@ -276,28 +283,54 @@ class MyBookingsArgs(Args):
     args=MyBookingsArgs,
     summary_tr="Rezervasyonlarım",
     summary_en="My bookings",
-    description="List the user's own upcoming bookings (with a cancel button each).",
+    description="List the user's own upcoming bookings (with a cancel button each) and their requests that still wait "
+    "for approval (with a withdraw button each).",
     route="GET /bookings/mine",
     card="list",
     gate="list",
     resolved=("days",),
 )
 async def my_bookings(ctx: Ctx, args: MyBookingsArgs) -> s.CardBase:
+    """#262: a request that waits for approval is the person's booking too, as on Rezervasyonlarım: it comes first,
+    with "Geri çek". Without ``days`` every booking still ahead counts, so "yok" is said only when there is none."""
+    from app.ai.helper.actions.approvals import own_waiting
+
     today = await bsvc.today(ctx.session)
-    until = today + timedelta(days=args.days or 14)
+    until = today + timedelta(days=args.days) if args.days else None
+    waiting = [
+        s.Row(
+            id=f"request:{r['id']}",
+            cells={
+                "date": day,
+                "time": time_text,
+                "room": cards.clean(r.get("room_name") or "", 64),
+                "status": cards.txt("Onay bekliyor", "Waiting for approval"),
+            },
+            actions=[
+                s.RowAction(
+                    action="withdraw_my_request",
+                    label=cards.txt("Geri çek", "Withdraw"),
+                    args={"request_id": int(r["id"])},
+                    danger=True,
+                )
+            ],
+        )
+        for r, day, time_text in await own_waiting(ctx, until)
+    ]
     items = await bsvc.list_bookings(
         ctx.session, ctx.access, user_id=ctx.access.user_id, d_from=today, d_to=until, status="BOOKED"
     )
-    rows = []
+    booked = []
     for b in items:
         tr_day, en_day = day_label(date.fromisoformat(b["date"]))
-        rows.append(
+        booked.append(
             s.Row(
                 id=f"booking:{b['id']}",
                 cells={
                     "date": cards.txt(tr_day, en_day),
                     "time": cards.clean(f"{b['time_start'] or ''}–{b['time_end'] or ''}".strip("–"), 40),
                     "room": cards.clean(b["room_name"], 64),
+                    "status": cards.txt("Rezerve", "Booked"),
                 },
                 actions=[
                     s.RowAction(
@@ -309,17 +342,29 @@ async def my_bookings(ctx: Ctx, args: MyBookingsArgs) -> s.CardBase:
                 ],
             )
         )
+    tr_more, en_more = (f" · {len(waiting)} onay bekliyor", f" · {len(waiting)} waiting") if waiting else ("", "")
     return s.ListCard(
         id=cards.new_id(),
         action="my_bookings",
-        title=cards.txt(f"Rezervasyonlarım · {len(rows)} yaklaşan", f"My bookings · {len(rows)} upcoming"),
+        title=cards.txt(
+            f"Rezervasyonlarım · {len(booked)} yaklaşan{tr_more}", f"My bookings · {len(booked)} upcoming{en_more}"
+        ),
         columns=[
             s.Column(key="date", label=cards.txt("Gün", "Day"), kind="date"),
             s.Column(key="time", label=cards.txt("Saat", "Time"), kind="time"),
-            s.Column(key="room", label=cards.txt("Salon", "Room"), kind="room"),
+            s.Column(key="room", label=cards.txt("Derslik", "Room"), kind="room"),
+            s.Column(key="status", label=cards.txt("Durum", "Status"), kind="status"),
         ],
-        rows=rows[: cards.LIST_ROWS],
-        total=len(rows),
+        rows=[*waiting, *booked][: cards.LIST_ROWS],
+        total=len(waiting) + len(booked),
         more="my_bookings",
-        empty=cards.txt("Yaklaşan rezervasyonunuz yok.", "You have no upcoming bookings."),
+        empty=cards.txt(
+            f"Önümüzdeki {args.days} gün içinde rezervasyonunuz ya da bekleyen talebiniz yok.",
+            f"You have no booking and no waiting request in the next {args.days} days.",
+        )
+        if args.days
+        else cards.txt(
+            "Yaklaşan rezervasyonunuz ya da bekleyen talebiniz yok.",
+            "You have no upcoming bookings and no waiting requests.",
+        ),
     )

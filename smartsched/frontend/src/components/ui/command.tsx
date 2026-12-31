@@ -1,6 +1,8 @@
 "use client"
 // Source: shadcn/ui command (style base-nova, https://ui.shadcn.com) on cmdk (MIT) — Licence: MIT
 // Modified: yes — Liquid Glass v2 Spotlight/Raycast-style palette: large borderless search, fill selection. API unchanged.
+// Glisse sprint (2026-12): it grows down from its search field (.gl-palette), and results fade at the edges of the list
+// (.gl-edges, glisse/transitions.css) in place of the line under the field (kept where scroll timelines are missing).
 // Phones (2026-10-16): CommandDialog is a full-height bottom sheet (ui/dialog phone layout, MOBILE.md M-04); on
 // touch the input fills its 44 px row and items are at least 44 px tall (M-02: 36 px rows overlapped hit areas).
 
@@ -12,7 +14,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
@@ -20,6 +21,7 @@ import {
   InputGroupAddon,
 } from "@/components/ui/input-group"
 import { SearchIcon, CheckIcon } from "lucide-react"
+import "@/components/ui/glisse/transitions.css"
 
 function Command({
   className,
@@ -53,13 +55,9 @@ function CommandDialog({
 }) {
   return (
     <Dialog {...props}>
-      <DialogHeader className="sr-only">
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </DialogHeader>
       <DialogContent
         className={cn(
-          "top-[16%] translate-y-0 overflow-hidden rounded-3xl! p-0 sm:max-w-xl",
+          "gl-palette top-[16%] translate-y-0 overflow-hidden rounded-3xl! p-0 sm:max-w-xl",
           // phones: the dialog's bottom sheet at its full height (the input stays at the top, above the
           // keyboard, and the sheet does not jump while results filter); the list takes the rest
           // the dialog body is a column (T-R1-03): the Command fills it and the list takes the rest
@@ -68,6 +66,12 @@ function CommandDialog({
         )}
         showCloseButton={showCloseButton}
       >
+        {/* inside the popup: beside it, the header stayed on the page after the palette closed, and on a phone (sticky,
+            not sr-only) it took 56 px of the shell's row from every page (FL-R18-ACA-003) */}
+        <div className="sr-only">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </div>
         {children}
       </DialogContent>
     </Dialog>
@@ -80,7 +84,7 @@ function CommandInput({
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
     <div data-slot="command-input-wrapper" className="px-1 pb-1.5 hairline-b">
-      <InputGroup className="h-11! rounded-none! border-0! bg-transparent! shadow-none! hover:bg-transparent! *:data-[slot=input-group-addon]:pl-2!">
+      <InputGroup className="mt-1 h-11! rounded-2xl! border-0! bg-transparent! shadow-none! hover:bg-transparent! has-[[data-slot=command-input]:focus-visible]:outline-2 has-[[data-slot=command-input]:focus-visible]:-outline-offset-2 has-[[data-slot=command-input]:focus-visible]:outline-(--focus) *:data-[slot=input-group-addon]:pl-2!">
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
@@ -105,7 +109,7 @@ function CommandList({
     <CommandPrimitive.List
       data-slot="command-list"
       className={cn(
-        "no-scrollbar max-h-80 scroll-py-1.5 overflow-x-hidden overflow-y-auto pt-1.5 outline-hidden",
+        "gl-edges no-scrollbar max-h-80 scroll-py-6 overflow-x-hidden overflow-y-auto pt-1.5 outline-hidden",
         className
       )}
       {...props}
@@ -164,7 +168,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "group/command-item relative flex h-9 pointer-coarse:min-h-11 cursor-default items-center gap-2.5 rounded-[10px] px-2.5 type-callout text-label-1 outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-fill-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-label-2 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-label-1",
+        "group/command-item relative flex h-9 pointer-coarse:min-h-11 cursor-default items-center gap-2.5 rounded-md px-2.5 type-callout text-label-1 outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-fill-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-label-2 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-label-1",
         className
       )}
       {...props}

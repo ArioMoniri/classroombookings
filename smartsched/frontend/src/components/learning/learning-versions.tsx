@@ -8,6 +8,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/admin/kit";
+import { SettleStack, Settling } from "@/components/common/settle-stack";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
@@ -17,6 +18,7 @@ import { useCalibration, useLearningSettings, useLearningVersionActions, useLear
 import { apiText } from "@/lib/api/seasons";
 import { useI18n } from "@/lib/i18n/provider";
 import { attributeLabel } from "./learning-habits";
+import { serverDate } from "@/lib/server-time";
 
 export function LearningVersions({ termId }: { termId: number | null }) {
   const { t, locale, n } = useI18n();
@@ -29,7 +31,7 @@ export function LearningVersions({ termId }: { termId: number | null }) {
   const versions = q.data?.versions ?? [];
   const latest = versions[0]?.id;
   const pinned = q.data?.pinned_version_id ?? null;
-  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }) : "");
+  const when = (iso: string | null) => (iso ? serverDate(iso).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }) : "");
 
   const refresh = () => {
     // AS20-F10: the button stays enabled while busy (a disabled button drops the focus to <body>); a second press is ignored
@@ -53,10 +55,10 @@ export function LearningVersions({ termId }: { termId: number | null }) {
   };
 
   return (
-    <section aria-labelledby="mem-versions" className="flex flex-col gap-3" data-testid="learning-versions">
+    <SettleStack as="section" aria-labelledby="mem-versions" className="flex flex-col gap-3" data-testid="learning-versions">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="mem-versions" className="type-headline">{t("adaptive.learning.title")}</h3>
-        <Button ref={refreshRef} onClick={refresh} disabled={termId === null} aria-busy={act.refresh.isPending || undefined} data-testid="learning-refresh">
+        <Button ref={refreshRef} onClick={refresh} disabled={termId === null} busy={act.refresh.isPending} data-testid="learning-refresh">
           <BusyLabel busy={act.refresh.isPending} label={t("busy.working")}>{t("adaptive.learning.refresh")}</BusyLabel>
         </Button>
       </div>
@@ -69,9 +71,11 @@ export function LearningVersions({ termId }: { termId: number | null }) {
           </span>
           <Switch checked={settings.data.nightly_refresh} onCheckedChange={(v) => act.nightly.mutate(Boolean(v), { onError: (e) => toast.error(apiText(e, locale)) })} data-testid="learning-nightly" />
         </label>
+      ) : settings.isLoading ? (
+        <Skeleton data-settling className="h-11 w-full" />
       ) : null}
       {q.isLoading ? (
-        <Skeleton className="h-16 w-full" />
+        <Skeleton data-settling className="h-16 w-full" />
       ) : q.isError ? (
         <p role="alert" className="type-footnote text-label-2">{t("learning.list.error")}</p>
       ) : versions.length === 0 ? (
@@ -108,7 +112,7 @@ export function LearningVersions({ termId }: { termId: number | null }) {
         busy={act.revert.isPending}
         onConfirm={doRevert}
       />
-    </section>
+    </SettleStack>
   );
 }
 
@@ -119,6 +123,7 @@ function CalibrationDrafts() {
   const act = useLearningVersionActions();
   const proposals = q.data?.proposals ?? [];
   const applied = Object.entries(q.data?.applied ?? {});
+  if (q.isLoading) return <Settling when />;
   if (!q.data || (proposals.length === 0 && applied.length === 0)) return null;
   return (
     <details className="rounded-lg bg-fill-3 px-3 py-1" data-testid="calibration">

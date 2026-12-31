@@ -35,14 +35,15 @@ import { dur, ease, springs, useReduce } from "@/lib/motion";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { EventChip, chipVars } from "./event-chip";
-import { checkMove, slotFree, spanText, whenText, type CheckResult } from "./model/check";
+import { cellState, checkMove, slotFree, spanText, whenText, type CheckResult } from "./model/check";
 import type { GhostPlacement } from "./model/compare";
 import { GUTTER_W, MIN_CHIP_W, layoutLanes, nowOffset, periodAt, rowTable, spanHeight, visibleRange, type RowTable } from "./model/geometry";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { CalBlock, CalBooking, CalEvent, CalendarModel, WeekMask } from "./model/index-model";
-import { roomCap } from "./model/index-model";
+import { meetingMask, roomCap } from "./model/index-model";
 import { nearestValidStart, snapGhost } from "./model/magnet";
 import { BareButton } from "@/components/shell/bare-button";
+import { OnGrid } from "./on-grid";
 
 export interface GridColumn {
   key: string;
@@ -55,6 +56,8 @@ export interface GridColumn {
   building?: string;
   today?: boolean;
   tag?: string;
+  /** a holiday: hatched, its classes muted, nothing is created there (ADM-002) */
+  closed?: boolean;
 }
 
 export interface MoveIntent {
@@ -105,6 +108,8 @@ export interface TimeGridProps {
   onResize: (ev: CalEvent, sp: number, ep: number) => void;
   onZoom?: (delta: number, anchor: { x: number; y: number }) => void;
   onAnnounce: (msg: string) => void;
+  /** the class menu from the cursor cell (menu key, ⇧F10) or from a long-press that did not move the class */
+  onMenu?: (ev: CalEvent, at: { x: number; y: number }) => void;
   readOnly?: boolean;
   /** minutes of the day, when "now" falls in this view; nowCols = column indices that are today */
   nowMin?: number | null;
@@ -139,11 +144,12 @@ interface Hover {
 
 const DRAG_THRESHOLD = 6;
 const TOUCH_DELAY = 250;
+const TOUCH_MENU_DELAY = 450;
 const TOUCH_TOLERANCE = 8;
 const PAUSE_MS = 600;
 
 function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
-  const { model, mask, columns, colW, rowH, events, colOf, selection, readOnly, headerH } = props;
+  const { model, mask, columns, colW, rowH, events, colOf, selection, readOnly, headerH, onMenu } = props;
   const { t, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const reduce = useReduce();
@@ -291,7 +297,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
     (ev: CalEvent, col: number, sp: number) => {
       const c = columns[col];
       const span = ev.ep - ev.sp;
-      return { room: c.room ?? ev.room, day: c.day, sp, ep: sp + span };
+      return { room: c.room ?? ev.room, day: c.day, sp, ep: sp + span, open: true };
     },
     [columns],
   );
@@ -303,7 +309,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
   /** the slot is free for a booking / class here (the cells' `data-free`): room columns ask the model, others the chips */
   const freeAt = (col: number, period: number): boolean => {
     const c = columns[col];
-    if (!c) return false;
+    if (!c || c.closed) return false;
     return c.room !== null ? slotFree(model, c.room, c.day, period, period, mask) : !eventAt(col, period);
   };
 
@@ -373,17 +379,20 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
       e.stopPropagation();
       const mod = { shift: e.shiftKey, meta: e.metaKey || e.ctrlKey, alt: e.altKey };
       pointer.current = { id: e.pointerId, x: e.clientX, y: e.clientY, ev, type: e.pointerType, started: false, timer: null, mod };
-      if (e.pointerType === "touch" && !readOnly && !ev.a.locked) {
+      if (e.pointerType === "touch") {
+        const fixed = readOnly || ev.a.locked;
         pointer.current.timer = setTimeout(() => {
-          if (pointer.current && !pointer.current.started) {
-            pointer.current.started = true;
-            beginDrag(ev, pointer.current.x, pointer.current.y);
-          }
-        }, TOUCH_DELAY);
+          const pt = pointer.current;
+          if (!pt || pt.started) return;
+          pt.started = true;
+          // a class that cannot be lifted answers the long-press with its menu
+          if (fixed) onMenu?.(ev, { x: pt.x, y: pt.y });
+          else beginDrag(ev, pt.x, pt.y);
+        }, fixed ? TOUCH_MENU_DELAY : TOUCH_DELAY);
       }
       scroller.current?.setPointerCapture(e.pointerId);
     },
-    [readOnly, beginDrag],
+    [readOnly, beginDrag, onMenu],
   );
 
   const onResizeStart = useCallback((e: ReactPointerEvent<HTMLSpanElement>, ev: CalEvent, edge: "start" | "end") => {
@@ -397,8 +406,12 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
   }, [readOnly, colOf]);
 
   // ------------------------------------------------------------------ pointer: empty canvas
+  /** React hands the events of a list opened from the grid (a portal) to the grid as well: a press in it was taken as a
+   * press on the cell behind and never became a click, and Enter opened the class under the grid's cursor (FL-R20-RTB-003) */
+  const fromGrid = (e: { target: EventTarget; currentTarget: Element }) => e.currentTarget.contains(e.target as Node);
+
   const onCanvasPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || pointer.current) return;
+    if (e.button !== 0 || pointer.current || !fromGrid(e)) return;
     const el = scroller.current;
     if (!el) return;
     const p = toContent(e.clientX, e.clientY);
@@ -435,7 +448,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
         const p0 = toContent(pt.x, pt.y);
         const col = Math.floor(p0.x / colW);
         const p = periodAt(rows, p0.y);
-        setCreate({ col, p0: p, p1: p });
+        if (!columns[col]?.closed) setCreate({ col, p0: p, p1: p });
       }
     }
     const cx = e.clientX;
@@ -530,7 +543,12 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
       setHint(null);
       if (cancelled || !h || sp === undefined) return settleBack(d);
       const target = targetFor(d.ev, h.col, sp);
-      if (target.room === d.ev.room && target.day === d.ev.day && target.sp === d.ev.sp) return settleBack(d, false);
+      if (target.room === d.ev.room && target.day === d.ev.day && target.sp === d.ev.sp) {
+        settleBack(d, false);
+        // lifted by a long-press and put down where it was: the finger asked for the menu, not for a move
+        if (pt.type === "touch") onMenu?.(d.ev, { x: e.clientX, y: e.clientY });
+        return;
+      }
       const final = checkMove(model, d.ev, { ...target, mask }, new Set(d.aids));
       const slot = rectFor(h.col, target.sp, target.ep);
       if (!reduce) {
@@ -637,6 +655,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
   };
 
   const onGridKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!fromGrid(e)) return;
     const meta = e.metaKey || e.ctrlKey;
     const focused = kbMove ? null : chipEventOf(e.target);
     if (focused && (colOf(focused) !== cursor.col || cursor.p < focused.sp || cursor.p > focused.ep)) setCursor({ col: colOf(focused), p: focused.sp });
@@ -669,7 +688,17 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
       const tgt = targetFor(next.ev, next.col, next.sp);
       const c = checkMove(model, next.ev, { ...tgt, mask });
       const room = model.roomById.get(tgt.room)?.name ?? "";
-      props.onAnnounce(t("calendar.drag.over", { label: next.ev.a.label, room, when: whenText(tgt.day, tgt.sp, tgt.ep)[lang], state: c.ok ? t("calendar.drag.fits") : c.hard[0]?.text[lang] ?? "" }));
+      props.onAnnounce(t("calendar.drag.over", { label: next.ev.a.label, room, when: whenText(tgt.day, tgt.sp, tgt.ep)[lang], state: cellState(next.ev, tgt, c, lang, t("calendar.drag.fits")) }));
+      return;
+    }
+    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+      if (!at || !onMenu) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const el = scroller.current;
+      const box = el?.getBoundingClientRect();
+      const r = rectFor(colOf(at), at.sp, at.ep);
+      onMenu(at, { x: (box?.left ?? 0) + r.left - (el?.scrollLeft ?? 0) + 8, y: (box?.top ?? 0) + r.top - (el?.scrollTop ?? 0) + Math.min(r.height, 24) });
       return;
     }
     switch (e.key) {
@@ -772,7 +801,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
     return h >= 78 ? 4 : h >= 58 ? 3 : h >= 34 ? 2 : 1;
   };
 
-  const slotState = (c: CheckResult | null): "ok" | "soft" | "hard" => (!c ? "ok" : !c.ok ? "hard" : c.soft.some((s) => s.code === "capacity") ? "soft" : "ok");
+  const slotState = (c: CheckResult | null): "ok" | "soft" | "hard" => (!c ? "ok" : !c.ok ? "hard" : c.soft.some((s) => s.code === "capacity" || s.code === "holiday") ? "soft" : "ok");
   const dragTarget = drag && hover ? targetFor(drag.ev, hover.col, hover.sp) : null;
   const dragSlot = drag && hover ? rectFor(hover.col, hover.sp, hover.sp + drag.span - 1) : null;
   const hintSlot = drag && hover && hint !== null ? rectFor(hover.col, hint, hint + drag.span - 1) : null;
@@ -785,7 +814,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
     if (!c || !tgt) return "";
     if (!c.ok) return `✕ ${c.hard[0]?.text[lang] ?? ""}`;
     const room = model.roomById.get(tgt.room);
-    const soft = c.soft.find((s) => s.code === "capacity");
+    const soft = c.soft.find((s) => s.code === "capacity" || s.code === "holiday");
     if (soft) return `⚠ ${soft.text[lang]}`;
     return `${t("calendar.drag.ok", { room: room?.name ?? "", when: whenText(tgt.day, tgt.sp, tgt.ep)[lang], cap: roomCap(model, room) })} ✓`;
   };
@@ -816,9 +845,13 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
       onPointerUp={(e) => finishPointer(e)}
       onPointerCancel={(e) => finishPointer(e, true)}
       onKeyDown={onGridKeyDown}
+      onContextMenu={() => {
+        // ⌃-click on a Mac is a press and a menu: the press must not select the class underneath
+        if (pointer.current && pointer.current.type !== "touch" && !pointer.current.started) pointer.current = null;
+      }}
       data-testid="time-grid"
     >
-      <p id="cal-grid-help" className="sr-only">{t("calendar.lassoHint")}</p>
+      <span id="cal-grid-help" hidden>{t("calendar.lassoHint")}</span>
       <div className="relative" style={{ width: contentW, height: contentH }}>
         {/* sticky header (room or day headers): thick material, Apple "hard" edge */}
         <div className="cal-sticky sticky top-0 z-20 hairline-b" style={{ width: contentW, height: headerH }} role="row" aria-rowindex={1}>
@@ -865,6 +898,10 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           ))}
         </div>
 
+        {columns.slice(c0, c1 + 1).map((c, i) =>
+          c.closed ? <div key={`closed-${c.key}`} aria-hidden className="cal-closed pointer-events-none absolute" data-testid="closed-column" style={{ left: GUTTER_W + (c0 + i) * colW, top: headerH, width: colW, height: rows.total }} /> : null,
+        )}
+
         {/* grid cells for the visible window: roving-focus targets + stable test hooks */}
         {columns.slice(c0, c1 + 1).map((c, i) => {
           const col = c0 + i;
@@ -908,9 +945,11 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           if (col < c0 || col > c1) return null;
           const r = rectFor(col, b.sp, b.ep);
           return (
-            <div key={b.key} className="cal-block" style={{ left: r.left, top: r.top, width: r.width, height: r.height, outline: culprits.has(b.key) ? "2px solid var(--status-infeasible-solid)" : undefined }} aria-label={t("calendar.insp.blockLabel", { label: b.b.label })} role="note">
-              {b.b.label.toLocaleUpperCase(locale)}
-            </div>
+            <OnGrid key={b.key} row col={col + 2} sp={b.sp + 1} ep={b.ep + 1}>
+              <div className="cal-block" style={{ left: r.left, top: r.top, width: r.width, height: r.height, outline: culprits.has(b.key) ? "2px solid var(--status-infeasible-solid)" : undefined }} aria-label={t("calendar.insp.blockLabel", { label: b.b.label })} role="note">
+                {b.b.label.toLocaleUpperCase(locale)}
+              </div>
+            </OnGrid>
           );
         })}
         {props.bookings.map((bk) => {
@@ -918,10 +957,12 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           if (col < c0 || col > c1) return null;
           const r = rectFor(col, bk.sp, bk.ep);
           return (
-            <div key={bk.key} className="cal-chip cal-booking" style={{ left: r.left, top: r.top, width: r.width, height: r.height, pointerEvents: "none" }} aria-label={`${t("calendar.state.booking")}: ${bk.bk.title}`} role="note">
-              <span className="cal-code truncate">{t("calendar.state.booking")}</span>
-              <span className="cal-line2 truncate">{bk.bk.title}{bk.bk.owner ? ` · ${bk.bk.owner}` : ""}</span>
-            </div>
+            <OnGrid key={bk.key} row col={col + 2} sp={bk.sp + 1} ep={bk.ep + 1}>
+              <div className="cal-chip cal-booking" style={{ left: r.left, top: r.top, width: r.width, height: r.height, pointerEvents: "none" }} aria-label={`${t("calendar.state.booking")}: ${bk.bk.title}`} role="note">
+                <span className="cal-code truncate">{t("calendar.state.booking")}</span>
+                <span className="cal-line2 truncate">{bk.bk.title}{bk.bk.owner ? ` · ${bk.bk.owner}` : ""}</span>
+              </div>
+            </OnGrid>
           );
         })}
 
@@ -945,25 +986,28 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           const r = rectFor(ln.col, ev.sp, ev.ep, ln.lane, ln.lanes);
           const pendingHere = props.pending?.some((p) => p.ev.a.id === ev.a.id);
           return (
-            <ShakeWrap key={ev.key} active={shaking === ev.a.id || props.shakeAid === ev.a.id} reduce={reduce} left={r.left} top={r.top}>
-              <EventChip
-                ev={ev}
-                rect={{ left: 0, top: 0, width: r.width, height: r.height }}
-                lines={lines(ev.sp, ev.ep)}
-                line2={props.line2(ev)}
-                ariaLabel={props.ariaFor(ev)}
-                selected={selection.has(ev.a.id)}
-                culprit={culprits.has(ev.key)}
-                originDrag={(drag?.aids.includes(ev.a.id) ?? false) || (kbMove?.ev.a.id === ev.a.id) || pendingHere}
-                editable={!readOnly}
-                exam={model.exam}
-                compareMoved={props.movedAids?.has(ev.a.id)}
-                tabIndex={-1}
-                onPointerDown={onChipPointerDown}
-                resizable={!readOnly && selection.has(ev.a.id) && selection.size === 1 && !model.exam}
-                onResizeStart={onResizeStart}
-              />
-            </ShakeWrap>
+            <OnGrid key={ev.key} row col={ln.col + 2} sp={ev.sp + 1} ep={ev.ep + 1}>
+              <ShakeWrap active={shaking === ev.a.id || props.shakeAid === ev.a.id} reduce={reduce} left={r.left} top={r.top}>
+                <EventChip
+                  ev={ev}
+                  rect={{ left: 0, top: 0, width: r.width, height: r.height }}
+                  lines={lines(ev.sp, ev.ep)}
+                  line2={props.line2(ev)}
+                  ariaLabel={props.ariaFor(ev)}
+                  selected={selection.has(ev.a.id)}
+                  culprit={culprits.has(ev.key)}
+                  originDrag={(drag?.aids.includes(ev.a.id) ?? false) || (kbMove?.ev.a.id === ev.a.id) || pendingHere}
+                  editable={!readOnly}
+                  exam={model.exam}
+                  past={columns[ln.col]?.closed && !model.exam && (meetingMask(model, ev) & mask) === 0}
+                  compareMoved={props.movedAids?.has(ev.a.id)}
+                  tabIndex={-1}
+                  onPointerDown={onChipPointerDown}
+                  resizable={!readOnly && selection.has(ev.a.id) && selection.size === 1 && !model.exam}
+                  onResizeStart={onResizeStart}
+                />
+              </ShakeWrap>
+            </OnGrid>
           );
         })}
 
@@ -974,43 +1018,46 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           // "+3 çakışma": says what the stack is (the bare red "+3" box meant nothing, review §3 Timetable)
           const label = locale === "tr" ? `+${st.aids.length} çakışma` : `+${st.aids.length} ${st.aids.length === 1 ? "conflict" : "conflicts"}`;
           const style = st.corner
-            ? // bottom-right corner: the top line holds the course code, which must stay readable
+            ? // bottom-right corner: the top line holds the course code, which must stay readable. On touch the 20 px chip
+              // takes the tap up to 44 px high, upwards inside its own class (--hit-up), never over the class below
               { left: full.left + full.width - Math.min(full.width - 8, 88) - 2, top: full.top + Math.max(2, full.height - 22), width: Math.min(full.width - 8, 88), height: 20, zIndex: 4 }
             : { left: lane.left, top: lane.top, width: lane.width, height: lane.height, zIndex: 2 };
           return (
-            <Popover key={st.key}>
-              <PopoverTrigger
-                render={
-                  <BareButton
-                    className={cn("cal-chip items-center justify-center", st.corner && "!flex-row !p-0 !px-1.5 shadow-elev-1")}
-                    data-conflict="true"
-                    data-testid="conflict-stack"
-                    style={{ ...chipVars(8), ...style }}
-                    aria-label={t("calendar.issues.conflicts", { n: st.aids.length + 1 })}
-                    onPointerDown={(e) => e.stopPropagation()}
-                  />
-                }
-              >
-                <span className="cal-code truncate">{label}</span>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-64 gap-1 p-1.5">
-                <p className="px-1.5 pt-1 type-caption text-label-2">{t("calendar.issues.conflicts", { n: st.aids.length + 1 })}</p>
-                <ul className="grid">
-                  {st.items.map((it) => (
-                    <li key={it.aid}>
-                      <BareButton className="flex h-8 w-full items-center rounded-md px-1.5 text-left type-callout hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany([it.aid], false)}>
-                        {it.code}
-                      </BareButton>
+            <OnGrid key={st.key} row col={st.col + 2} sp={st.sp + 1} ep={st.ep + 1}>
+              <Popover>
+                <PopoverTrigger
+                  render={
+                    <BareButton
+                      className={cn("cal-chip items-center justify-center", st.corner && "!flex-row !p-0 !px-1.5 shadow-elev-1 pointer-coarse:!overflow-visible pointer-coarse:after:top-(--hit-up) pointer-coarse:after:bottom-0")}
+                      data-conflict="true"
+                      data-testid="conflict-stack"
+                      style={{ ...chipVars(8), ...style, ...(st.corner ? { "--hit-up": `-${Math.min(24, Math.max(0, full.height - 22))}px` } : {}) }}
+                      aria-label={t("calendar.issues.conflicts", { n: st.aids.length + 1 })}
+                      onPointerDown={(e) => e.stopPropagation()}
+                    />
+                  }
+                >
+                  <span className="cal-code truncate">{label}</span>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-64 gap-1 p-1.5">
+                  <p className="px-1.5 pt-1 type-caption text-label-2">{t("calendar.issues.conflicts", { n: st.aids.length + 1 })}</p>
+                  <ul className="grid">
+                    {st.items.map((it) => (
+                      <li key={it.aid}>
+                        <PopoverClose render={<BareButton className="flex h-8 pointer-coarse:h-11 w-full items-center rounded-md px-1.5 text-left type-callout hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany([it.aid], false)} />}>
+                          {it.code}
+                        </PopoverClose>
+                      </li>
+                    ))}
+                    <li>
+                      <PopoverClose render={<BareButton className="flex h-8 pointer-coarse:h-11 w-full items-center rounded-md px-1.5 text-left type-footnote font-medium text-tint-text hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany(st.aids, false)} />}>
+                        {locale === "tr" ? "Hepsini seç" : "Select all"}
+                      </PopoverClose>
                     </li>
-                  ))}
-                  <li>
-                    <BareButton className="flex h-8 w-full items-center rounded-md px-1.5 text-left type-footnote font-medium text-tint-text hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)" onClick={() => props.onSelectMany(st.aids, false)}>
-                      {locale === "tr" ? "Hepsini seç" : "Select all"}
-                    </BareButton>
-                  </li>
-                </ul>
-              </PopoverContent>
-            </Popover>
+                  </ul>
+                </PopoverContent>
+              </Popover>
+            </OnGrid>
           );
         })}
 
@@ -1042,7 +1089,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           : null}
 
         {/* keyboard cursor */}
-        <div aria-hidden className="pointer-events-none absolute z-[7] rounded-[6px] outline-2 outline-(--focus) [[role=grid]:not(:focus-visible)_&]:hidden" style={{ left: cursorRect.left, top: cursorRect.top, width: cursorRect.width, height: cursorRect.height + 1 }} />
+        <div aria-hidden className="pointer-events-none absolute z-[7] rounded-sm outline-2 outline-(--focus) [[role=grid]:not(:focus-visible)_&]:hidden" style={{ left: cursorRect.left, top: cursorRect.top, width: cursorRect.width, height: cursorRect.height + 1 }} />
 
         {/* the single drop-slot outline that glides between slots */}
         {dragSlot ? (
@@ -1082,7 +1129,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
         {drag ? (
           <motion.div ref={ghostRef} className="pointer-events-none absolute top-0 left-0 z-30" style={{ x: ghostX, y: ghostY, width: colW - 4 }}>
             <motion.div initial={{ scale: 1 }} animate={{ scale: reduce ? 1 : 1.03 }} transition={springs.snappy} className="relative">
-              <motion.div aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-[6px] shadow-elev-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: dur.fast }} />
+              <motion.div aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-sm shadow-elev-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: dur.fast }} />
               <div className="cal-chip" style={{ ...chipVars(drag.ev.a.slot), position: "relative", height: spanHeight(rows, drag.ev.sp, drag.ev.ep) }}>
                 <span className="cal-code truncate">{drag.ev.a.code ?? drag.ev.a.label}{multi ? ` +${drag.aids.length - 1}` : ""}</span>
                 <span className="cal-line2 truncate">{props.line2(drag.ev)}</span>
@@ -1094,7 +1141,7 @@ function TimeGridImpl(props: TimeGridProps, ref: React.Ref<TimeGridHandle>) {
           </motion.div>
         ) : null}
 
-        {props.emptyHint}
+        {props.emptyHint ? <OnGrid row>{props.emptyHint}</OnGrid> : null}
       </div>
     </div>
   );

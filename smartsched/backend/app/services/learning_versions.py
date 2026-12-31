@@ -223,6 +223,11 @@ async def record_version(
             select(func.count()).where(LearnedObservation.reset_id.is_(None), LearnedObservation.term_id == term_id)
         )
     ).scalar_one()
+
+    def compare() -> tuple[str, dict[str, Any]]:
+        return checksum(rows), diff(old, rows)
+
+    digest, changes = await asyncio.to_thread(compare)  # some 10 000 priors as JSON
     v = LearningVersion(
         term_id=term_id,
         number=(prev.number + 1) if prev is not None else 1,
@@ -231,8 +236,8 @@ async def record_version(
         observations=int(n_obs or 0),
         priors=len(rows),
         suggestible=sum(1 for r in rows if r.get("suggestible")),
-        checksum=checksum(rows),
-        diff=diff(old, rows),
+        checksum=digest,
+        diff=changes,
         restored_from=restored_from,
         created_at=utcnow(),
     )
@@ -349,7 +354,7 @@ async def revert(session: AsyncSession, version_id: int, actor: Any) -> dict[str
         await session.execute(insert(LearnedPrior), fresh[chunk : chunk + 2000])
     await session.flush()
     await _put_setting(session, f"{PIN_PREFIX}{v.term_id}", v.id)
-    learning._forget(v.term_id)
+    await learning.forget_fresh(session, v.term_id)
     nv = await record_version(session, v.term_id, trigger="revert", actor=actor, restored_from=v.number)
     await publish_event(
         session,
@@ -473,7 +478,7 @@ async def apply_calibration(session: AsyncSession, attribute: str, value: float 
     )
     from app.services import learning
 
-    learning._forget()
+    await learning.forget_fresh(session)
     return {"applied": cur}
 
 
@@ -571,7 +576,7 @@ async def set_habit(
         reason=reason,
     )
     await learning.recompute_priors(session, p.term_id, subjects=[(p.subject_type, p.subject_key)])
-    learning._forget(p.term_id)
+    await learning.forget_fresh(session, p.term_id)
     return {"prior_id": p.id, "scope": key, "override": data.get(key)}
 
 

@@ -1,19 +1,49 @@
 "use client";
 /**
  * Yapay zekâ › Genel bakış: "is anything wrong?" in one screen — this month's KPIs, the org budget meter, each
- * provider's status, the top users and the latest refusals, each with a way to the tab that explains it.
+ * provider's status, the top users and the latest refusals, each with a way to the tab that explains it. First the
+ * readiness checklist (owner report 2026-12): why AI is off, with the repair for each gate inline, then the
+ * organisation's key, model and AI-policy cards (#ai-key, #ai-model, #ai-policy; IA lane C, formerly Ayarlar › Yapay zekâ).
  */
 import { Alert, Loading } from "@/components/admin/kit";
+import { SettleStack, Settling } from "@/components/common/settle-stack";
 import { BarList } from "@/components/ui/bar-list";
 import { Button } from "@/components/ui/button";
+import { AiSettingsCards } from "@/components/settings/ai-settings";
 import { Card } from "@/components/ui/card";
 import { useAiProviders, useAiRefusals, useAiSummary, useAiUsage } from "@/lib/api/ai-admin";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { Meter, StatTile, StatusWord, Tokens, useAiLabels } from "./ai-kit";
 import { compactTokens, errorMessage, meterState, providerLabel, providerStatus, resetDate, usd } from "./ai-model";
+import { ReadinessCard } from "./readiness-card";
 
 export function OverviewTab({ go }: { go: (tab: string) => void }) {
+  const { t } = useI18n();
+  const providers = useAiProviders();
+  const ready = connectedProviders(providers.data).some((p) => !p.keyless || p.models.length > 0 || p.last_test?.ok === true);
+  return (
+    <SettleStack className="flex flex-col gap-4" data-testid="ai-overview">
+      {/* #260: what a panel without a key can do. True for the code: the helper's index mode, council/fastpath and guardrails */}
+      {providers.data && !ready ? (
+        <p className="type-callout text-label-1" data-testid="ai-works-without-key">
+          {t("aiAdmin.empty.worksWithout")}
+        </p>
+      ) : (
+        <Settling when={providers.isLoading} />
+      )}
+      <ReadinessCard go={go} />
+      <AiSettingsCards />
+      <OverviewFigures go={go} />
+    </SettleStack>
+  );
+}
+
+/** a server that needs no key always "has credentials", also when none runs: it counts as ready once its models are synced or a test passed */
+const connectedProviders = (data: ReturnType<typeof useAiProviders>["data"]) => (data?.providers ?? []).filter((p) => p.has_credentials && p.config.enabled !== false);
+
+/** This month: the KPIs, the budget meter, the providers, the top users and the latest refusals. */
+function OverviewFigures({ go }: { go: (tab: string) => void }) {
   const { t, locale } = useI18n();
   const labels = useAiLabels();
   const summary = useAiSummary();
@@ -22,17 +52,17 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
   const refusals = useAiRefusals();
   if (summary.isLoading) return (
       // mobile-b phase 2 (CLS 0.74 / 0.57 at 390): the tab's cards fill the screen; hold that height while they load
-      <div className="min-h-[70dvh]" aria-busy="true" data-testid="ai-overview-loading">
+      <div className="min-h-[70dvh]" data-settling aria-busy="true" data-testid="ai-overview-loading">
         <Loading />
       </div>
     );
   if (!summary.data) return <Alert tone="error">{errorMessage(summary.error, locale, t("aiAdmin.error.load"))}</Alert>;
   const org = summary.data.org;
   const blocked = summary.data.by_feature.reduce((a, r) => a + r.refused, 0);
-  const connected = (providers.data?.providers ?? []).filter((p) => p.has_credentials && p.config.enabled !== false);
+  const connected = connectedProviders(providers.data);
   const fmt = new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-GB");
   return (
-    <div className="flex flex-col gap-4" data-testid="ai-overview">
+    <SettleStack className="flex flex-col gap-4">
       {org.state === "hard" || org.state === "soft" ? (
         <Alert tone={org.state === "hard" ? "error" : "warning"} testId="ai-org-banner">
           {t(org.state === "hard" ? "aiAdmin.banner.orgHard" : "aiAdmin.banner.orgSoft", { pct: String(Math.round(org.pct ?? 0)) })}
@@ -55,7 +85,7 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
           <p className="type-callout text-label-2">{t("aiAdmin.budget.none")}</p>
         )}
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2" data-settling={providers.isLoading || users.isLoading || undefined}>
         <Card className="gap-3 px-4 py-4" data-testid="ai-ov-providers">
           <h3 className="type-headline text-label-1">{t("aiAdmin.tab.providers")}</h3>
           {!connected.length && providers.data ? <p className="type-callout text-label-2">{t("aiAdmin.empty.noProvider")}</p> : null}
@@ -95,6 +125,6 @@ export function OverviewTab({ go }: { go: (tab: string) => void }) {
           {t("aiAdmin.overview.toGuard")}
         </Button>
       </Card>
-    </div>
+    </SettleStack>
   );
 }

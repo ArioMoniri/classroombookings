@@ -5,20 +5,23 @@
  * booking; this list shows the clashes so a planner can open each booking and edit or cancel it with a reason
  * (the detail sheet carries the same permissions and scopes as the grid).
  */
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { crbs, crbsError, useBookingConflicts, useBookingContext } from "@/lib/api/crbs";
+import { crbs, crbsError, useBookingConflicts, useBookingContext, useClosedDayBookings } from "@/lib/api/crbs";
 import { useI18n } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n";
 import { BookingDetailSheet } from "@/components/bookings/booking-detail-sheet";
 import { bookingErrorMessage } from "@/components/bookings/booking-errors";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
 import { groupConflicts, periodSpan, summariseConflicts, type ConflictHolder } from "./conflicts-model";
-import { Alert, Field, Loading, PageTitle, SelectField } from "./kit";
+import { CoveredList } from "./holiday-impact";
+import { Alert, Field, Loading, PageTitle, SectionTitle, SelectField } from "./kit";
+import { usePermissions } from "@/lib/api/shell-extra";
+import { holidayLine } from "@/lib/holiday";
 import { BareButton } from "@/components/shell/bare-button";
 import { ConflictBanner } from "@/components/conflicts/conflict-banner";
 
@@ -28,9 +31,33 @@ const KIND: Record<ConflictHolder["kind"], { key: MessageKey; tone: "locked" | "
   booking: { key: "crbs.conflicts.kind.booking", tone: "tint" },
 };
 
+/** ADM-001: bookings made before their day was closed. They stand; the planner decides about each one. */
+function ClosedDaySection({ onOpen }: { onOpen: (id: number) => void }) {
+  const { t } = useI18n();
+  const fmt = useBookingFormat();
+  const { can } = usePermissions();
+  const q = useClosedDayBookings(can("planning.edit"));
+  if (!q.data?.count) return null;
+  return (
+    <section aria-labelledby="closed-days-title" className="flex flex-col gap-3" data-testid="closed-day-bookings">
+      <SectionTitle id="closed-days-title">{t("closedDays.sectionTitle")}</SectionTitle>
+      <Alert tone="warning">{t("closedDays.sectionLead", { n: q.data.count })}</Alert>
+      {q.data.days.map((d) => (
+        <div key={`${d.term_id}:${d.date}`} className="flex flex-col gap-1.5">
+          <h3 className="type-headline text-label-1">
+            {fmt.long(d.date)} <span className="type-callout font-normal text-label-2">· {holidayLine(d.name, t)}</span>
+          </h3>
+          <CoveredList bookings={d.bookings} withDate={false} onOpen={onOpen} />
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export function ConflictsAdmin() {
   const { t, n } = useI18n();
   const fmt = useBookingFormat();
+  const qc = useQueryClient();
   const ctx = useBookingContext();
   // "" = the current session (CRBS default), "all" = every session
   const [pick, setPick] = useState<string>("");
@@ -52,7 +79,7 @@ export function ConflictsAdmin() {
         title={t("crbs.admin.conflicts.title")}
         subtitle={t("crbs.admin.conflicts.lead")}
         actions={
-          <Button className="pointer-coarse:h-11" variant="secondary" size="sm" onClick={() => q.refetch()} disabled={q.isFetching} data-testid="conflicts-refresh">
+          <Button className="pointer-coarse:h-11" variant="secondary" size="sm" onClick={() => (void q.refetch(), void qc.invalidateQueries({ queryKey: ["crbs", "conflicts", "closed-days"] }))} disabled={q.isFetching} data-testid="conflicts-refresh">
             <RefreshCw aria-hidden className={q.isFetching ? "motion-safe:animate-spin" : undefined} />
             {t("crbs.conflicts.refresh")}
           </Button>
@@ -119,6 +146,7 @@ export function ConflictsAdmin() {
           </ul>
         ) : null}
       </Card>
+      <ClosedDaySection onOpen={setOpen} />
       <BookingDetailSheet bookingId={open} onOpenChange={(o) => !o && setOpen(null)} fmt={fmt} />
     </div>
   );

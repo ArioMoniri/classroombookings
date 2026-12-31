@@ -28,6 +28,9 @@ PY="$(command -v python || command -v python3)"
 export ENVIRONMENT=dev DATABASE_URL="sqlite+aiosqlite:///$W/e2e.db" UPLOAD_DIR="$W/e2e-uploads" \
        ADMIN_EMAIL="${E2E_ADMIN_EMAIL:-admin@smartsched.local}" ADMIN_PASSWORD="${E2E_ADMIN_PASSWORD:-Admin-2026!}" \
        APP_SECRET=pod-ci-e2e-secret-0123456789abcdef0123456789 JWT_SECRET=pod-ci-e2e-jwt-0123456789abcdef0123456789ab
+# SQLite has one writer at a time for the whole database (PostgreSQL, which every install uses, has not): on a busy host
+# a background job held it for longer than the default 15 s and an unrelated click answered 500.
+export SQLITE_BUSY_TIMEOUT_MS="${SQLITE_BUSY_TIMEOUT_MS:-60000}"
 export E2E_BOOKING_CLOCK="${E2E_BOOKING_CLOCK-2026-02-16T08:00}"
 rm -f "$W/e2e.db"
 if [ "${E2E_EMPTY:-0}" = "1" ]; then

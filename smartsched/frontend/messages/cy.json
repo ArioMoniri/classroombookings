@@ -30,6 +30,9 @@
     "classes": {
       "col": {
         "weeks": "Wythnosau"
+      },
+      "change": {
+        "weeks": "Wythnosau"
       }
     },
     "mapping": {
@@ -71,7 +74,8 @@
       "miniMonth": "Mis"
     },
     "move": {
-      "day": "Dydd"
+      "day": "Dydd",
+      "onlyWeek": "Wythnos"
     },
     "scrubber": "Wythnos"
   },
@@ -81,6 +85,12 @@
     },
     "col": {
       "weeks": "Wythnosau"
+    },
+    "history": {
+      "field": {
+        "day": "Dydd",
+        "weeks": "Wythnosau"
+      }
     }
   },
   "roomsV2": {
@@ -102,7 +112,10 @@
     },
     "audit": {
       "f": {
-        "days": "Dyddiau"
+        "days": "Dyddiau",
+        "day": "Dydd",
+        "minutes": "Munudau",
+        "weeks": "Wythnosau"
       }
     }
   },

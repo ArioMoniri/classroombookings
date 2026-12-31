@@ -55,7 +55,11 @@ function settled(): Loading {
 /** Puts a language's texts in place (the server's static copy, a loaded chunk) and tells subscribers. */
 export function registerMessages(locale: Locale, dict: DeepPartial<Messages>): void {
   dictionaries[locale] = dict;
-  loading[locale] = settled();
+  // a request under way keeps its promise: React replays the suspended provider when it settles, and another promise from
+  // `use()` in that replay is the "suspended by an uncached promise" error (glisse sprint, seen on the phone's /bookings)
+  const inFlight = loading[locale];
+  if (inFlight) inFlight.status = "fulfilled";
+  else loading[locale] = settled();
   version++;
   listeners.forEach((l) => l());
 }
@@ -105,7 +109,7 @@ export interface LocaleInfo {
 
 export const LOCALE_INFO: Record<Locale, LocaleInfo> = {
   tr: { name: "Türkçe", tag: "tr" },
-  en: { name: "English", tag: "en" },
+  en: { name: "English", tag: "en-GB" },
 };
 
 export function isLocale(value: string | undefined | null): value is Locale {
@@ -129,9 +133,9 @@ export function displayLocale(value: string | undefined | null): Locale | null {
   return normalizeLocale(value) ?? "en";
 }
 
-/** BCP 47 tag of a locale for `Intl`. */
-export function intlLocale(locale: Locale): string {
-  return LOCALE_INFO[locale]?.tag ?? locale;
+/** BCP 47 tag of a locale for `Intl`. English is British: "en" alone is American to Intl and writes the month first. */
+export function intlLocale(locale: string): string {
+  return LOCALE_INFO[locale as Locale]?.tag ?? locale;
 }
 
 function lookup(dict: DeepPartial<Messages> | Messages, key: string): string | undefined {
@@ -234,6 +238,33 @@ function formatPlurals(raw: string, vars: Vars, locale: Locale): string {
   return out + raw.slice(last);
 }
 
+/**
+ * English after a count of one: "1 class", not "1 classes". Most messages hold the plural only, so the noun that follows
+ * a placeholder worth 1 (with up to two words between: "1 free room") loses its plural, and "are/have/were" right after it
+ * follow. Messages with an explicit `plural` keep what they say.
+ */
+const COUNTED =
+  "rooms|classes|bookings|requests|people|periods|days|dates|weeks|files|rows|items|events|sections|changes|exams|courses|records|matches|results|seats|students|places|groups|rules|users|accounts|entries|warnings|conflicts|errors|minutes|hours|programmes|departments|holidays|sessions|terms|times|runs|reasons|wishes|notes|decisions|links|devices|invitations|filters|messages|buildings|permissions|placements|blocks|duties|deliveries|cohorts|instructors|cells|tables|blockers|signatures|meetings|gaps|lines|issues|slots|attempts";
+const COUNT_ONE = new RegExp(`(?<![/\\w,.}]|\\ball )\\{(\\w+)\\}( (?:(?!(?:of|and|or|in|on|at|by|for|from|to|per|than|with|without|the|a|your|is|are|has|have) )[a-z-]+ ){0,2})(${COUNTED})\\b((?:(?: still| already)? (?:are|have|were|keep|need|stay|ask|get|do|change)\\b)?)`, "g");
+const VERB: Record<string, string> = { are: "is", have: "has", were: "was", do: "does" };
+
+export function singularNoun(noun: string): string {
+  if (noun === "people") return "person";
+  if (noun.endsWith("ies")) return `${noun.slice(0, -3)}y`;
+  return /(?:ss|ch|sh)es$/.test(noun) ? noun.slice(0, -2) : noun.slice(0, -1);
+}
+
+function countOfOne(raw: string, vars: Vars): string {
+  if (!Object.values(vars).some((v) => v === 1 || v === "1")) return raw;
+  return raw.replace(COUNT_ONE, (all, name: string, between: string, noun: string, tail: string, at: number) => {
+    if (String(vars[name]) !== "1") return all;
+    // the verb belongs to the count only where the count opens the sentence ("the last {n} days are deleted" does not)
+    const opens = /(?:^|[.;:(·] |^\+|The )$/.test(raw.slice(0, at));
+    const verb = opens ? tail.replace(/[a-z]+$/, (w) => (/^(?:still|already)$/.test(w) ? w : (VERB[w] ?? `${w}s`))) : tail;
+    return `{${name}}${between}${singularNoun(noun)}${verb}`;
+  });
+}
+
 export function translate(locale: Locale, key: MessageKey, vars?: Vars, overrides?: MessageOverrides): string {
   const own = overrides && Object.hasOwn(overrides, key) ? overrides[key] : undefined;
   // per key: the override, the locale's own text, English, the key itself
@@ -241,7 +272,7 @@ export function translate(locale: Locale, key: MessageKey, vars?: Vars, override
   const en = dictionaries.en;
   const raw = own ?? (mine && lookup(mine, key)) ?? (en && lookup(en, key)) ?? key;
   if (!vars) return raw;
-  const text = raw.includes(", plural,") ? formatPlurals(raw, vars, locale) : raw;
+  const text = raw.includes(", plural,") ? formatPlurals(raw, vars, locale) : locale === "en" ? countOfOne(raw, vars) : raw;
   return text.replace(/\{(\w+)\}/g, (_, name: string) => (name in vars ? String(vars[name]) : `{${name}}`));
 }
 

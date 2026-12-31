@@ -44,7 +44,8 @@ test.describe("SmartSched smoke (real backend)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/Özet|Dashboard/);
 
     // Import wizard: the Bahar planning list again (the import is idempotent: unchanged rows are not rewritten)
-    await page.getByTestId("nav-import").click();
+    // ia-simplify §3.1: the Veri hub opens /import (its children: Dosyalardan kur, İçe aktar, Yeni program, Katalog, Derslikler)
+    await page.getByTestId("nav-hub-data").click();
     await expect(page.getByTestId("import")).toBeVisible();
     await page.getByTestId("import-kind-planning-list").click();
     await page.getByTestId("file-input").setInputFiles(PLANNING_LIST);
@@ -59,7 +60,7 @@ test.describe("SmartSched smoke (real backend)", () => {
     expect(total, "the real workbook has parse warnings").toBeGreaterThan(0);
 
     // Requests → the classes review view; a row opens the inspector
-    await page.getByTestId("nav-requests").click();
+    await page.getByTestId("nav-hub-requests").click();
     await expect(page).toHaveURL(/\/classes/);
     const rows = page.getByTestId("classes-row");
     await expect(rows.first()).toBeVisible({ timeout: 30_000 });
@@ -87,18 +88,21 @@ test.describe("SmartSched smoke (real backend)", () => {
     await expect(page.getByTestId("run-view")).toBeVisible();
     await expect(page.getByTestId("run-verdict")).toBeVisible({ timeout: 30_000 });
     if (run.status !== "FEASIBLE" && run.status !== "OPTIMAL") {
-      await expect(page.getByTestId("diagnosis-card").first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("diagnosis-card").or(page.getByTestId("unplaced-row")).first()).toBeVisible({ timeout: 30_000 });
       // the server-grouped data issues are a request of their own (GET /runs/{id}/data-issues, 5-6 s on a loaded pod)
       await expect(page.locator("[data-testid^=issue-group-]").first()).toBeVisible({ timeout: 30_000 });
     }
     await expect(page.getByTestId("chat-panel")).toBeVisible();
 
-    // Settings: AI tab without a key says so (no fake masked key), solver tab, users tab
-    await page.getByTestId("nav-settings").click();
+    // Tercihler, then the moved cards (IA lane C): the AI key card without a key says so (no fake masked key); the solver card
+    // ia-simplify §3.1: Ayarlar left the sidebar; the user menu's "Tercihler" row opens /settings
+    await page.locator('aside [data-testid="user-menu"]').click();
+    await page.getByTestId("user-menu-prefs").click();
     await expect(page.getByTestId("settings")).toBeVisible();
-    await page.getByTestId("tab-ai").click();
+    await page.goto("/settings?tab=ai"); // the old deep link redirects to the card
+    await expect(page.getByTestId("ai-settings")).toBeVisible();
     await expect(page.getByTestId("api-key-masked")).toHaveCount(0);
-    await page.getByTestId("tab-solver").click();
+    await page.goto("/admin/planning#solver");
     await expect(page.getByTestId("save-solver")).toBeVisible();
   });
 

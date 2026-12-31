@@ -56,10 +56,25 @@ def changed_fields(obj: Any, data: Mapping[str, Any]) -> tuple[dict[str, Any], d
     return before, after
 
 
-def forced_reason(conflicts: Iterable[Any]) -> str:
-    msgs = [str(c.get("message") if isinstance(c, Mapping) else c) for c in conflicts]
+def forced_suffix(count: int, head: str, lang: str = "tr") -> str:
+    """The structured part of a forced move's audit reason, in the request language (flow-loop #56): the
+    administrator's own words stay in front of it, the audit list and the CSV show the stored text as is.
+    ``"1 çakışmaya rağmen zorlandı: HEM 242"`` / ``"forced despite 1 conflict: HEM 242"``."""
+    tail = f": {head}" if head else ""
+    if lang == "tr":
+        return f"{count} çakışmaya rağmen zorlandı{tail}"
+    return f"forced despite {count} conflict{'' if count == 1 else 's'}{tail}"
+
+
+def capacity_override_suffix(what: str, lang: str = "tr") -> str:
+    """The same for a room kept although its class does not fit: ``"yine de sabitlendi: 100 öğrenci …"``."""
+    return f"yine de sabitlendi: {what}" if lang == "tr" else f"override: {what}"
+
+
+def forced_reason(conflicts: Iterable[Any], lang: str = "tr") -> str:
+    msgs = [str((c.get(f"message_{lang}") or c.get("message")) if isinstance(c, Mapping) else c) for c in conflicts]
     head = "; ".join(m for m in msgs[:5] if m)
-    return f"forced despite {len(msgs)} conflict(s)" + (f": {head}" if head else "")
+    return forced_suffix(len(msgs), head, lang)
 
 
 async def record_assignments(
@@ -104,10 +119,12 @@ async def record_assignments(
 
 
 __all__ = [
+    "capacity_override_suffix",
     "ASSIGNMENT_FIELDS",
     "assignment_snapshot",
     "changed_fields",
     "forced_reason",
+    "forced_suffix",
     "record_assignments",
     "snapshot_from_undo",
 ]

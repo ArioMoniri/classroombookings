@@ -125,7 +125,8 @@ async function openSheet(page: Page): Promise<void> {
   await page.goto("/profile#calendar");
   await page.getByTestId("cal-open").click();
   await expect(page.getByTestId("cal-sheet")).toBeVisible();
-  await expect(page.getByTestId("cal-scopes")).toBeVisible();
+  // the choices count the term's published classes: seconds on a loaded server, with a loading state meanwhile
+  await expect(page.getByTestId("cal-scopes")).toBeVisible({ timeout: 45_000 });
 }
 
 async function noSideScroll(page: Page): Promise<void> {
@@ -223,10 +224,10 @@ for (const [label, device] of [
       // not linked: Derslerim is closed with its reason
       await expect(page.getByTestId("cal-scope-my_classes")).toHaveAttribute("aria-disabled", "true");
       await expect(page.getByTestId("cal-scope-reason-my_classes")).toContainText("öğretim elemanı kaydına bağlı değil");
-      // no department he may export: the department card is closed with the reason (no department list)
+      // no department at all (#229): the department card is closed and says so (no department list)
       const card = page.getByTestId("cal-scope-department_classes");
       await expect(card).toHaveAttribute("aria-disabled", "true");
-      await expect(card).toContainText("Bu bölümün derslerini dışa aktarma yetkiniz yok.");
+      await expect(card).toContainText("Hesabınız bir bölüme bağlı değil; planlama ofisine başvurun.");
       await expect(page.getByTestId(`cal-scope-department_classes:${ctx.departmentId}`)).toHaveCount(0);
       const forged = await call<{ detail?: { code?: string } }>("POST", "/calendar/subscriptions", { scope_kind: "department_classes", scope_id: ctx.departmentId, channel: "link" }, await token(MEHMET.username, MEHMET.password));
       expect(forged.status).toBe(403);
@@ -251,7 +252,7 @@ for (const [label, device] of [
 test("CAL-09 Ayarlar › Entegrasyonlar: the export block, co-instructor names off by default", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
-  await page.goto("/settings?tab=integrations");
+  await page.goto("/admin/integrations?area=calendar&setup=calendar.push");
   const block = page.getByTestId("cal-admin-export");
   await expect(block).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("cal-admin-field-co_instructors")).not.toHaveAttribute("data-checked", /.*/);

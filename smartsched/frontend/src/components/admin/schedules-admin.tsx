@@ -7,6 +7,7 @@
 import { Grid3x3, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { SettleStack, SettlingCard } from "@/components/common/settle-stack";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { Card } from "@/components/ui/card";
@@ -62,8 +63,8 @@ export function SchedulesAdmin() {
   return (
     <div className="flex flex-col gap-5">
       <PageTitle title={t("crbs.admin.schedules.title")} subtitle={t("crbs.admin.schedules.lead")} />
-      <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
-        <div className="flex flex-col gap-3">
+      <SettleStack below="lg" className="grid gap-5 lg:grid-cols-[260px_1fr]">
+        <SettleStack className="flex flex-col gap-3">
           <Card className="py-1">
             {schedules.isLoading ? <Loading className="px-4" /> : null}
             <ul>
@@ -93,9 +94,9 @@ export function SchedulesAdmin() {
               <Plus />
             </Button>
           </form>
-        </div>
-        {current ? <ScheduleEditor key={current.id} schedule={current} onDeleted={() => setPick(null)} /> : <p className="type-callout text-label-2">{t("crbs.schedules.none")}</p>}
-      </div>
+        </SettleStack>
+        {current ? <ScheduleEditor key={current.id} schedule={current} onDeleted={() => setPick(null)} /> : schedules.isLoading ? <SettlingCard rows={6} data-testid="schedule-loading" /> : <p className="type-callout text-label-2">{t("crbs.schedules.none")}</p>}
+      </SettleStack>
     </div>
   );
 }
@@ -138,14 +139,14 @@ function ScheduleEditor({ schedule, onDeleted }: { schedule: Schedule; onDeleted
           <p className="type-callout text-label-2">{t("crbs.schedules.fromGridLead")}</p>
           <DaysPicker value={days} onChange={setDays} label={t("crbs.schedules.days")} />
           <div>
-            <Button disabled={!days.length || fromGrid.isPending} onClick={() => fromGrid.mutate(undefined, { onSuccess: () => toast.success(t("crbs.schedules.fromGridDone")), onError: toastError })} data-testid="periods-from-grid" aria-busy={fromGrid.isPending || undefined}>
+            <Button disabled={!days.length} busy={fromGrid.isPending} onClick={() => fromGrid.mutate(undefined, { onSuccess: () => toast.success(t("crbs.schedules.fromGridDone")), onError: toastError })} data-testid="periods-from-grid">
               <BusyLabel busy={fromGrid.isPending} label={t("busy.working")} icon={<Grid3x3 aria-hidden />}>
               {t("crbs.schedules.fromGrid")}</BusyLabel>
             </Button>
           </div>
         </section>
       ) : (
-        <div className="overflow-x-auto rounded-xl bg-(--mat-thick-solid) edge-hairline">
+        <div className="overflow-x-auto rounded-xl bg-(--mat-thick-solid) edge-hairline [--table-surface:var(--mat-thick-solid)]">
           <Table>
             <TableHeader>
               <TableRow>
@@ -154,7 +155,7 @@ function ScheduleEditor({ schedule, onDeleted }: { schedule: Schedule; onDeleted
                 <TableHead className="hidden sm:table-cell">{t("crbs.schedules.grid")}</TableHead>
                 <TableHead className="hidden sm:table-cell">{t("crbs.schedules.days")}</TableHead>
                 <TableHead>{t("crbs.schedules.bookable")}</TableHead>
-                <TableHead className="w-10 pr-3">
+                <TableHead pin="end" className="w-10 pr-3">
                   <span className="sr-only">{t("crbs.common.actions")}</span>
                 </TableHead>
               </TableRow>
@@ -199,7 +200,7 @@ function PeriodRow({ period: p, fmtDays }: { period: Period; fmtDays: (d: number
       <TableCell>
         <Switch size="sm" checked={p.bookable} aria-label={t("crbs.schedules.bookableNamed", { name: p.name })} onCheckedChange={(v) => update.mutate({ bookable: v }, { onError: toastError })} />
       </TableCell>
-      <TableCell className="pr-3">
+      <TableCell pin="end" className="pr-3">
         <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label={t("crbs.rooms.deleteNamed", { name: p.name })} onClick={() => remove.mutate(undefined, { onError: toastError })}>
           <Trash2 />
         </Button>

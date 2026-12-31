@@ -6,6 +6,9 @@
 // pure CSS, so it cannot sit outside the track (the dark "thumb 16 px above the track" bug was a layoutId
 // projection at rest). Only `transform` transitions, on --spring-glass-morph (motion pattern 2); the width
 // snaps. Reduced motion: the global rule zeroes the duration. API unchanged.
+// Glisse sprint (2026-12-25): the default variant lifts, drags and selects like the SegmentedControl (glisse/press.ts);
+// the line variant and vertical lists keep the plain gliding indicator. The resting offset is a `transform`, so the
+// drag can add its own `translate`.
 // Touch (2026-10-16 mobile polish; T-R2-05): triggers are at least 44 px tall on coarse pointers (the shared track drops its
 // vertical padding there, segmented-control.tsx) and carry the 44 × 44 coarse hit area (ui/hit-area.ts) for narrow ones,
 // so a tap on the track's rim still selects the tab even inside a clipping list (MOBILE.md M-02).
@@ -15,6 +18,7 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
+import { holdSegments } from "@/components/ui/glisse/press"
 import { coarseHitArea } from "@/components/ui/hit-area"
 import { segmentedThumb, segmentedTrack } from "@/components/ui/segmented-control"
 
@@ -59,6 +63,7 @@ function TabsList({
   className,
   variant = "default",
   children,
+  onPointerDown,
   ...props
 }: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
   return (
@@ -66,17 +71,22 @@ function TabsList({
       <TabsPrimitive.List
         data-slot="tabs-list"
         data-variant={variant}
+        onPointerDown={(event) => {
+          onPointerDown?.(event)
+          holdSegments(event)
+        }}
         className={cn(tabsListVariants({ variant }), className)}
         {...props}
       >
         {children}
         <TabsPrimitive.Indicator
           data-slot="tabs-indicator"
+          data-lens={variant === "line" ? undefined : "segment"}
           renderBeforeHydration
           className={cn(
             variant === "line"
               ? "pointer-events-none absolute -bottom-[5px] left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-full bg-tint transition-transform duration-(--spring-glass-morph-ms) ease-(--spring-glass-morph)"
-              : cn(segmentedThumb, "left-0 w-(--active-tab-width) translate-x-(--active-tab-left)")
+              : cn(segmentedThumb, "left-0 w-(--active-tab-width) [transform:translateX(var(--active-tab-left))]")
           )}
         />
       </TabsPrimitive.List>
@@ -89,7 +99,7 @@ function TabsTrigger({ className, children, ...props }: TabsPrimitive.Tab.Props)
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex h-full flex-1 items-center justify-center gap-1.5 rounded-full px-3 pointer-coarse:min-h-11 type-callout font-medium whitespace-nowrap text-label-2 transition-colors duration-(--dur-fast) group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-label-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-1 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 data-active:text-label-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative inline-flex h-full flex-1 items-center justify-center gap-1.5 rounded-full px-3 pointer-coarse:min-h-11 type-callout font-medium whitespace-nowrap text-label-2 transition-colors duration-(--dur-fast) group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-label-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-1 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 data-active:text-label-1 data-over:text-label-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "group-data-[variant=line]/tabs-list:px-0.5 group-data-[variant=line]/tabs-list:data-active:text-label-1",
         coarseHitArea,
         className

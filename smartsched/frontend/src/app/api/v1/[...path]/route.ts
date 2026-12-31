@@ -3,6 +3,7 @@
  * - attaches `Authorization: Bearer <jwt>` from the httpOnly cookie
  * - `auth/login` and `auth/sso/exchange` (the Microsoft sign-in ticket) store the JWT in the cookie and return the
  *   user (plus the exchange's `next` / `welcome` / `inviter_name`), never the token
+ * - `auth/change-password` puts the continued session into the cookie (#298)
  * - forwards the client address from nginx (`x-forwarded-for`, `x-real-ip`; docs/SECURITY.md F3)
  * - redirects pass through (`auth/sso/entra/start` → Microsoft, `…/callback` → the panel), with `Location`
  * There is no mock mode: every request goes to the real backend.
@@ -10,9 +11,10 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_COOKIE, COOKIE_MAX_AGE, backendBaseUrl } from "@/lib/server/config";
+import { cookieSecure } from "@/lib/server/cookie-secure";
 import { TRUSTED_COOKIE, type TokenAnswer } from "@/components/auth/mfa-model";
 import { maskIdentifier } from "@/lib/api/auth-security";
-import { settle } from "@/lib/server/mfa-session";
+import { me, setSession, settle } from "@/lib/server/mfa-session";
 
 /** AU-17 (AU-B API.md §1–§7): answers that carry a session after a second step / enrolment / reset / invite. The
  *  page's own sign-in steps go through app/api/auth/mfa/[step]; these keep direct callers working the same way. */
@@ -39,6 +41,7 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const jar = await cookies();
   const token = jar.get(AUTH_COOKIE)?.value;
+  const secure = cookieSecure(req.headers);
 
   const headers = new Headers();
   // x-forwarded-for / x-real-ip: the client address nginx wrote ($remote_addr), so the backend's per-address
@@ -80,15 +83,14 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
         } catch {
           /* no identifier: no account line */
         }
-        return settle(data, { masked: identifier ? maskIdentifier(identifier) : null, next: null });
+        return settle(data, { masked: identifier ? maskIdentifier(identifier) : null, next: null, secure, from: req.headers });
       }
       return NextResponse.json({ detail: "Login response missing token" }, { status: 502 });
     }
     let user: unknown = data.user ?? null;
     if (!user) {
       // FastAPI's TokenOut carries no user: resolve it with the fresh token.
-      const me = await resolve(new Request(new URL(`${backendBaseUrl()}/api/v1/auth/me`), { headers: { authorization: `Bearer ${data.access_token}`, accept: "application/json" } }));
-      if (me.ok) user = await me.json();
+      user = await me(data.access_token, req.headers);
     }
     // AU-16: the one-time "IdP asserted no MFA" notice travels with the exchange answer
     const idpMfa = data.idp_mfa_missing ? { idp_mfa_missing: true, idp_mfa_message_tr: data.idp_mfa_message_tr ?? null, idp_mfa_message_en: data.idp_mfa_message_en ?? null } : {};
@@ -98,7 +100,7 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
     const res = NextResponse.json({ user, password_change_required: Boolean(data.password_change_required), ...setup, ...extra });
     // the cookie must not outlive the JWT (backend TokenOut.expires_in, seconds)
     const maxAge = typeof data.expires_in === "number" && data.expires_in > 0 ? Math.floor(data.expires_in) : COOKIE_MAX_AGE;
-    res.cookies.set({ name: AUTH_COOKIE, value: data.access_token, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge });
+    res.cookies.set({ name: AUTH_COOKIE, value: data.access_token, httpOnly: true, sameSite: "lax", secure, path: "/", maxAge });
     return res;
   }
   if (upstream.ok && req.method === "POST" && (SESSION_AFTER.has(segment) || NESTED_SESSION(segment))) {
@@ -109,7 +111,15 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (data?.recovery_codes) extra.recovery_codes = data.recovery_codes;
     if (data?.passkey) extra.passkey = data.passkey;
     if (NESTED_SESSION(segment)) extra.ok = true;
-    return settle(answer, { masked: null, next: null }, extra);
+    return settle(answer, { masked: null, next: null, secure, from: req.headers }, extra);
+  }
+  if (segment === "auth/change-password" && upstream.ok) {
+    // #298: every token of the person has ended; `session` continues this device, which passed its second step already
+    const data = (await upstream.json().catch(() => null)) as { ok?: boolean; signed_out?: boolean; session?: { access_token?: string; expires_in?: number } } | null;
+    const fresh = data?.session?.access_token;
+    const res = NextResponse.json({ ok: data?.ok ?? true, signed_out: fresh ? false : Boolean(data?.signed_out) });
+    if (fresh) setSession(res, fresh, Math.floor(data?.session?.expires_in ?? 0), secure);
+    return res;
   }
   if (upstream.status === 401 && token) {
     const res = passthrough(upstream);

@@ -4,10 +4,12 @@ import { MoreHorizontal, Search } from "lucide-react";
 import { motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { WhatsNewIndicator } from "@/components/admin/whats-new";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Button } from "@/components/ui/button";
+import "@/components/ui/glisse/material.css";
+import { useGlassRefraction } from "@/components/ui/glisse/use-glass-refraction";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress, ProgressIndicator, ProgressTrack } from "@/components/ui/progress";
 import { useRuns } from "@/lib/api/hooks";
@@ -32,9 +34,13 @@ export function useBreadcrumbs(): Crumb[] {
   // T-R1-08: /moderation/people/<own instructor> is the academician's "Geçmişim" (the planners' console is not theirs)
   const { can, perms } = usePermissions();
   const mine = useModerationMe(!can("planning.view") && pathname.startsWith("/moderation/people/"));
-  const own = mine.data?.instructor_id ?? null;
+  // flow-loop R1 #9: both query-fed inputs read as unknown in the hydration pass. TopBar hydrates in its own Suspense
+  // boundary after the shell root started GET /auth/me; with the answer already cached, a teacher's trail went from the
+  // server's two crumbs (capsule) to one between the HTML and the first client render: React #418 on /moderation/me.
+  const hydrated = useHydrated();
+  const own = hydrated ? (mine.data?.instructor_id ?? null) : null;
   // T-R2-08: a teacher's /moderation(/me) crumb is "Taleplerim" alone; until the permissions are known, the planner trail
-  const planner = perms ? can("planning.view") : true;
+  const planner = hydrated && perms ? can("planning.view") : true;
   return useMemo(() => breadcrumbs(pathname, t, { ownPersonId: own, planner }), [pathname, t, own, planner]);
 }
 
@@ -48,10 +54,11 @@ export function useThickening() {
   const solid = useReducedTransparency();
   const { scrollY } = useScroll();
   const tint = useTransform(scrollY, [0, 48], [0.35, 1]);
+  const appear = useTransform(scrollY, [0, 48], [0, 1]);
   const titleOpacity = useTransform(scrollY, [24, 56], [0, 1]);
   const [scrolled, setScrolled] = useState(false);
   useMotionValueEvent(scrollY, "change", (y) => setScrolled(y > 8));
-  return { reduce, solid, tint, titleOpacity, scrolled };
+  return { reduce, solid, tint, appear, titleOpacity, scrolled };
 }
 
 /** Backdrop pass of a shell bar; tint-only (blur-budget.ts) keeps the edge and ambient but drops the blur. */
@@ -60,19 +67,25 @@ const BACKDROP = "[backdrop-filter:var(--mat-chrome-filter)] [-webkit-backdrop-f
 /**
  * A floating capsule whose material thickens with scroll. Decorative layers are aria-hidden and inert.
  * `tintOnly`: no blur pass; the tint layer is the chrome solid, so content scrolling under it stays hidden.
+ * glisse sprint 2026-12 (docs/design/v3/glisse-sprint-2026-12.md):
+ * `bare`: a title, not a control group, so it has no glass at rest; the whole capsule fades in as content comes under it.
+ * `refract`: its rim bends the page behind it where that is allowed (Chromium, fine pointer, one capsule on screen).
  */
-export function ThickeningCapsule({ children, className, label, tintOnly = false }: { children: ReactNode; className?: string; label?: string; tintOnly?: boolean }) {
-  const { reduce, solid, tint, scrolled } = useThickening();
+export function ThickeningCapsule({ children, className, label, tintOnly = false, bare = false, refract = false }: { children: ReactNode; className?: string; label?: string; tintOnly?: boolean; bare?: boolean; refract?: boolean }) {
+  const { reduce, solid, tint, appear, scrolled } = useThickening();
+  const glass = useRef<HTMLSpanElement>(null);
+  useGlassRefraction(glass, refract && !tintOnly);
+  // each layer fades itself: an opacity on the capsule would strip the blur from inside it (motion_designer §4)
+  const fade = (scrollLinked: typeof tint, rest: number) =>
+    solid
+      ? { style: { opacity: 1 } }
+      : reduce
+        ? { animate: { opacity: scrolled ? 1 : rest }, initial: false as const, transition: tween.fadeIn }
+        : { style: { opacity: scrollLinked } };
   return (
     <div role={label ? "toolbar" : undefined} aria-label={label} data-scrolled={scrolled} data-chrome={tintOnly ? "tint" : "glass"} className={cn("relative isolate flex items-center gap-0.5 rounded-full p-1", className)}>
-      <span aria-hidden className={cn("pointer-events-none absolute inset-0 -z-20 rounded-[inherit] shadow-elev-1", !tintOnly && BACKDROP)} />
-      <motion.span
-        aria-hidden
-        className={cn("pointer-events-none absolute inset-0 -z-10 rounded-[inherit]", tintOnly ? "bg-(--mat-chrome-solid)" : "bg-(--mat-chrome)")}
-        style={{ opacity: solid ? 1 : reduce ? undefined : tint }}
-        animate={reduce && !solid ? { opacity: scrolled ? 1 : 0.35 } : undefined}
-        transition={tween.fadeIn}
-      />
+      <motion.span ref={glass} aria-hidden className={cn("pointer-events-none absolute inset-0 -z-20 rounded-[inherit] shadow-elev-1", !tintOnly && (refract ? "glass-refract" : BACKDROP))} {...(bare ? fade(appear, 0) : null)} />
+      <motion.span aria-hidden className={cn("pointer-events-none absolute inset-0 -z-10 rounded-[inherit]", tintOnly ? "bg-(--mat-chrome-solid)" : "bg-(--mat-chrome)")} {...(bare ? fade(appear, 0) : fade(tint, 0.35))} />
       {children}
     </div>
   );
@@ -94,10 +107,7 @@ function RunIsland({ run }: { run: ScheduleRun }) {
       <PopoverTrigger
         render={
           <Button variant="ghost" className="gap-2 bg-tint-soft text-tint-text hover:bg-tint-soft aria-expanded:bg-tint-soft" data-testid="run-island">
-            <span className="relative flex size-2" aria-hidden>
-              <span className="absolute inset-0 rounded-full bg-(--accent) opacity-60 motion-safe:animate-ping" />
-              <span className="relative size-2 rounded-full bg-(--accent)" />
-            </span>
+            <span className="size-2 shrink-0 rounded-full bg-(--accent)" aria-hidden />
             <span className="tabular-nums">
               {t("glass.shell.runShort", { id: run.id })} · {run.status === "QUEUED" ? t("glass.shell.queuedShort") : `${run.progress}%`}
             </span>
@@ -122,7 +132,7 @@ function RunIsland({ run }: { run: ScheduleRun }) {
   );
 }
 
-/** Desktop and tablet: two floating capsules (where am I · what can I do) that thicken on scroll. */
+/** Desktop and tablet: the trail (bare text until content scrolls under it) and one floating action capsule. */
 export function TopBar() {
   const { t } = useI18n();
   const crumbs = useBreadcrumbs();
@@ -140,7 +150,8 @@ export function TopBar() {
     <header className="pointer-events-none sticky top-0 z-30 hidden px-4 pt-2 pb-1 sm:px-6 lg:block lg:px-8">
       <div className="mx-auto flex w-full max-w-[1600px] items-center gap-3">
       {trail ? (
-      <ThickeningCapsule className="pointer-events-auto min-w-0 px-3" tintOnly={tintOnly}>
+      // -ml-3: at rest the first crumb stands on the page column, above the H1; the capsule overhangs it by its padding
+      <ThickeningCapsule className="pointer-events-auto -ml-3 min-w-0 px-3" tintOnly={tintOnly} bare>
         <nav aria-label={t("glass.shell.breadcrumb")} className="min-w-0">
           <ol className="flex h-8 items-center gap-1 type-callout">
             {crumbs.map((c, i) => (
@@ -169,7 +180,7 @@ export function TopBar() {
       </ThickeningCapsule>
       ) : null}
       <div className="flex-1" />
-      <ThickeningCapsule className="pointer-events-auto" label={t("glass.shell.toolbar")} tintOnly={tintOnly}>
+      <ThickeningCapsule className="pointer-events-auto" label={t("glass.shell.toolbar")} tintOnly={tintOnly} refract>
         {running ? <RunIsland run={running} /> : null}
         {/* HX-02: "Ara veya sor… ⌘K" (opens the palette; the helper is a row there) */}
         <HelperTrigger />
@@ -198,7 +209,7 @@ export function MobileTopBar() {
   const title = crumbs.at(-1)?.label ?? "";
   const tintOnly = useTintOnlyChrome();
   return (
-    <header className="sticky top-0 z-30 box-content flex h-12 items-center gap-2 pt-[env(safe-area-inset-top)] [@media(max-height:500px)]:static pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] lg:hidden @container [&_svg]:size-5!" data-scrolled={scrolled} data-chrome={tintOnly ? "tint" : "glass"}>
+    <header className="sticky top-0 z-30 box-content flex h-12 items-center gap-2 pt-[env(safe-area-inset-top)] [@media(max-height:500px)]:relative pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] lg:hidden @container [&_svg]:size-5!" data-scrolled={scrolled} data-chrome={tintOnly ? "tint" : "glass"}>
       <span aria-hidden className={cn("pointer-events-none absolute inset-0 -z-20", !tintOnly && BACKDROP)} />
       <motion.span aria-hidden className={cn("pointer-events-none absolute inset-0 -z-10 edge-hairline-b", tintOnly ? "bg-(--mat-chrome-solid)" : "bg-(--mat-chrome)")} style={{ opacity: solid ? 1 : reduce ? undefined : tint }} animate={reduce && !solid ? { opacity: scrolled ? 1 : 0.35 } : undefined} transition={tween.fadeIn} />
       {/* the left is never empty: the mark always, the page title beside it once the large title has scrolled away.

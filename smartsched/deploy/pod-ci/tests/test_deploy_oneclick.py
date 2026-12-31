@@ -109,6 +109,24 @@ def test_dry_deploy_of_each_profile(tmp_path: Path, profile: str) -> None:
     assert env_file(tmp_path)["ADMIN_EMAIL"] == "admin@uni.edu.tr"
 
 
+def test_seed_loads_staff_workbooks_from_an_own_folder_only(tmp_path: Path) -> None:
+    """The default folder is the repository's test data, however it is spelled; any other one is the operator's."""
+    fixtures = REPO / "smartsched/backend/tests/fixtures"
+    link = tmp_path / "link"
+    link.symlink_to(fixtures)
+    for i, (folder, own) in enumerate([(None, 0), (str(fixtures), 0), (str(link), 0), (str(tmp_path / "3/files"), 1)]):
+        env = fake_env(tmp_path / str(i))
+        env.pop("SEED_FILES_DIR")
+        if folder:
+            env["SEED_FILES_DIR"] = folder
+        (tmp_path / str(i) / "profile.env").write_text("SEED_PROFILE=institution\n")
+        r = deploy(env, "--admin-email", "admin@uni.edu.tr")
+        assert r.returncode == 0, r.stdout + r.stderr
+        (seeded,) = [c for c in calls(tmp_path / str(i)) if "/seed/tool/seed.py run" in c]
+        assert f"-e SEED_OWN_FILES={own} " in seeded
+        assert ("approval mode and room master" in r.stdout) == (own == 0)
+
+
 def test_profile_flag_overrides_the_file_and_refuses_unknown(tmp_path: Path) -> None:
     env = fake_env(tmp_path)
     (tmp_path / "profile.env").write_text("SEED_PROFILE=institution\n")

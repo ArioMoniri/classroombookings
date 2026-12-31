@@ -122,11 +122,11 @@ async def test_admin_api_dry_run_then_confirm(client, tmp_path):
     admin = await login(client)
     r = await client.post(
         "/api/v1/users",
-        json={"email": "planlama@uni.edu.tr", "role": "PLANNER", "password": "planlama-1234"},
+        json={"email": "planlama@uni.edu.tr", "role": "PLANNER", "password": "mavi-kapi-1234"},
         headers=admin,
     )
     assert r.status_code == 201, r.text
-    planner = await login(client, "planlama@uni.edu.tr", "planlama-1234")
+    planner = await login(client, "planlama@uni.edu.tr", "mavi-kapi-1234")
     files = [("files", (p.name, p.read_bytes(), "application/sql")) for p in _dump(tmp_path)]
     url = "/api/v1/crbs-upgrade"
     assert (await client.post(url, files=files, headers=planner)).status_code == 403

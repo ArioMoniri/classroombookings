@@ -15,7 +15,8 @@ import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { diagCounts, groupDiagnoses, suggestionSummary } from "./invigilation-model";
 
-const KNOWN = new Set(["no_candidates", "slot_shortage", "cap_shortage", "overlap_shortage", "locked_conflict", "lock_stale", "teaching_unchecked", "exams_without_room", "exams_without_date", "pool_empty"]);
+/** every diagnosis code the backend writes (diagnosis-codes.test.ts compares); a newer one gets a general title */
+export const KNOWN_CODES: ReadonlySet<string> = new Set(["no_candidates", "slot_shortage", "cap_shortage", "overlap_shortage", "locked_conflict", "lock_stale", "teaching_unchecked", "exams_without_room", "exams_without_date", "pool_match", "pool_empty", "load_imbalance"]);
 const STEP = 10;
 
 export function DiagnosisList({ items, onPost, postLabel }: { items: readonly Diagnosis[]; onPost: (postKey: string) => void; postLabel?: (postKey: string) => string }) {
@@ -51,7 +52,7 @@ function Group({ code, severity, resolved, items, posts, defaultOpen, onPost, po
   const [shown, setShown] = useState(STEP);
   const Icon = resolved ? CheckCircle2 : severity === "error" ? XOctagon : severity === "warning" ? AlertTriangle : Info;
   const tone = resolved ? "bg-status-feasible text-status-feasible-fg" : severity === "error" ? "bg-status-infeasible text-status-infeasible-fg" : severity === "warning" ? "bg-status-warning text-status-warning-fg" : "bg-fill-2 text-label-1";
-  const name = KNOWN.has(code) ? t(`invigilation.diag.code.${code}` as MessageKey) : code;
+  const name = t(`invigilation.diag.code.${KNOWN_CODES.has(code) ? code : "other"}` as MessageKey);
   const title = resolved ? t("invigilation.diag.resolvedGroup", { title: name }) : name;
   // a resolved shortage needs no advice any more
   const tips = resolved ? [] : suggestionSummary(items, lang);

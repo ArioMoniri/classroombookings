@@ -149,14 +149,14 @@ export function previewBody(f: WishForm): WishIn | null {
 }
 
 /**
- * The fallback of the server's sentence (`teacher_preferences._texts`): "PSY 277 §1: oda tercihi C 404", shown only
+ * The fallback of the server's sentence (`teacher_preferences._texts`): "PSY 277 §1: derslik tercihi C 404", shown only
  * while the `?dry_run=1` preview is on its way; the preview's `items[].text` replaces it.
  */
 export function wishSentence(f: WishForm, labels: readonly string[], roomNames: readonly string[], lang: Lang): string {
   const what = labels.slice(0, 3).join(", ") + (labels.length > 3 ? " …" : "");
   if (f.kind === "room_preference") {
     const names = roomNames.join(", ") || "…";
-    return lang === "tr" ? `${what}: oda tercihi ${names}` : `${what}: room preference ${names}`;
+    return lang === "tr" ? `${what}: derslik tercihi ${names}` : `${what}: room preference ${names}`;
   }
   if (f.kind === "building_preference") {
     const names = f.buildings.join(", ") || "…";
@@ -184,6 +184,7 @@ export function classOrder(labels: Iterable<string>): string[] {
 export const KNOWN_ERRORS = [
   "not_linked",
   "not_yours",
+  "not_your_department",
   "hard",
   "weight",
   "kind",
@@ -261,7 +262,7 @@ export function filterGroups(groups: readonly WishGroup[], f: ReviewFilter, q: s
   });
 }
 
-/** "bölüm odasından sonra": what the department asked first, as the rule lists it */
+/** "bölüm dersliğinden sonra": what the department asked first, as the rule lists it */
 export function departmentAsk(p: Pick<TeacherPref, "kind" | "department">): string[] {
   if (p.kind === "room_preference") return p.department.rooms ?? [];
   if (p.kind === "building_preference") return p.department.buildings ?? [];
@@ -272,3 +273,29 @@ export function departmentAsk(p: Pick<TeacherPref, "kind" | "department">): stri
 export const REJECT_CODES = ["room_unavailable", "conflicts_department", "capacity", "planning_policy", "other"] as const;
 export type RejectCode = (typeof REJECT_CODES)[number];
 export const isRejectCode = (v: string | null | undefined): v is RejectCode => !!v && (REJECT_CODES as readonly string[]).includes(v);
+
+export interface JointClass {
+  label: string;
+  students: number;
+  /** false: a group has no student number, so `students` is a lower bound */
+  complete: boolean;
+}
+
+/** The joint classes among the picked ones, each once, the largest first (ROADMAP P19-T2: does the room fit them all?). */
+export function jointClasses(selected: readonly Pick<Matching, "joint" | "label">[]): JointClass[] {
+  const out = new Map<string, JointClass>();
+  for (const m of selected) {
+    if (!m.joint?.students) continue;
+    const label = (m.joint.labels.length ? m.joint.labels : [m.label]).join(" + ");
+    out.set(`${label}|${m.joint.students}`, { label, students: m.joint.students, complete: m.joint.complete });
+  }
+  return [...out.values()].sort((a, b) => b.students - a.students);
+}
+
+/** Whether a room seats every group of the largest joint class; null when that cannot be said. */
+export function fitsJoint(capacity: number | null, joint: readonly JointClass[]): boolean | null {
+  const [big] = joint;
+  if (!big || !capacity) return null;
+  if (capacity < big.students) return false;
+  return joint.every((j) => j.complete) ? true : null;
+}

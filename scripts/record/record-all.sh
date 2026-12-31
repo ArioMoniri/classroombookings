@@ -13,6 +13,7 @@
 # README settings (each can be overridden): lossless screencast capture, 20 fps, a 1280x800 viewport, GIF clips
 # (one per `clip` id of a journey, < 9 MB), a quicker camera. Themes: REC_THEMES (default "light").
 # REC_TR_JOURNEYS (default "reserve-panel approval-flow"): also recorded with the Turkish interface.
+# REC_LANGS (e.g. "tr"): only these languages, for every journey named.
 # chat-edit is left out unless named: it needs an Anthropic key in the backend, which the stack does not have.
 # A failing journey is reported and skipped. REC_KEEP_UP=1 leaves the stack running afterwards (e.g. for
 # screens.mjs, which then shows the bookings, the approval rule and the account the journeys made).
@@ -45,7 +46,7 @@ seeded_stack() {
   if [[ -f "$WORK/rec.snapshot.db" ]]; then
     REC_SKIP_BUILD="${REC_SKIP_BUILD:-1}" REC_SNAPSHOT=1 "$HERE/stack.sh" up
   else
-    "$HERE/stack.sh" up && "$HERE/stack.sh" runs && "$HERE/stack.sh" snapshot
+    "$HERE/stack.sh" up && "$HERE/stack.sh" runs && "$HERE/stack.sh" plain && "$HERE/stack.sh" snapshot
   fi
 }
 
@@ -65,6 +66,7 @@ for j in "${JOURNEYS[@]}"; do
   for theme in "${THEMES[@]}"; do
     langs=(en)
     [[ " ${TR_JOURNEYS[*]} " == *" $j "* ]] && langs+=(tr)
+    [[ -n "${REC_LANGS:-}" ]] && read -r -a langs <<<"$REC_LANGS"
     for lang in "${langs[@]}"; do
       if [[ "$mode" == fresh ]]; then
         "$HERE/stack.sh" up --fresh || { SUMMARY+=("$j/$theme/$lang: stack failed"); continue; }

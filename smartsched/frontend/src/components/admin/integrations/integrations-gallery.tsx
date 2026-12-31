@@ -18,7 +18,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Alert, ConfirmDialog, Loading, NoAccess, PageTitle } from "@/components/admin/kit";
+import { Alert, ConfirmDialog, Loading, PageTitle } from "@/components/admin/kit";
+import { NoAccess } from "@/components/common/no-access";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,8 +29,9 @@ import { problemText } from "@/lib/api/error-text";
 import { useIntegrationsStatus, useToggleConnector, type AreaKey, type ConnectorCard, type IntegrationArea } from "@/lib/api/integrations";
 import { useI18n } from "@/lib/i18n/provider";
 import { usePermissions } from "@/lib/permissions";
+import { CalendarOffText } from "@/components/settings/calendar-sync-admin";
 import { ConnectorCardView, StatusPill, cardName } from "./connector-card";
-import { TABS, attentionCards, countsLine, galleryHref, matches, parseSetupHref, switchIntent, tabOf, type HubTab } from "./integrations-model";
+import { TABS, attentionCards, countsLine, galleryHref, matches, parseSetupHref, resolveSetup, switchIntent, tabOf, type HubTab } from "./integrations-model";
 import { SetupSheet } from "./setup-sheet";
 
 export const HUB_PERMS = ["setup.settings", "planning.admin"];
@@ -66,9 +68,9 @@ function GalleryBody({ canEdit }: { canEdit: boolean }) {
 
   const areas = status.data?.areas ?? [];
   const all = areas.flatMap((a) => a.cards);
-  const byKey = new Map(all.map((c) => [c.key, c] as const));
-  // `setup` is a card key; an area may also link with its own short name (`?area=identity&setup=entra`)
-  const openCard = setupKey ? (byKey.get(setupKey) ?? (tab !== "all" ? byKey.get(`${tab}.${setupKey}`) : undefined) ?? all.find((c) => c.key.endsWith(`.${setupKey}`)) ?? null) : null;
+  // `setup` is a card key, an area's short name for one (`?area=identity&setup=entra`) or an area's whole sheet
+  const target = resolveSetup(setupKey, tab, all);
+  const openCard = target.kind === "card" ? target.card : null;
   const sheetKey = openCard?.key ?? setupKey;
   const attention = attentionCards(all);
   const shown = (tab === "all" ? areas : areas.filter((a) => a.key === tab)).map((a) => ({ ...a, cards: a.cards.filter((c) => matches(c, q)) })).filter((a) => a.cards.length > 0);
@@ -118,6 +120,7 @@ function GalleryBody({ canEdit }: { canEdit: boolean }) {
     focusCard(key); // back to the card that opened the sheet, never <body>
   };
 
+  const offCalendar = confirmOff?.toggle?.field === "calendar_sync_enabled";
   const counts = countsLine(status.data?.counts ?? {});
   const tabCount = (x: HubTab) => (x === "all" ? all.length : (areas.find((a) => a.key === x)?.cards.length ?? 0));
   const tabLabel = (x: HubTab) => t(x === "all" ? "integrations.tab.all" : `integrations.tab.${x}`);
@@ -181,7 +184,7 @@ function GalleryBody({ canEdit }: { canEdit: boolean }) {
           </TabsContent>
         ))}
       </Tabs>
-      <SetupSheet open={setupKey !== null} cardKey={sheetKey} card={openCard} tab={tab} loading={status.isLoading} canEdit={canEdit} busy={toggle.isPending} onSwitch={onSwitch} onClose={closeSetup} />
+      <SetupSheet open={setupKey !== null} cardKey={sheetKey} card={openCard} missing={target.kind === "missing"} tab={tab} loading={status.isLoading} canEdit={canEdit} busy={toggle.isPending} onSwitch={onSwitch} onClose={closeSetup} />
       <ConfirmDialog
         open={confirmOff !== null}
         onOpenChange={(o) => {
@@ -191,8 +194,9 @@ function GalleryBody({ canEdit }: { canEdit: boolean }) {
             if (!setupKey) focusCard(key);
           }
         }}
-        title={confirmOff ? t("integrations.confirmOff.title", { name: cardName(confirmOff, locale) }) : ""}
-        description={t("integrations.confirmOff.body")}
+        // both calendar cards carry the one calendar-sync switch: the question names what really stops (#244)
+        title={offCalendar ? t("notifications.admin.calendar.offTitle") : confirmOff ? t("integrations.confirmOff.title", { name: cardName(confirmOff, locale) }) : ""}
+        description={offCalendar ? <CalendarOffText /> : t("integrations.confirmOff.body")}
         confirmLabel={t("integrations.confirmOff.confirm")}
         destructive
         busy={toggle.isPending}
@@ -258,12 +262,12 @@ function AreaSection({
   const key = area.key as AreaKey;
   const hid = `integrations-${key}-h`;
   return (
-    <section aria-labelledby={hid} className="grid gap-3" data-testid={`integrations-area-${key}`}>
+    <section aria-labelledby={hid} className="grid grid-cols-1 gap-3" data-testid={`integrations-area-${key}`}>
       <h2 id={hid} className={heading ? "type-title-3 text-label-1" : "sr-only"}>
         {t(`integrations.tab.${key}`)}
       </h2>
       <p className="type-footnote text-label-2">{t(`integrations.tabLead.${key}`)}</p>
-      <ul className={phone ? "grid gap-2" : "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
+      <ul className={phone ? "grid grid-cols-1 gap-2" : "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
         {area.cards.map((c) => (
           <li key={c.key}>
             <ConnectorCardView ref={(el) => registerTrigger(c.key, el)} card={c} row={phone} canEdit={canEdit} busy={busyKey === c.key} onPrimary={onPrimary} onSwitch={onSwitch} />
@@ -271,12 +275,14 @@ function AreaSection({
         ))}
       </ul>
       {key === "ai" ? (
-        <p className="type-footnote text-label-2">
-          {t("integrations.ai.lead")}{" "}
-          <Link href="/admin/ai" className="text-tint-text underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="integrations-ai-link">
-            {t("integrations.ai.open")}
-          </Link>
-        </p>
+        <>
+          <p className="type-footnote text-label-2">
+            {t("integrations.ai.lead")}{" "}
+            <Link href="/admin/ai" className="text-tint-text underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" data-testid="integrations-ai-link">
+              {t("integrations.ai.open")}
+            </Link>
+          </p>
+        </>
       ) : null}
     </section>
   );

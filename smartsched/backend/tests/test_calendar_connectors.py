@@ -127,7 +127,7 @@ async def test_google_connect_then_create_update_cancel_reach_the_calendar(env, 
     # the full sync pushed the booking made before connecting
     eid = f"smartsched{conn.id}p{before['id']}"
     ev = fake.events[("primary", eid)]
-    assert ev["summary"] == "A 101 – P1" and ev["location"] == "A 101"
+    assert ev["summary"] == "Bölüm toplantısı; İç denetim (A 101)" and ev["location"] == "A 101"
     assert ev["start"] == {"dateTime": "2026-02-16T08:30:00", "timeZone": "Europe/Istanbul"}
     assert ev["end"] == {"dateTime": "2026-02-16T09:10:00", "timeZone": "Europe/Istanbul"}
     assert ev["description"] == "Bölüm toplantısı; İç denetim"
@@ -193,7 +193,7 @@ async def test_google_choose_calendar_moves_events_and_duplicate_ids_are_idempot
     other = (await env.book(teacher, "A101", TUE, "P1")).json()
     fake.events[(cals[1]["id"], f"smartsched{conn.id}p{other['id']}")] = {"summary": "eski"}
     await worker.wait_idle()
-    assert fake.events[(cals[1]["id"], f"smartsched{conn.id}p{other['id']}")]["summary"] == "A 101 – P1"
+    assert fake.events[(cals[1]["id"], f"smartsched{conn.id}p{other['id']}")]["summary"] == "A 101 – 1. ders"
 
 
 async def test_microsoft_refreshes_tokens_retries_with_backoff_and_needs_reauth(env, monkeypatch):  # noqa: F811
@@ -223,7 +223,7 @@ async def test_microsoft_refreshes_tokens_retries_with_backoff_and_needs_reauth(
     assert posts[1].headers["prefer"] == 'IdType="ImmutableId"'  # ids survive a move to another folder
     body = fake.body(posts[1])
     assert body["start"] == {"dateTime": "2026-02-16T05:30:00", "timeZone": "UTC"}  # 08:30 Istanbul
-    assert body["subject"] == "A 101 – P1" and body["body"]["content"] == "Sınav"
+    assert body["subject"] == "Sınav (A 101)" and body["body"]["content"] == "Sınav"
     # the 60 s token was refreshed before the API call (grant_type=refresh_token, same scopes)
     refreshes = [r for r in fake.calls("POST", "/oauth2/v2.0/token") if fake.form(r)["grant_type"] == "refresh_token"]
     assert refreshes and fake.form(refreshes[0])["refresh_token"].startswith("0.AXkA-refresh-")

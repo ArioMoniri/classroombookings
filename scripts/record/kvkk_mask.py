@@ -8,14 +8,14 @@ recording or screenshot.
 DB is the throwaway SQLite database of the recording stack ($REC_WORKDIR/rec.db, see stack.sh). Never point it
 at product data. Every instructor keeps its row, its id and its title; only the name changes:
 
-    title "Dr. Öğr. Üyesi", full_name "Ahmet Can Küçükkurt"  ->  full_name "A. C. K."  (shown "Dr. Öğr. Üyesi A. C. K.")
+    title "Dr. Öğr. Üyesi", full_name "Itır Köşk Pınartaş"  ->  full_name "I. K. P."  (shown "Dr. Öğr. Üyesi I. K. P.")
 
 The masked value is derived from the real name, so nothing is invented, and two instructors with the same
 initials stay two rows (the ids differ), so the solver sees exactly the same data. The same replacement runs
 over every text and JSON column (imported source rows, exam requests' instructor text, grid block labels, run
-results): any run of two or more consecutive words of an instructor's name, in any casing ("Elif DORMAN",
-"Merve ANTMEN" for "Fatma Merve Antmen"), becomes its initials, and so does a lone surname right after an initial
-or a title ("D. D. Deliormanlı"), and a first name before "hoca" ("EMRAH HOCA" -> "E. HOCA").
+results): any run of two or more consecutive words of an instructor's name, in any casing ("Ömür KUZUBAŞ",
+"Gülkız MAVİOBA" for "Buket Gülkız Mavioba"), becomes its initials, and so does a lone surname right after an initial
+or a title ("D. D. Küçükyaprak"), and a first name before "hoca" ("SUTAN HOCA" -> "S. HOCA").
 JSON cells are decoded first, so \\u-escaped names are found too. Instructors' e-mail addresses and phone
 numbers are cleared.
 
@@ -53,6 +53,11 @@ stack.sh keeps them in $REC_WORKDIR/fixtures, the only workbooks a test stack ac
 audit snapshots, council artifacts) for two consecutive words of a known name, and with --uploads DIR every stored
 .xlsx / .csv upload; it reports `table.column: N cells` / `upload: N files`, never a value.
 
+    python3 scripts/record/kvkk_mask.py DB --plain --names FILE
+
+--plain is the last step before pictures are taken: every person key becomes plain initials ("Ad. K." -> "A. K."), in
+the names and in every text and JSON column. Two people may then look the same; nothing is imported after it.
+
 --check changes nothing and only reports. The last lines count the cells that still hold a whole word equal to
 an original surname: these are ordinary words that happen to be surnames ("Bulut", "Bellek" in course names);
 read the samples before publishing media.
@@ -79,7 +84,7 @@ NOT_A_NAME = re.compile(
     r"(?i)(bölüm|fakülte|okul|enstitü|merkez|hastane|koordinat|müdür|daire|birim|department|faculty|school|"
     r"program|ders|staj|lab|kulüp|toplantı|sınav|seminer|eğitim|klinik|ünite|anabilim)"
 )
-# a first name used with "hoca" ("EMRAH HOCA", "syb emre hoca dersi") -> its initial
+# a first name used with "hoca" ("SUTAN HOCA", "syb barış hoca dersi") -> its initial
 HOCA = re.compile(r"(?<!\w)[^\W\d_]{2,}(?=\s+hoca(?:sı|nın|ya|yla)?(?!\w))")
 TEXT_TYPES = ("CHAR", "TEXT", "JSON", "CLOB")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
@@ -103,13 +108,13 @@ def is_title(w: str) -> bool:
 
 
 def initial(w: str) -> str:
-    """'Küçükkurt' -> 'K.'; hyphenated parts get one each ('Yılmaz-Kaya' -> 'Y.-K.')."""
+    """'Pınartaş' -> 'P.'; hyphenated parts get one each ('Yılmaz-Kaya' -> 'Y.-K.')."""
     parts = [p for p in w.split("-") if any(ch.isalpha() for ch in p)]
     return "-".join(upper_tr(next(ch for ch in p if ch.isalpha())) + "." for p in parts)
 
 
 def initials(name: str) -> str:
-    """'Ahmet Can KÜÇÜKKURT' -> 'A. C. K.'; leading title fragments ('Üye.') are kept; '-' and digits dropped."""
+    """'Itır Köşk PINARTAŞ' -> 'I. K. P.'; leading title fragments ('Üye.') are kept; '-' and digits dropped."""
     out: list[str] = []
     lead = True
     for w in name.split():
@@ -204,7 +209,7 @@ def mask_person(full: str, keys: dict[str, str]) -> str:
 
 
 def names_in_text(text: str) -> list[str]:
-    """Free-text instructor cells ('Prof.Dr.Irmak D. Subaşı, Öğr. Gör. X Y') -> the names without titles."""
+    """Free-text instructor cells ('Prof.Dr.Irmak D. Altsel, Öğr. Gör. X Y') -> the names without titles."""
     spaced = re.sub(r"\.(?=[^\W\d_])", ". ", text)
     out = []
     for seg in re.split(r"[,;/&\n]+|\s+ve\s+|\s+-\s+", spaced):
@@ -246,20 +251,20 @@ class Masker:
             ws = name_words(full)
             if ws and len(ws[-1]) >= 3:
                 surnames.add(lower_tr(ws[-1]))
-            # every run of 2+ consecutive name words ("Merve Antmen" inside "Fatma Merve Antmen")
+            # every run of 2+ consecutive name words ("Gülkız Mavioba" inside "Buket Gülkız Mavioba")
             for i in range(len(ws)):
                 for j in range(i + 2, len(ws) + 1):
                     runs.add(lower_tr(" ".join(ws[i:j])))
         self.runs = bounded(runs) if runs else None
-        # a lone surname right after an initial or a title: "D. D. Deliormanlı", "Dr. Arslan"
-        # ("D. D. Deliormanlı", "Ö.KURT")
+        # a lone surname right after an initial or a title: "D. D. Küçükyaprak", "Dr. Arslan"
+        # ("D. D. Küçükyaprak", "A.AYER")
         self.lone = (
             re.compile(r"(?:(?<=[^\W\d_]\. )|(?<=[^\W\d_]\.))(?:" + trie_pattern(surnames) + r")(?!\w)")
             if surnames
             else None
         )
         self.surnames = surnames
-        # a capitalised word + a surname that is not also an ordinary word ("Fatih DeMİR" in a grid note);
+        # a capitalised word + a surname that is not also an ordinary word ("Behçet OrAK" in a grid note);
         # vocabulary = words of course, programme, faculty and room names ("Modern Türk Edebiyatı" stays)
         pair = {x for x in surnames if x not in vocabulary and len(x) >= 4}
         self.pair = re.compile(r"(?<!\w)[^\W\d_]{2,}\s+(?:" + trie_pattern(pair) + r")(?!\w)") if pair else None
@@ -445,16 +450,17 @@ def mask_file(src: str, dst: str, masker: Masker) -> bool:
                 setattr(wb.properties, attr, "SmartSched")
                 changed = True
         for ws in wb.worksheets:
-            for row in ws.iter_rows():
-                for c in row:
-                    if isinstance(c.value, str):
-                        new = masker.text(c.value)
-                        if new != c.value:
-                            c.value, changed = new, True
-                    if c.comment is not None:
-                        text, author = masker.text(c.comment.text or ""), masker.text(c.comment.author or "")
-                        if (text, author) != (c.comment.text or "", c.comment.author or ""):
-                            c.comment, changed = Comment(text, author), True
+            # only the cells the file has: iter_rows() makes every cell up to the last used column, and one stray cell in
+            # column XEV made 25 million of them (8 GB, killed on 2026-12-30)
+            for c in list(ws._cells.values()):
+                if isinstance(c.value, str):
+                    new = masker.text(c.value)
+                    if new != c.value:
+                        c.value, changed = new, True
+                if c.comment is not None:
+                    text, author = masker.text(c.comment.text or ""), masker.text(c.comment.author or "")
+                    if (text, author) != (c.comment.text or "", c.comment.author or ""):
+                        c.comment, changed = Comment(text, author), True
         if changed or dst != src:
             wb.save(dst)
         return changed
@@ -533,12 +539,56 @@ def _audit_updates(con: sqlite3.Connection, col: str, updates: list[tuple[str, i
         con.executemany("delete from audit_purge_windows where id = ?", [(i,) for i in ids])
 
 
+class Plain(Masker):
+    """Person keys -> plain initials, over the same cells (``Masker.cell``/``value``)."""
+
+    def __init__(self, full_names: list[str]) -> None:
+        keys = {k for k in person_keys(full_names).values() if initials(k) != k}
+        self.rx = re.compile(r"(?<!\w)(?:" + "|".join(sorted(map(re.escape, keys), key=len, reverse=True)) + ")") if keys else None
+        self.hits = Counter()
+
+    def text(self, s: str) -> str:
+        if self.rx is None:
+            return s
+        s, n = self.rx.subn(lambda m: initials(m.group(0)), s)
+        self.hits["names"] += n
+        return s
+
+
+def plain(db: str, names_file: str) -> int:
+    with open(names_file, encoding="utf-8") as fh:
+        reduce = Plain(json.load(fh))
+    con = sqlite3.connect(db, timeout=60)
+    cells = 0
+    for t, c in text_columns(con):
+        # canonical names and aliases are import keys, never shown
+        if t == "catalog_aliases" or (t == "instructors" and c != "full_name"):
+            continue
+        updates = []
+        for rowid, val in con.execute(f'select rowid, "{c}" from "{t}" where "{c}" is not null'):
+            if isinstance(val, str):
+                new = reduce.cell(val)
+                if new != val:
+                    updates.append((new, rowid))
+        cells += len(updates)
+        if updates and t == "audit_events":
+            _audit_updates(con, c, updates)
+        elif updates:
+            con.executemany(f'update "{t}" set "{c}" = ? where rowid = ?', updates)
+    con.commit()
+    con.close()
+    print(f"plain initials in {cells} cells ({reduce.hits['names']} names)")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__)
         return 1
     if "--workbooks" in argv or "--files" in argv:
         return mask_files(argv)
+    if "--plain" in argv:
+        return plain(argv[0], argv[argv.index("--names") + 1])
     if "--verify" in argv:
         names = argv[argv.index("--names") + 1] if "--names" in argv else None
         uploads = argv[argv.index("--uploads") + 1] if "--uploads" in argv else None

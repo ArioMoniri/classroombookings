@@ -13,7 +13,7 @@ the diagnoser can explain "why not room A 204?" without re-running the solver.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 
 from app.solver.model import Block, Event, Room, SolverInput
@@ -56,6 +56,11 @@ def shares_room(event: Event) -> bool:
     """Events with ``share_room`` sit in a room under a seat budget instead of exclusively; split
     (multi-room) exams share too, with per-room seat demands (see :mod:`app.solver.seats`)."""
     return event.share_room and event.needs_room
+
+
+def weekday(day: int) -> int:
+    """1..7 of a day index: itself, or (exam date windows) the weekday of a calendar day (``app.solver.datewindow``)."""
+    return (day - 1) % 7 + 1 if day > 7 else day
 
 
 def is_input_fixed(event: Event, soft: Iterable[str] = ()) -> bool:
@@ -184,6 +189,38 @@ class Domains:
             _prune_block(dom, block, self.inp, token)
 
 
+#: rooms an open event keeps in the first stage of the relaxation, and the share of room options that stage must drop
+NEAR_ROOMS = 12
+NEAR_MIN_CUT = 0.25
+
+
+def near_domains(doms: Domains, hints: Mapping[int, Iterable[int]], k: int = NEAR_ROOMS) -> Domains | None:
+    """The same domains with, for every event that is not locked, the ``k`` rooms nearest to its size (half its size
+    when it may be split), its preferred rooms and the rooms of ``hints``.  ``None`` when that drops too few options to
+    pay for a second model.  A smaller model of the same rules: any timetable of it is one of the full model."""
+    by_event: dict[int, EventDomain] = {}
+    before = after = 0
+    for eid, dom in doms.by_event.items():
+        e = dom.event
+        before += len(dom.rooms)
+        if e.locked is None and len(dom.rooms) > k:
+            want = e.size / min(max(1, e.max_rooms), 2)
+
+            def distance(r: int, e: Event = e, want: float = want) -> tuple[float, int]:
+                return abs(effective_capacity(doms.rooms_by_id[r], e) - want), r
+
+            near = sorted(dom.rooms, key=distance)
+            keep = {*near[:k], *e.preferred_room_ids, *hints.get(eid, ())}
+            if e.preferred_building:
+                keep |= set([r for r in near if doms.rooms_by_id[r].building == e.preferred_building][:k])
+            rooms = [r for r in dom.rooms if r in keep]
+            pairs = {p for p in dom.excluded_pairs if p[1] in keep}
+            dom = replace(dom, rooms=rooms, excluded_pairs=pairs)
+        after += len(dom.rooms)
+        by_event[eid] = dom
+    return replace(doms, by_event=by_event) if before - after > before * NEAR_MIN_CUT else None
+
+
 def _time_options(
     event: Event, inp: SolverInput, soft: frozenset[str]
 ) -> tuple[list[TimeOption], dict[TimeOption, str]]:
@@ -304,12 +341,20 @@ def build_domains(inp: SolverInput, soft_structural: Iterable[str] = ()) -> Doma
         blocks_by_room=blocks_by_room,
         soft=soft,
     )
+    # the events a block can touch: those that may use its room and have a time on its day (or no time at all)
+    touched: dict[tuple[int, int | None], list[EventDomain]] = defaultdict(list)
+    for dom in by_event.values():
+        days: set[int | None] = {t.day for t in dom.times} or {None}
+        for room_id in dom.rooms:
+            for day in days:
+                touched[(room_id, day)].append(dom)
     for room_id, blocks in list(blocks_by_room.items()):
         if room_id not in rooms_by_id:
             continue
         for block in blocks:
-            for dom in by_event.values():
-                _prune_block(dom, block, inp)
+            for day in (block.day, None):
+                for dom in touched.get((room_id, day), ()):
+                    _prune_block(dom, block, inp)
     return doms
 
 

@@ -2,7 +2,7 @@
 /**
  * Reject an approval request (owner requirement 2026-10-15: the admin "puts reasons why they didn't"; F-01 S08).
  *
- * - A required reason code (radio rows ≥ 44 px: Oda uygun değil / Kapasite yetersiz / Rezervasyon kurallarına
+ * - A required reason code (radio rows ≥ 44 px: Derslik uygun değil / Kapasite yetersiz / Rezervasyon kurallarına
  *   uygun değil / Diğer; backend `REASON_CODES`) and a required written reason ("Gerekçe", spaces and NBSP count
  *   as blank) with a character counter. Nothing is sent until both are there: the confirm is `aria-disabled`, and
  *   pressing it anyway shows the Turkish / English message next to the field that is missing (not only an outline).
@@ -31,6 +31,7 @@ export function RejectDialog({
   room,
   count = 1,
   suggestion,
+  date,
   initialText = "",
   busy = false,
   error,
@@ -43,6 +44,8 @@ export function RejectDialog({
   count?: number;
   /** "reject and suggest": the room offered instead */
   suggestion?: string | null;
+  /** one date of a series: only that date is refused, the others still wait */
+  date?: string | null;
   /** the "Talep edene not" draft, carried over */
   initialText?: string;
   busy?: boolean;
@@ -87,15 +90,15 @@ export function RejectDialog({
     <ResponsiveDialog
       open={open}
       onOpenChange={(o) => !busy && onOpenChange(o)}
-      title={count > 1 ? t("approvals.reject.titleGroup", { n: count }) : t("approvals.reject.title", { room })}
-      description={t("approvals.reject.lead")}
+      title={count > 1 ? t("approvals.reject.titleGroup", { n: count }) : date ? t("wave1.approvals.rejectDate", { date }) : t("approvals.reject.title", { room })}
+      description={date ? `${t("wave1.approvals.rejectDateLead")} ${t("approvals.reject.lead")}` : t("approvals.reject.lead")}
       testId="reject-dialog"
       footer={
         <>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
             {t("crbs.common.cancel")}
           </Button>
-          <Button type="submit" form={formId} variant="destructive" aria-disabled={invalid || busy || undefined} aria-busy={busy || undefined} className="aria-disabled:opacity-45" data-testid="reject-confirm">
+          <Button type="submit" form={formId} variant="destructive" aria-disabled={invalid || undefined} busy={busy} className="aria-disabled:opacity-45" data-testid="reject-confirm">
             <BusyLabel busy={busy} label={t("busy.rejecting")}>
               {count > 1 ? t("approvals.reject.confirmGroup", { n: count }) : t("approvals.reject.confirm")}
             </BusyLabel>

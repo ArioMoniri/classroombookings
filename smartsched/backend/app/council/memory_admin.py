@@ -28,6 +28,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.council import memory, storage
 from app.council import text as tx
+from app.council.i18n import SHEET_KINDS, field_name
+from app.importers.normalize import canon_person_name
 from app.models import CouncilJob, Instructor, LearnedObservation, LearningReset, User
 from app.models.base import utcnow
 from app.services.events import publish_event
@@ -89,7 +91,13 @@ async def _job_info(session: AsyncSession, job: CouncilJob) -> dict[str, Any]:
 
 async def _live_people(session: AsyncSession) -> set[str]:
     """Folded names of the instructors as they are now (after masking or erasure, the old spellings are gone)."""
-    return {tx.fold(n) for n in (await session.execute(select(Instructor.full_name))).scalars() if n}
+    return {_bare(n) for n in (await session.execute(select(Instructor.full_name))).scalars() if n}
+
+
+def _bare(name: str) -> str:
+    """A person's name folded and without the title (a file writes "Dr. A. B.", the instructor row "A. B.")."""
+    person = canon_person_name(name)
+    return tx.fold(person.full_name if person is not None else name)
 
 
 def _col(attribute: str) -> int | None:
@@ -120,19 +128,20 @@ def describe(
                 ctx["header"] = header
             n = (col or 0) + 1
             head = f" '{header}'" if content and header else ""
-            tr = f"{where_tr}{n}. sütun{head} → " + (value or "kullanılmıyor")
-            en = f"{where_en}column {n}{head} → " + (value or "not used")
+            tr = f"{where_tr}{n}. sütun{head} → " + field_name(value, "tr")
+            en = f"{where_en}column {n}{head} → " + field_name(value, "en")
         else:
             ctx["sheet_kind"] = value
-            tr = f"{where_tr}sayfa türü {value}"
-            en = f"{where_en}sheet kind {value}"
+            k_tr, k_en = SHEET_KINDS.get(str(value), (str(value), str(value)))
+            tr, en = f"{where_tr}sayfa türü: {k_tr}", f"{where_en}sheet type: {k_en}"
     elif r.kind == "intake_lexicon":
         header = (info or {}).get("headers", {}).get(r.subject_key)
         if content and header:
             ctx["header"] = header
-            tr, en = f"'{header}' başlığı → {value}", f"Header '{header}' → {value}"
+            tr, en = f"'{header}' başlığı → {field_name(value, 'tr')}", f"Header '{header}' → {field_name(value, 'en')}"
         else:
-            tr, en = f"Bir başlık yazımı → {value}", f"A header spelling → {value}"
+            tr = f"Bir başlık yazımı → {field_name(value, 'tr')}"
+            en = f"A header spelling → {field_name(value, 'en')}"
     elif r.kind == "intake_term":
         files = (info or {}).get("files", {}).get(r.subject_key) or []
         ctx["files"] = files
@@ -147,8 +156,7 @@ def describe(
         k_tr, k_en = MERGE_KIND.get(mkind, (mkind, mkind))
         m = (info or {}).get("merges", {}).get(r.subject_key) if content else None
         named = m is not None and (
-            mkind != "instructor"
-            or (people is not None and bool({tx.fold(m.get("a") or ""), tx.fold(m.get("b") or "")} & people))
+            mkind != "instructor" or (people is not None and any(_bare(m.get(k) or "") in people for k in ("a", "b")))
         )
         if m is not None and named:
             ctx.update(a=m["a"], b=m["b"])

@@ -30,9 +30,7 @@ describe("booking refusals are explained in the user's language", () => {
     const e = crbsError(new HttpError(409, "", body));
     expect(bookingErrorMessage(e, tr, { locale: "tr" })).toBe("18.10.2026 hiçbir dönemin içinde değil.");
     expect(bookingErrorMessage(e, en, { locale: "en" })).toBe("No term covers 18.10.2026.");
-    // without ctx.locale the language of `t` decides
-    expect(bookingErrorMessage(e, tr)).toBe("18.10.2026 hiçbir dönemin içinde değil.");
-    expect(bookingErrorMessage(e, en)).toBe("No term covers 18.10.2026.");
+    // without ctx.locale the language of the page decides (../server-language.test.ts, #301)
     // an older server without the pair keeps the template
     const old = crbsError(new HttpError(409, "", { detail: { code: "calendar", message: "x" } }));
     expect(bookingErrorMessage(old, tr, { locale: "tr" })).toBe("Bu tarih ya da saat rezerve edilemez (x).");

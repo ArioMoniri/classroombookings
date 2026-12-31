@@ -30,6 +30,9 @@
     "classes": {
       "col": {
         "weeks": "viikot"
+      },
+      "change": {
+        "weeks": "viikot"
       }
     },
     "mapping": {
@@ -71,7 +74,8 @@
       "miniMonth": "kuukausi"
     },
     "move": {
-      "day": "päivää"
+      "day": "päivää",
+      "onlyWeek": "viikko"
     },
     "scrubber": "viikko"
   },
@@ -81,6 +85,12 @@
     },
     "col": {
       "weeks": "viikot"
+    },
+    "history": {
+      "field": {
+        "day": "päivää",
+        "weeks": "viikot"
+      }
     }
   },
   "roomsV2": {
@@ -102,7 +112,10 @@
     },
     "audit": {
       "f": {
-        "days": "päivät"
+        "days": "päivät",
+        "day": "päivää",
+        "minutes": "minuutit",
+        "weeks": "viikot"
       }
     }
   },

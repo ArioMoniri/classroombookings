@@ -435,25 +435,14 @@ The user's requirement: SmartSched has every classroombookings function and more
 
 <!-- AUTO:parity gaps=yes -->
 
-**CRBS superset gate: PASS**: PASS 179 · GAP 13 · FAIL 0 · MISSING 0 of 192 rows, measured on commit `5d0e6c2` (2026-10-15 22:10 UTC) by `scripts/parity_check.py`. Full table: [`crbs-parity-report.md`](testing/crbs-parity-report.md).
+**CRBS superset gate: PASS**: PASS 133 · DIFF 57 · GAP 2 · FAIL 0 · MISSING 0 of 192 rows, measured on commit `91174802` (2026-12-31 09:31 UTC) by `scripts/parity_check.py`. Full table: [`crbs-parity-report.md`](testing/crbs-parity-report.md).
 
-Rows not passing (13):
+Rows not passing (2):
 
 | Row | Behaviour / screen | API | UI | Result |
 |---|---|---|---|---|
-| B-SETUP-02 | Installer requirements step (runtime, image library, LDAP module, writable uploads, database); an error… | PASS (1) | GAP | GAP |
-| B-BOOK-15 | Multi-booking: select slots, per-slot single details, atomic create, dry run | PASS (1) | GAP | GAP |
-| B-BOOK-26 | Cancel many selected bookings (only those the user may cancel) | PASS (1) | GAP | GAP |
-| B-BOOK-29 | Dashboard: my next 14 days, others' bookings in rooms I own, totals, my limits | PASS (2) | GAP | GAP |
-| X-02 | E-mail notifications through SMTP with an outbox (UNSENT without SMTP, FAILED with the error) | PASS (2) | GAP | GAP |
 | X-CAL-05 | Google Calendar and Microsoft 365 push connectors: admin-entered OAuth client (configured: false otherwise)… | PASS (6) | GAP | GAP |
-| X-HOOK-01 | Outgoing webhooks for booking.* and approval.*: HMAC-SHA256 signature, retries with backoff, delivery log… | PASS (5) | GAP | GAP |
-| MISS-1 | The CRBS frontend (grid, sheets, admin screens, login extras) | GAP (0) | PASS | GAP |
 | P18-DIFF | Side-by-side: legacy CRBS and SmartSched on the same data agree on grid states | GAP (0) | - | GAP |
-| S-06 | Multi-booking wizard | PASS (1) | GAP | GAP |
-| S-09 | Cancel dialog (one / future / all, reason) and cancel many | PASS (1) | PASS | GAP |
-| S-10 | Staff dashboard (my upcoming, rooms I own, totals, limits) | PASS (1) | GAP | GAP |
-| S-23 | E-mail (SMTP) settings, test message and outbox | PASS (1) | PASS | GAP |
 
 <!-- /AUTO:parity -->
 
@@ -470,7 +459,7 @@ Rows not passing (13):
 * **UI column** — Playwright titles in `smartsched/frontend/e2e/bookings.spec.ts` / `calendar.spec.ts` /
   `admin-gaps.spec.ts` (present =
   `SPEC`; with `--playwright-json` the real results). The specs run against the real backend in pod CI `e2e-real`.
-* **Result** — PASS, FAIL, MISSING (no test and no declared gap, a stale test reference or a vanished UI title) or
+* **Result** — PASS, DIFF (the tests pass and assert a recorded deliberate difference from CRBS), FAIL, MISSING (no test and no declared gap, a stale test reference or a vanished UI title) or
   GAP (declared in the inventory with reason, owner and proposed fix). Exit 1 on FAIL / MISSING (`--strict`: GAP
   too). Pod CI gate: `smartsched/deploy/pod-ci/gates/parity.sh`.
 
@@ -506,7 +495,7 @@ The 20 declared gaps:
 
 | Kind | Rows | Proposed fix (from the inventory) |
 |---|---|---|
-| Screen exists, no Playwright step in the inventory | B-SETUP-02 (requirements step on an empty database), B-BOOK-15 / S-06 (multi-booking wizard), B-BOOK-26 / S-09 (cancel many), B-BOOK-29 / S-10 (staff dashboard), X-02 / S-23 (SMTP settings and outbox; the e2e stack has no SMTP server), MISS-1 (UI-only row), X-CAL-01 (calendar links) | add e2e steps (the e2e stack gained an SMTP sink and a second, empty backend in `9b2e929`; the steps for B-SETUP-02 and X-02 / S-23 still have to be written and mapped). X-CAL-01 is driven by `e2e/reserve.spec.ts` test 7 since `da6f8c8`, but its inventory entry still says the screens are to be built and names no title: map it to close the row |
+| Screen exists, no Playwright step in the inventory | B-BOOK-15 / S-06 (multi-booking wizard), B-BOOK-26 / S-09 (cancel many), X-02 / S-23 (SMTP settings and outbox; the e2e stack has no SMTP server), MISS-1 (UI-only row), X-CAL-01 (calendar links) | add e2e steps (the e2e stack gained an SMTP sink and a second, empty backend in `9b2e929`; B-SETUP-02 and B-BOOK-29 / S-10 have theirs since 2026-12-30: `parity-setup.spec.ts`, `parity-staff.spec.ts`; the steps for X-02 / S-23 still have to be written and mapped). X-CAL-01 is driven by `e2e/reserve.spec.ts` test 7 since `da6f8c8`, but its inventory entry still says the screens are to be built and names no title: map it to close the row |
 | Wave-1 screens in progress (API rows pass) | X-08 (room features admin), X-09 (find-a-room page), X-10 (audit viewer), X-11 (approvals inbox and rules) | the wave-1 frontend, committed in progress on 2026-10-15, plus Playwright steps |
 | No settings screen, no live provider test | X-CAL-05 (Google / Microsoft push), X-HOOK-01 (webhooks) | admin screens; a pod smoke test against a real Google Workspace / Entra ID tenant |
 | Legacy CRBS on MySQL | BUG-B04, P18-LEGACY, P18-DIFF | Phase 18 parts 3 and 4: import a running CRBS MySQL on the pod (`--profile legacy`) with a dry-run report, then a side-by-side grid comparison |

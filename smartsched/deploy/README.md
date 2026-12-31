@@ -99,8 +99,24 @@ Both branches carry the same code; `profile.env` decides what a one-click deploy
 
 | Branch | `SEED_PROFILE` | First deploy |
 |---|---|---|
-| `claude/gracious-cerf-w1598m` | `institution` | imports the owner's Bahar / Güz / Final workbooks and the room master (`smartsched/backend/tests/fixtures`, the files the e2e / record stacks use), the soft preference rules the planning / exam importers derive from their free-text columns, publishes each term's imported board where nothing is published yet (`publish-boards`), then the learning extraction |
+| `claude/gracious-cerf-w1598m` | `institution` | sets `bookings.approval_mode=all` and loads the room master. The timetable workbooks are **not** loaded (see below) |
 | `claude/smartsched-universal` | `empty` | nothing: the setup wizard + `/onboarding` |
+
+**The timetable workbooks.** They name staff, so they do not come from the repository: the copies in
+`smartsched/backend/tests/fixtures` are test data with invented names. On a new server do one of these:
+
+- sign in as administrator, upload your files under **Veri > İçe aktar** (`/import`), then publish the imported
+  board (**Yayınla**). This is the normal way;
+- or give the deploy a folder of your own, outside the repository:
+  `SEED_FILES_DIR=/srv/our-files ./deploy.sh --no-build`. It needs the seven files under the names
+  `seed.py` lists (six workbooks and `room_master.csv`). The deploy then also derives the soft preference rules
+  from the free-text columns, publishes each term's board where nothing is published yet (`publish-boards`) and runs
+  the learning extraction.
+
+Until then the deploy prints `waiting for your files [...]` and what to do. A step that waits is not recorded as done
+and does not fail the deploy. If somebody uploaded terms on the import page first, a folder given later does not
+import over them (`SEED_FORCE=1` overrides). A server that loaded the workbooks with an earlier version keeps its data
+and its marker; nothing changes for it.
 
 `deploy.sh` runs `seed/seed.py` after the stack is healthy (`up` and `--update`), in the backend image with
 the files mounted read-only. Each finished step is recorded in the settings row `deploy.seed_profile`, so later
@@ -323,6 +339,11 @@ smartsched.example.edu.tr {
 The inner nginx keeps an incoming `X-Forwarded-Proto` and trusts `X-Forwarded-For` from private
 ranges, so the backend sees the real scheme and client IP.
 
+**Without TLS, inside a closed network.** `COOKIE_SECURE=auto` in `.env` marks the session cookie `Secure` only
+when the browser came over https (the first value of `X-Forwarded-Proto`), so a plain-http sign-in from another
+machine works. Over plain http anyone on that network can read the session; the default (always `Secure`) stays
+right for every address people reach from outside. `true` and `false` fix it either way.
+
 ## Legacy CRBS profile
 
 `./deploy.sh --legacy` builds the PHP app from the repository root. Only `index.php`, `assets/`,
@@ -363,7 +384,7 @@ It is off by default and is not meant for the 8 GB pod (no LLM on the pod; the h
 | `deploy.sh`: "Docker daemon is not reachable" | start Docker (`systemctl start docker`) or add your user to the `docker` group and log in again |
 | `required variable X is missing a value` | `.env` predates a new key. Copy it from `.env.example` (or delete `.env` on a fresh install) |
 | health wait times out | `./deploy.sh --logs`. Backend stuck at "waiting for database": wrong `POSTGRES_PASSWORD` for an existing `pgdata` volume. Alembic error: restore the last backup and report the migration |
-| login from another PC bounces back to `/login` | Secure cookie over plain http; use [TLS](#tls) |
+| login from another PC bounces back to `/login` | Secure cookie over plain http; use [TLS](#tls), or `COOKIE_SECURE=auto` inside a closed network |
 | 413 on upload | file > 50 MB. Raise `client_max_body_size` in `nginx/default.conf` (and in Caddy) |
 | run shows `FAILED` "interrupted by restart" | backend restarted mid-solve (in-process queue). Start the run again |
 | API slow while a solve runs | CP-SAT is using all CPU cores. Lower `solver_workers` or solve time limits, or move to dedicated workers ([Scaling](#scaling)) |

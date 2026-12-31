@@ -116,6 +116,68 @@ async def refresh_overrides(session: AsyncSession, run: ScheduleRun) -> int:
     return changed
 
 
+async def inherit_overrides(session: AsyncSession, run: ScheduleRun, check: Any) -> int:
+    """L785: a re-solve keeps the parent's forced placements (they are locks), so it keeps their written reasons too.
+
+    An active override of the parent run is copied to ``run`` when one of its classes sits where the forced move put
+    it and the break is still there (``check``: the planner-level check of ``run``; a break the check cannot see stays
+    listed). A class the solver moved elsewhere, or a clash the new timetable solved, leaves its override behind.
+    Returns how many were carried; solving the same run again replaces the carried ones."""
+    from app.models import Assignment
+
+    own = [o for o in overrides(run) if not o.get("inherited_from")]
+    parent = await session.get(ScheduleRun, run.parent_run_id) if run.parent_run_id else None
+    ovs = active_overrides(parent) if parent is not None else []
+    carried: list[dict[str, Any]] = []
+    if parent is not None and ovs:
+        exam = run.kind == "EXAM"
+
+        def request_of(a: Any) -> int | None:
+            rid: int | None = a.exam_request_id if exam else a.meeting_request_id
+            return rid
+
+        rows: dict[int, list[Any]] = {parent.id: [], run.id: []}
+        q = select(Assignment).where(Assignment.run_id.in_(list(rows)), Assignment.archived.is_(False))
+        for row in (await session.execute(q.order_by(Assignment.id))).scalars():
+            rows[row.run_id].append(row)
+        by_id = {a.id: a for a in rows[parent.id]}
+        standing = {
+            (f.rule, tuple(sorted(int(r) for r in f.request_ids)))
+            for f in check.findings
+            if f.rule not in NON_BLOCKING_RULES
+        }
+        for o in ovs:
+            known = [
+                (str(x.get("rule")), tuple(sorted(int(r) for r in x.get("request_ids") or [])))
+                for x in o.get("findings") or []
+            ]
+            if known and not standing & set(known):
+                continue
+            spots = {
+                (request_of(a), a.day, a.start_period, a.end_period, tuple(sorted(int(r) for r in a.room_ids or [])))
+                for i in o.get("assignment_ids") or []
+                if (a := by_id.get(int(i))) is not None and request_of(a) is not None
+            }
+            kept = [
+                a
+                for a in rows[run.id]
+                if (request_of(a), a.day, a.start_period, a.end_period, tuple(sorted(int(r) for r in a.room_ids or [])))
+                in spots
+            ]
+            if kept:
+                carried.append(
+                    {
+                        **o,
+                        "assignment_ids": [a.id for a in kept],
+                        "placements": [_placement(a) for a in kept],
+                        "inherited_from": o.get("inherited_from") or parent.id,
+                    }
+                )
+    if carried or len(own) != len(overrides(run)):
+        run.stats = {**(run.stats or {}), "forced_overrides": [*carried, *own]}
+    return len(carried)
+
+
 #: a planner's own decision changed by a manual move (the LOCKED row's room, a fixed time): the move re-decides it,
 #: listed as a manual edit, never a broken hard rule (round-1 R1-M-05: moving a class "from week 4" stays a planner
 #: task); capacity, tags, clashes, blocks and weeks broken by a manual move still count
@@ -228,11 +290,15 @@ async def run_weeks(session: AsyncSession, run: ScheduleRun) -> list[int]:
         weeks = hp.get("weeks") or ([hp["week"]] if hp.get("week") else [])
         if weeks:
             return sorted({int(w) for w in weeks})
-    idx = list((await session.execute(select(Week.index).where(Week.term_id == run.term_id))).scalars())
-    if idx:
-        return sorted({int(i) for i in idx})
+    # FLT R4 #86: a TERM run covers the whole term, ``1..max(term.week_count, max(Week.index))`` (the rule of
+    # ``services/exports.export_xlsx``). The ``Week`` table alone is not the term: a weekly-grid import writes one row
+    # per calendar week the board carried (Güz 2026-27: two rows of a 14-week term).
+    idx = [int(i) for i in (await session.execute(select(Week.index).where(Week.term_id == run.term_id))).scalars()]
     term = await session.get(Term, run.term_id)
-    return list(range(1, int(term.week_count or 14) + 1)) if term is not None else []
+    if term is None and not idx:
+        return []
+    last = max([int(term.week_count or 0) if term is not None else 0, *idx])
+    return list(range(1, (last or 14) + 1))
 
 
 async def scope_reduction(session: AsyncSession, run: ScheduleRun, active: ScheduleRun | None) -> dict[str, Any] | None:

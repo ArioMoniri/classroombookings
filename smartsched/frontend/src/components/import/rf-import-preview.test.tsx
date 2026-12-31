@@ -16,7 +16,8 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn(), message: vi.fn() }) }));
 const TERM = { id: 3, code: "2026-FINAL", name: "2025-2026 Final", kind: "FINAL", start_date: "2026-06-01", end_date: "2026-06-20", week_count: 3, is_active: true };
-vi.mock("@/components/shell/term-switcher", () => ({ useActiveTerm: () => ({ term: TERM, terms: [TERM], isLoading: false }) }));
+const termList = vi.hoisted(() => ({ loaded: true }));
+vi.mock("@/components/shell/term-switcher", () => ({ useActiveTerm: () => (termList.loaded ? { term: TERM, terms: [TERM], isLoading: false } : { term: undefined, terms: [], isLoading: true }) }));
 const up = vi.hoisted(() => ({ fn: vi.fn() }));
 vi.mock("@/lib/api/shell-extra", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/shell-extra")>()),
@@ -43,6 +44,7 @@ const res = (status: number, body?: unknown) => new Response(body === undefined 
 let calls: { key: string; body: unknown }[];
 let routes: Record<string, (b: unknown) => Response>;
 beforeEach(() => {
+  termList.loaded = true;
   nav.search = "kind=exam-list";
   calls = [];
   up.fn.mockReset().mockResolvedValue(adaptJob(PREVIEW));
@@ -83,6 +85,80 @@ async function uploadFile() {
   fireEvent.click(screen.getByTestId("import-start"));
   return screen.findByTestId("import-preview");
 }
+
+describe("R18 ADM-005: a reload keeps the import", () => {
+  const RUNNING = { ...PREVIEW, status: "RUNNING", summary: { dry_run: true, applied_job_id: null } };
+  const reload = (job: number) => {
+    nav.search = `kind=exam-list&term=3&job=${job}`;
+    wrap();
+  };
+
+  it("the job is in the address as soon as the server has it, and goes with Vazgeç", async () => {
+    let during = "";
+    up.fn.mockImplementation(async (...a: unknown[]) => {
+      (a[3] as { onJob: (j: unknown) => void }).onJob(adaptJob(RUNNING));
+      during = nav.search;
+      return adaptJob(PREVIEW);
+    });
+    const card = await uploadFile();
+    expect(during).toBe("kind=exam-list&job=41&term=3");
+    fireEvent.click(within(card).getByRole("button", { name: "Vazgeç" }));
+    expect(nav.search).toBe("kind=exam-list&term=3");
+  });
+
+  it("an answer that comes after the person left the page does not bring them back", async () => {
+    let answer: (j: unknown) => void = () => undefined;
+    up.fn.mockImplementation((...a: unknown[]) => {
+      answer = (a[3] as { onJob: (j: unknown) => void }).onJob;
+      return new Promise(() => undefined);
+    });
+    const { unmount } = wrap();
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "final.xlsx")] } });
+    fireEvent.click(screen.getByTestId("import-start"));
+    await waitFor(() => expect(up.fn).toHaveBeenCalled());
+    unmount();
+    answer(adaptJob(RUNNING));
+    expect(nav.search).toBe("kind=exam-list");
+  });
+
+  it("a finished preview is shown again, without a second upload", async () => {
+    routes["GET /api/v1/imports/41"] = () => res(200, PREVIEW);
+    reload(41);
+    expect(await screen.findByTestId("import-preview")).toHaveTextContent("final.xlsx");
+    expect(up.fn).not.toHaveBeenCalled();
+  });
+
+  it("a running one says that the file is being read, then shows the preview", async () => {
+    let n = 0;
+    routes["GET /api/v1/imports/41"] = () => res(200, n++ ? PREVIEW : RUNNING);
+    reload(41);
+    await waitFor(() => expect(screen.getByTestId("import-start")).toHaveTextContent("Dosya okunuyor"));
+    expect(await screen.findByTestId("import-preview")).toBeInTheDocument();
+  });
+
+  it("an applied preview shows the report of its import", async () => {
+    routes["GET /api/v1/imports/41"] = () => res(200, { ...PREVIEW, summary: { ...PREVIEW.summary, applied_job_id: 42 } });
+    routes["GET /api/v1/imports/42"] = () => res(200, APPLIED);
+    reload(41);
+    expect(await screen.findByTestId("import-report")).toHaveTextContent("final.xlsx");
+    expect(nav.search).toContain("job=42");
+  });
+
+  it("an unknown job says so and leaves the upload form usable", async () => {
+    routes["GET /api/v1/imports/99"] = () => res(404, { detail: "import job not found" });
+    reload(99);
+    expect(await screen.findByText("Bu içe aktarma bulunamadı. Dosyayı yeniden seçin.")).toBeInTheDocument();
+    expect(nav.search).not.toContain("job");
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "final.xlsx")] } });
+    await waitFor(() => expect(screen.getByTestId("import-start")).toBeEnabled());
+  });
+
+  it("an undone import says why there is nothing to go on with", async () => {
+    routes["GET /api/v1/imports/42"] = () => res(200, { ...APPLIED, summary: { ...APPLIED.summary, undone_at: "2026-10-18T10:00:00" } });
+    reload(42);
+    expect(await screen.findByText(/final\.xlsx içe aktarması geri alındı/)).toBeInTheDocument();
+  });
+});
 
 describe("preview first (RF-06)", () => {
   it("E2EA2-F03 (FIX-K): Vazgeç returns focus to the file drop zone, not <body>", async () => {
@@ -151,6 +227,23 @@ describe("preview first (RF-06)", () => {
   });
 });
 
+describe("keep or take per field", () => {
+  it("one conflict is answered on its own; fields that belong together flip together", async () => {
+    const c = (field: string, choice: string) => ({ field, planner: 2, file: 3, previous_import: 1, resolution: "kept", choice });
+    const diff = { ...DIFF, conflicts_total: 3, rows: [{ ...DIFF.rows[0], conflicts: [c("enrolment", "exam:1:enrolment"), c("start_period", "exam:1:day"), c("day", "exam:1:day")] }, ...DIFF.rows.slice(1)] };
+    up.fn.mockReset().mockResolvedValue(adaptJob({ ...PREVIEW, summary: { ...PREVIEW.summary, diff } }));
+    const card = await uploadFile();
+    fireEvent.click(within(card).getByTestId("import-conflict-switch-0-1"));
+    expect(within(card).getAllByTestId("import-conflict-0").map((x) => /Dosyadaki değer yazılacak/.test(x.textContent ?? ""))).toEqual([false, true, true]);
+    expect(within(card).getByTestId("import-preview-summary")).toHaveTextContent("1 düzenlemenizin yerine dosyadaki yazılacak");
+    // and back again: nothing special is sent for it
+    fireEvent.click(within(card).getByTestId("import-conflict-switch-0-2"));
+    fireEvent.click(within(card).getByTestId("import-conflict-switch-0-0"));
+    fireEvent.click(screen.getByTestId("import-apply"));
+    await waitFor(() => expect(calls.find((x) => x.key === "POST /api/v1/imports/41/apply")?.body).toEqual({ on_conflict: null, choices: { "exam:1:enrolment": "take" } }));
+  });
+});
+
 describe("RF-C: previous values rebuilt from the audit log", () => {
   it("shows a null previous value as 'bilinmiyor' and one plain line for the rebuilt counts", async () => {
     const diff = { ...DIFF, rows: [{ ...DIFF.rows[0], conflicts: [{ field: "enrolment", planner: 30, file: 28, previous_import: null, resolution: "kept" }] }, ...DIFF.rows.slice(1)] };
@@ -192,4 +285,25 @@ describe("history: who imported, the report and the file (RF-08)", () => {
     expect(report).toHaveTextContent("1.529");
     expect(report).toHaveTextContent("boş ders kodu");
   });
+});
+
+// rf-f:18 on a busy host: "Önizle" looked ready before the terms were in, and pressing it did nothing at all
+it("Önizle is off until the terms are in, then the first press sends the file", async () => {
+  termList.loaded = false;
+  const ui = () => (
+    <QueryClientProvider client={client}>
+      <I18nProvider initialLocale="tr">
+        <ImportWizard />
+      </I18nProvider>
+    </QueryClientProvider>
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(ui());
+  fireEvent.change(await screen.findByTestId("file-input"), { target: { files: [new File(["x"], "final.xlsx")] } });
+  expect(screen.getByTestId("import-start")).toBeDisabled();
+  termList.loaded = true;
+  view.rerender(ui());
+  await waitFor(() => expect(screen.getByTestId("import-start")).toBeEnabled());
+  fireEvent.click(screen.getByTestId("import-start"));
+  await waitFor(() => expect(up.fn).toHaveBeenCalledTimes(1));
 });

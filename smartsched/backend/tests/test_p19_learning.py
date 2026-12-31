@@ -68,7 +68,7 @@ async def _build(path: Path) -> None:
         await conn.run_sync(Base.metadata.create_all)
     async with dbmod.get_session_factory()() as s:
         await seed_admin(s)
-        s.add(User(email=PLANNER[0], password_hash=hash_password(PLANNER[1]), role="PLANNER", full_name="Fatih Bey"))
+        s.add(User(email=PLANNER[0], password_hash=hash_password(PLANNER[1]), role="PLANNER", full_name="Behçet Bey"))
         await s.commit()
         await import_planning_list(s, BAHAR_LIST, "2026-BAHAR")
         await s.commit()
@@ -617,7 +617,7 @@ async def test_kvkk_erasure_purges_a_person_at_once(env: Env):
     await env.client.post(f"{API}/learning/refresh", json={}, headers=env.planner)  # the new term's evidence
     person = _pick(await _suggestions(env, term), "instructor", "building")
     pid = person["subject"]["id"]
-    body = {"instructor_id": pid, "reason": "KVKK md. 11 silme talebi"}
+    body = {"instructor_id": pid, "reason": "KVKK md. 11 silme talebi", "confirm_word": "SIFIRLA"}
     assert (await env.client.post(f"{API}/learning/erase", json=body, headers=env.planner)).status_code == 403
     r = await env.client.post(f"{API}/learning/erase", json=body, headers=env.admin)
     assert r.status_code == 201, r.text
@@ -665,7 +665,9 @@ async def test_run_with_an_accepted_learned_preference_keeps_hard_100(env: Env):
 async def test_daily_purge_job_runs_on_start_and_stops(env: Env):
     """The loop main.py's lifespan starts next to the approvals sweeper: it purges at once, then daily."""
     r = await env.client.post(
-        f"{API}/learning/reset", json={"scope": "all", "reason": "yeni yönetmelik"}, headers=env.admin
+        f"{API}/learning/reset",
+        json={"scope": "all", "reason": "yeni yönetmelik", "confirm_word": "SIFIRLA"},
+        headers=env.admin,
     )
     rid = r.json()["id"]
     async with _session() as s:
@@ -687,3 +689,60 @@ async def test_daily_purge_job_runs_on_start_and_stops(env: Env):
         assert (await s.execute(select(func.count(LearnedObservation.id)))).scalar_one() == 0
         rs = await s.get(LearningReset, rid)
         assert rs is not None and rs.purged_at is not None
+
+
+# --------------------------------------------------------------------------- a weekday the instructor never used
+
+
+def test_an_unused_weekday_needs_a_real_history():
+    def term(tid: int, days: list[int]) -> dict[int, dict[tuple[int, int], str]]:
+        return {tid: {(tid, i): str(d) for i, d in enumerate(days)}}
+
+    busy = [1, 1, 2, 3, 4]
+    assert learning.avoided_days({**term(1, busy), **term(2, busy)}) == (10, {1: 5, 2: 5}, [5])
+    assert learning.avoided_days(term(1, busy * 3))[2] == []  # one term
+    assert learning.avoided_days({**term(1, [1, 2, 3]), **term(2, [1, 2, 3])})[2] == []  # six lectures
+    assert learning.avoided_days({**term(1, [1, 2] * 3), **term(2, [1, 2] * 3)})[2] == []  # two days only
+    # a single Friday lecture in a third, thin term disproves the habit
+    assert learning.avoided_days({**term(1, busy), **term(2, busy), **term(3, [5])})[2] == []
+
+
+async def test_an_avoided_weekday_is_asked_and_only_touches_classes_with_a_free_day(env: Env):
+    async with _session() as s:
+        await learning.ensure_priors(s, env.bahar, force=True)
+        await s.commit()
+        priors = [p for p in (await s.execute(select(LearnedPrior))).scalars() if p.attribute == "avoid_day"]
+        assert priors and all(p.subject_type == "instructor" and p.terms_count >= 2 for p in priors)
+        assert all(p.support >= learning.AVOID_MIN_LECTURES and p.confidence >= 0.79 for p in priors)
+        p = max(priors, key=lambda x: (x.value == "5", x.support, -x.id))
+        pid, day, person = p.id, int(p.value), int(p.subject_key)
+        assert day == 5 and p.proposal == {"kind": "day_preference", "params": {"days": [1, 2, 3, 4]}}
+        q = (
+            select(MeetingRequest)
+            .join(SectionInstructor, SectionInstructor.section_id == MeetingRequest.section_id)
+            .join(Section, Section.id == MeetingRequest.section_id)
+            .where(
+                SectionInstructor.instructor_id == person,
+                SectionInstructor.role == "PRIMARY",
+                Section.term_id == env.bahar,
+                MeetingRequest.needs_room.is_(True),
+            )
+            .order_by(MeetingRequest.id)
+        )
+        free = (await s.execute(q)).scalars().first()
+        assert free is not None
+        free.flexible_day = True
+        free_id = free.id
+        await s.commit()
+    items = await _suggestions(env, env.bahar, state="all", person_id=person)
+    card = next(x for x in items if x["id"] == pid)
+    assert card["state"] == "open" and card["claim"]["tr"].endswith("için Cuma gününden kaçınılsın mı?")
+    assert "hiç dersi olmadı" in card["explanation"]["tr"] and "no class on Friday" in card["explanation"]["en"]
+    assert card["proposal"]["params"] == {"days": [1, 2, 3, 4], "event_ids": [free_id]}
+    async with _session() as s:  # nothing is applied by itself
+        assert (await s.execute(select(func.count()).where(ConstraintRow.kind == "day_preference"))).scalar_one() == 0
+    r = await env.client.post(f"{API}/learning/suggestions/{pid}/accept", json={}, headers=env.admin)
+    assert r.status_code in (200, 201), r.text
+    async with _session() as s:
+        row = (await s.execute(select(ConstraintRow).where(ConstraintRow.kind == "day_preference"))).scalar_one()
+        assert (row.hardness, row.source, row.params["event_ids"]) == ("soft", "LEARNED", [free_id])

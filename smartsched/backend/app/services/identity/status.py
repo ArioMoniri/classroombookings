@@ -20,6 +20,12 @@ _SUMMARY = {
 }
 
 
+def _expires(p: dict[str, Any]) -> str | None:
+    if p["client_auth"] == "certificate" and p["client_certificate"]:
+        return str(p["client_certificate"]["not_after"])[:10]
+    return p["secret_expires"] if p["client_secret_set"] else None
+
+
 async def integration_status(session: AsyncSession) -> list[dict[str, Any]]:
     rows = list((await session.execute(select(SsoProvider).order_by(SsoProvider.sort_order, SsoProvider.id))).scalars())
     cards: list[dict[str, Any]] = []
@@ -43,7 +49,7 @@ async def integration_status(session: AsyncSession) -> list[dict[str, Any]]:
                 "changed_at": p["changed_at"],
                 "setup_href": f"/admin/integrations?tab=identity&setup=identity.{row.name}",
                 # W3-HUB: drives the "secret expiring" bell event (only providers with a client secret)
-                "secret_expires_at": p["secret_expires"] if p["client_secret_set"] else None,
+                "secret_expires_at": _expires(p),
                 "toggle": {
                     "method": "PUT",
                     "path": f"/auth/sso/admin/providers/{row.id}",

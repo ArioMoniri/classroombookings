@@ -98,3 +98,27 @@ describe("users pager focus (E2EA2-F03)", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Sonraki" })));
   });
 });
+
+describe("Set-up friction on Kullanıcılar (#291)", () => {
+  it("disables a person from the row menu after one question", async () => {
+    let sent: unknown = null;
+    routes["/api/v1/users/7"] = () => res(200, { ...USER, is_active: false });
+    wrap(<UsersAdmin />);
+    fireEvent.click(await screen.findByRole("button", { name: /kisi\.a için işlemler|kisi\.a/ }));
+    fireEvent.click(await screen.findByTestId("user-active-7"));
+    const ask = await screen.findByRole("alertdialog");
+    expect(ask).toHaveTextContent("Kişi A devre dışı bırakılsın mı?");
+    fireEvent.click(screen.getByRole("button", { name: "Devre dışı bırak" }));
+    await waitFor(() => expect(calls).toContain("PUT /api/v1/users/7"));
+    sent = vi.mocked(globalThis.fetch).mock.calls.find(([, i]) => i?.method === "PUT")?.[1]?.body;
+    expect(JSON.parse(String(sent))).toEqual({ is_active: false });
+  });
+
+  it("says that a new person without a password cannot sign in, until one is typed", async () => {
+    wrap(<UsersAdmin />);
+    fireEvent.click(await screen.findByTestId("users-new"));
+    expect(await screen.findByTestId("user-no-way-in")).toHaveTextContent("davet göndermez");
+    fireEvent.change(document.getElementById("u-password")!, { target: { value: "mavi-kapi-2026" } });
+    expect(screen.queryByTestId("user-no-way-in")).toBeNull();
+  });
+});

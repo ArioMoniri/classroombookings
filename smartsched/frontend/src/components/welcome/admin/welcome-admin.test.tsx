@@ -8,11 +8,13 @@ import { WelcomeAdmin } from "./welcome-admin";
 // the first test pays the cold transform of the shell modules on a shared, loaded host
 vi.setConfig({ testTimeout: 20_000 });
 
+vi.hoisted(() => void (process.env.TZ = "Europe/Istanbul")); // #256 shows only where local time is not UTC
 const state = vi.hoisted(() => ({
   perms: ["setup.settings"] as string[],
   tab: "general",
   calls: [] as { path: string; method: string; body?: unknown }[],
   stale: false,
+  updatedAt: "2026-10-17T10:00:00Z",
 }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), useSearchParams: () => new URLSearchParams(`tab=${state.tab}`), usePathname: () => "/admin/welcome" }));
@@ -32,8 +34,8 @@ vi.mock("@/lib/api/client", async (orig) => {
       if (path === "/welcome/settings") return parse({ settings: { enabled: true, sheet: true, tour: true, checklist: true, hints: true, hints_for_all: false, min_cohort: 5, ...(method === "PUT" ? (opts.body as object) : {}) }, content_version: { academician: 1 } });
       if (path === "/welcome/content/academician") {
         // the client keeps the whole body when FastAPI's `detail` is an object
-        if (method === "PUT" && state.stale) throw new real.HttpError(409, "stale", { detail: { code: "stale", current_version: 4, updated_by: "Fatih Bey" } });
-        return parse({ audience: "academician", version: 3, content_version: 1, fields: { tr: { title: "Hoş geldiniz {ad}" }, en: {} }, updated_by: "Fatih Bey", updated_at: "2026-10-17T10:00:00Z" });
+        if (method === "PUT" && state.stale) throw new real.HttpError(409, "stale", { detail: { code: "stale", current_version: 4, updated_by: "Behçet Bey" } });
+        return parse({ audience: "academician", version: 3, content_version: 1, fields: { tr: { title: "Hoş geldiniz {ad}" }, en: {} }, updated_by: "Behçet Bey", updated_at: state.updatedAt });
       }
       if (path === "/welcome/content/academician/reshow") return { ok: true };
       if (path === "/welcome/stats") return parse({ days: 30, audiences: [{ audience: "academician", small_group: false, shown: 12, tour_completed_pct: 50, checklist_80_pct: 25, dismissed_pct: 8, median_days_to_first_booking: 2 }, { audience: "planner", small_group: true }] });
@@ -52,6 +54,18 @@ beforeEach(() => {
 });
 
 describe("WelcomeAdmin", () => {
+  it("reads a last change without a zone as UTC (#256)", async () => {
+    const texts = async (at: string) => {
+      state.tab = "texts";
+      state.updatedAt = at;
+      const { unmount } = renderWelcome(<WelcomeAdmin />);
+      const text = (await screen.findByText(/Behçet Bey/)).textContent;
+      unmount();
+      return text;
+    };
+    expect(await texts("2026-10-17T10:00:00")).toBe(await texts("2026-10-17T10:00:00Z"));
+  });
+
   it("a teacher gets the no-access page", () => {
     state.perms = ["book_single.create"];
     renderWelcome(<WelcomeAdmin />);
@@ -87,7 +101,7 @@ describe("WelcomeAdmin", () => {
     expect(tr).toHaveAttribute("maxLength", "80");
     expect(screen.getByTestId("welcome-text-academician-lead-en")).toHaveAttribute("maxLength", "200");
     expect(screen.getByTestId("welcome-text-academician-lead-en")).toHaveAttribute("placeholder", "See your classes, book a free room in three taps, add them to your calendar.");
-    expect(screen.getByTestId("welcome-last-change")).toHaveTextContent("Son değişiklik: Fatih Bey");
+    expect(screen.getByTestId("welcome-last-change")).toHaveTextContent("Son değişiklik: Behçet Bey");
     fireEvent.change(tr, { target: { value: "Merhaba {soyad}" } });
     expect(screen.getByText("Yalnızca {ad} ve {bölüm} yer tutucuları kullanılabilir.")).toBeInTheDocument();
     expect(screen.getByTestId("welcome-save")).toBeDisabled();
@@ -116,7 +130,7 @@ describe("WelcomeAdmin", () => {
     fireEvent.click(screen.getByTestId("welcome-save"));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
-    expect(await screen.findByTestId("welcome-stale")).toHaveTextContent("Bu metni siz düzenlerken Fatih Bey değiştirdi. Sayfayı yenileyip yeniden deneyin.");
+    expect(await screen.findByTestId("welcome-stale")).toHaveTextContent("Bu metni siz düzenlerken Behçet Bey değiştirdi. Sayfayı yenileyip yeniden deneyin.");
   });
 
   it("Tamamlanma: numbers for groups of 5 or more, '5'ten az' otherwise", async () => {

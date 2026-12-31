@@ -5,6 +5,7 @@
  * then the browser goes to Microsoft (`authorize_url`) and comes back to `/profile?sso=linked` or
  * `/profile?error=<code>`. Unlinking needs a confirmation; the backend refuses (409) when no password would remain.
  */
+import { Settling } from "@/components/common/settle-stack";
 import { Link2, Unlink } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -74,7 +75,7 @@ export function MicrosoftAccountSection() {
   const enabled = Boolean(providers.data?.auth.microsoft.enabled);
   const d = me.data;
   // nothing to show when Microsoft is off and this account was never linked
-  if (!d || (!enabled && !d.linked)) return null;
+  if (!d || (!enabled && !d.linked)) return <Settling when={me.isLoading || providers.isLoading} />;
   return (
     <section aria-labelledby="pf-microsoft" id="microsoft" className="scroll-mt-20">
       <h2 id="pf-microsoft" className="mb-3 type-title-3 text-label-1">

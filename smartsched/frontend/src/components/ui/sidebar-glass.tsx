@@ -5,12 +5,15 @@
 // (28–32 px rows, quiet section labels), Craft's translucent rail. The active highlight glides between
 // items with springs.glassMorph via SPRING_MORPH (instant under reduced motion); the pill is a fill
 // without backdrop-filter (no glass on glass) and pointer-events:none.
+// glisse sprint 2026-12: the sidebar is a tint on the scene (`glass-sidebar`: glisse's `--lg-sidebar-glass` idea, quieter
+// than the cards), never a blur pass: only the fixed, already smooth scene is ever behind it.
 import * as React from "react"
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { LayoutGroup, motion } from "motion/react"
 import { cn } from "cn"
 
+import "@/components/ui/glisse/material.css"
 import { SPRING_MORPH, useMotionSafe } from "@/components/ui/motion-presets"
 
 function SidebarGlass({
@@ -26,9 +29,9 @@ function SidebarGlass({
       <nav
         aria-label={ariaLabel}
         data-slot="sidebar-glass"
-        data-glass="chrome"
+        data-glass="sidebar"
         className={cn(
-          "glass-chrome flex min-h-0 flex-col text-label-1",
+          "glass-sidebar flex min-h-0 flex-col text-label-1",
           floating ? "m-2 rounded-2xl" : "rounded-none shadow-[inset_-1px_0_0_0_var(--hairline)]",
           className
         )}
@@ -89,7 +92,7 @@ function SidebarGlassItem({ className, active = false, icon, count, hint, childr
     props: mergeProps<"a">(
       {
         className: cn(
-          "group/sidebar-item relative flex h-8 items-center gap-2.5 rounded-[10px] px-2.5 type-callout font-medium text-label-1 transition-colors duration-(--dur-fast) hover:bg-fill-3 pointer-coarse:min-h-11 aria-[current=page]:font-semibold aria-[current=page]:text-tint-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) aria-[current=page]:hover:bg-transparent [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75]",
+          "group/sidebar-item relative flex h-8 items-center gap-2.5 rounded-md px-2.5 type-callout font-medium text-label-1 transition-colors duration-(--dur-fast) hover:bg-fill-3 pointer-coarse:min-h-11 aria-[current=page]:font-semibold aria-[current=page]:text-tint-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus) aria-[current=page]:hover:bg-transparent [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.75]",
           className
         ),
         "aria-current": active ? "page" : undefined,

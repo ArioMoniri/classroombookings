@@ -3,8 +3,8 @@
  * The first-sign-in privacy notice (A4 KVKK, Art. 10 aydınlatma): when `GET /me/privacy` says `needs_ack` (a notice is
  * published and this user has not acknowledged its version), a sheet with the notice and "Okudum" opens over the app
  * and stays until acknowledged. It never locks administrators out of the screens that publish a notice: holders of
- * `setup.settings` may postpone it ("Daha sonra", for this browser tab and this notice version), and it never opens on
- * /admin/kvkk.
+ * `setup.settings` may postpone it ("Daha sonra": this notice version, for a day, on every device; the server keeps it),
+ * and it never opens on /admin/kvkk.
  *
  * Focus (round-1 T-R1-28, R1-A-15): the gate unmounts when it closes ("Okudum" or "Daha sonra"), which would drop focus
  * to <body>; it then focuses the page (`[data-focus-fallback]`, else `#main`, `focusAfter`). "Okudum" closes the gate at
@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useAckNotice, useMyPrivacy } from "@/lib/api/kvkk";
+import { useAckNotice, useMyPrivacy, usePostponeNotice } from "@/lib/api/kvkk";
 import { usePermissions } from "@/lib/api/shell-extra";
 import { errorText, wave1Error } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
@@ -38,18 +38,6 @@ export function shouldGate(opts: { needsAck: boolean; hasNotice: boolean; pathna
   return true;
 }
 
-/** "Daha sonra" lasts for this browser tab (sessionStorage), per notice: a new version asks again. */
-const LATER_KEY = "smartsched.notice-later";
-function readLater(): number | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const v = Number(window.sessionStorage.getItem(LATER_KEY));
-    return Number.isFinite(v) && v > 0 ? v : null;
-  } catch {
-    return null;
-  }
-}
-
 export function PrivacyNoticeGate() {
   const { t, locale } = useI18n();
   const hydrated = useHydrated();
@@ -57,15 +45,17 @@ export function PrivacyNoticeGate() {
   const { me, can } = usePermissions();
   const q = useMyPrivacy(hydrated && !!me && !me.force_password_reset);
   const ack = useAckNotice();
+  const later = usePostponeNotice();
   const phone = useIsPhone();
   const admin = can("setup.settings");
-  const [laterId, setLaterId] = useState<number | null>(readLater);
+  /** pressed on this page: closes at once, also when the server could not keep it */
+  const [laterId, setLaterId] = useState<number | null>(null);
   const [ackedId, setAckedId] = useState<number | null>(null);
   const okRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   const notice = q.data?.notice ?? null;
   const open =
-    shouldGate({ needsAck: !!q.data?.needs_ack, hasNotice: !!notice, pathname, admin, postponed: !!notice && laterId === notice.id }) && !(notice && ackedId === notice.id);
+    shouldGate({ needsAck: !!q.data?.needs_ack, hasNotice: !!notice, pathname, admin, postponed: !!notice && (!!q.data?.postponed || laterId === notice.id) }) && !(notice && ackedId === notice.id);
   // closed after it was shown: hand focus to the page, never to <body>
   useEffect(() => {
     if (open) wasOpen.current = true;
@@ -91,11 +81,7 @@ export function PrivacyNoticeGate() {
           variant="ghost"
           onClick={() => {
             setLaterId(notice.id);
-            try {
-              window.sessionStorage.setItem(LATER_KEY, String(notice.id));
-            } catch {
-              /* private mode: this page view only */
-            }
+            later.mutate(notice.id);
           }}
           data-testid="notice-gate-later"
         >
@@ -110,11 +96,11 @@ export function PrivacyNoticeGate() {
     </>
   );
   const body = <Markdown source={notice.body_md} className="type-callout text-label-1" />;
-  // blocking: closing (Escape, outside press) is ignored; only "Okudum" (or an admin's "Daha sonra") ends it
+  // blocking: closing (Escape, outside press) is ignored; only "Okudum" (or an admin's "Daha sonra") ends it; Back stays a way out of the page
   const keep = () => undefined;
   if (phone)
     return (
-      <Sheet open onOpenChange={keep}>
+      <Sheet open onOpenChange={keep} backCloses={false}>
         <SheetContent side="bottom" showCloseButton={false} initialFocus={okRef} className="inset-x-0! bottom-0! max-h-[calc(100dvh-1rem)]! gap-0 rounded-b-none!" data-testid="notice-gate">
           <SheetHeader className="px-5 pt-3 pb-2">
             <SheetTitle>{notice.title}</SheetTitle>
@@ -126,7 +112,7 @@ export function PrivacyNoticeGate() {
       </Sheet>
     );
   return (
-    <Dialog open onOpenChange={keep}>
+    <Dialog open onOpenChange={keep} backCloses={false}>
       <DialogContent showCloseButton={false} initialFocus={okRef} className="flex max-h-[85dvh] flex-col sm:max-w-2xl" data-testid="notice-gate">
         <DialogHeader>
           <DialogTitle>{notice.title}</DialogTitle>

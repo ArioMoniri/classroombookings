@@ -8,6 +8,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
+import "@/components/ui/glisse/material.css"
 
 const toolbarVariants = cva(
   "glass-chrome inline-flex items-center gap-0.5 rounded-full p-1 text-label-1",

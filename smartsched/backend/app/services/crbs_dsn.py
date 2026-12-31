@@ -93,7 +93,9 @@ async def check_dsn(session: AsyncSession, dsn: str, user: User) -> None:
         allowed = []
     issues = dsn_issues(dsn, allowed)
     if issues:
-        raise HTTPException(422, {"message": "CRBS DSN refused", "issues": issues, "setting": SETTING})
+        raise HTTPException(
+            422, {"code": "crbs_dsn_refused", "message": "CRBS DSN refused", "issues": issues, "setting": SETTING}
+        )
 
 
 __all__ = ["SETTING", "check_dsn", "dsn_issues", "format_allowlist", "parse_allowlist"]

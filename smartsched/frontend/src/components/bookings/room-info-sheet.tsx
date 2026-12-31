@@ -11,13 +11,14 @@
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { CalendarClock, DoorOpen, GraduationCap, Repeat, User } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { crbs, crbsError, crbsKeys, useBookingContext, useBookingDates, useBookingGrid, type FindOut, type Grid, type GridPeriod, type GridQuery, type RoomInfo } from "@/lib/api/crbs";
+import { productName } from "@/lib/i18n/product-names";
 import { useI18n } from "@/lib/i18n/provider";
 import { Alert, Loading, SelectField } from "@/components/admin/kit";
 import { EntityIcon } from "@/components/admin/icons";
@@ -63,10 +64,20 @@ export function RoomInfoSheet({
 }) {
   const { t } = useI18n();
   const phone = useIsPhone();
+  // motion audit T9: the reserve sheet opens when this one has left, so never two sheets slide at once
+  const next = useRef<BookTarget | null>(null);
   const q = useQuery({ queryKey: ["crbs", "room-info", roomId], queryFn: () => crbs.bookings.room(roomId ?? 0), enabled: roomId !== null, retry: false });
   const r = q.data;
   return (
-    <Sheet open={roomId !== null} onOpenChange={onOpenChange}>
+    <Sheet
+      open={roomId !== null}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(open) => {
+        const target = next.current;
+        next.current = null;
+        if (!open && target) onReserve?.(target);
+      }}
+    >
       <SheetContent side={phone ? "bottom" : "right"} className="gap-0 data-[side=bottom]:max-h-[92dvh] data-[side=right]:sm:max-w-md" data-testid="room-info">
         {q.isLoading ? <Loading className="px-5" /> : null}
         {q.isError ? (
@@ -75,24 +86,26 @@ export function RoomInfoSheet({
             <Alert tone="error">{bookingErrorMessage(crbsError(q.error), t)}</Alert>
           </div>
         ) : null}
-        {r ? <RoomBody key={`${r.id}|${context?.date ?? ""}|${(context?.periods ?? []).map((p) => p.id).join(",")}`} r={r} context={context} fmt={fmt} onReserve={onReserve ? (x) => (onOpenChange(false), onReserve(x)) : undefined} /> : null}
+        {r ? <RoomBody key={`${r.id}|${context?.date ?? ""}|${(context?.periods ?? []).map((p) => p.id).join(",")}`} r={r} context={context} fmt={fmt} onReserve={onReserve ? (x) => { next.current = x; onOpenChange(false); } : undefined} /> : null}
       </SheetContent>
     </Sheet>
   );
 }
 
 function RoomBody({ r, context, fmt, onReserve }: { r: RoomInfo; context?: RoomContext; fmt?: DateFormatter; onReserve?: (target: BookTarget) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [photo, setPhoto] = useState(false);
   const today = useBookingDates({}).data?.today;
   const date = context?.date ?? today;
+  // R1 #17: no "other rooms at this time" for a day that is over (nothing can be booked there)
+  const pastDay = !!today && !!date && date < today;
   const typed = r.fields.filter((f) => f.value !== null && f.value !== "" && f.value !== undefined && f.value !== false);
   const facts: [string, string][] = [
     [t("reserve.room.capacity"), r.capacity ? t("crbs.grid.seats", { n: r.capacity }) : ""],
     [t("reserve.room.examCapacity"), r.exam_capacity ? t("crbs.grid.seats", { n: r.exam_capacity }) : ""],
-    [t("reserve.room.building"), r.building ?? ""],
+    [t("reserve.room.building"), productName(r.building ?? "", locale)],
     [t("reserve.room.floor"), r.floor ?? ""],
-    [t("reserve.room.group"), r.group ?? ""],
+    [t("reserve.room.group"), productName(r.group ?? "", locale)],
     [t("crbs.rooms.location"), r.location ?? ""],
     [t("crbs.rooms.owner"), r.owner ?? ""],
   ];
@@ -103,7 +116,7 @@ function RoomBody({ r, context, fmt, onReserve }: { r: RoomInfo; context?: RoomC
           <EntityIcon name={r.icon} className="size-5" />
           {r.name}
         </SheetTitle>
-        <SheetDescription>{[r.group, r.capacity ? t("crbs.grid.seats", { n: r.capacity }) : null].filter(Boolean).join(" · ")}</SheetDescription>
+        <SheetDescription>{[r.group ? productName(r.group, locale) : null, r.capacity ? t("crbs.grid.seats", { n: r.capacity }) : null].filter(Boolean).join(" · ")}</SheetDescription>
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5">
         {r.photo_url ? (
@@ -125,9 +138,9 @@ function RoomBody({ r, context, fmt, onReserve }: { r: RoomInfo; context?: RoomC
             <>
               <dt className="text-label-3">{t("crbs.roomInfo.tags")}</dt>
               <dd className="flex flex-wrap gap-1">
-                {r.tags.map((tag) => (
+                {r.tags.filter((x) => !x.includes(":")).map((tag) => (
                   <span key={tag} className="rounded-xs bg-fill-2 px-1.5 py-0.5 type-footnote font-medium text-label-1">
-                    {tag}
+                    {["TIP", "PC", "LAB", "AMPHI"].includes(tag) ? t(`rooms.tag.${tag as "TIP"}`) : tag}
                   </span>
                 ))}
               </dd>
@@ -145,7 +158,7 @@ function RoomBody({ r, context, fmt, onReserve }: { r: RoomInfo; context?: RoomC
         </dl>
         {r.notes ? <p className="whitespace-pre-wrap type-callout text-label-2">{r.notes}</p> : null}
         {date && fmt ? <RoomDay room={r} date={date} termId={context?.termId} fmt={fmt} onReserve={onReserve} /> : null}
-        {date && fmt ? <OtherRooms room={r} date={date} context={context} fmt={fmt} onReserve={onReserve} /> : null}
+        {date && fmt && !pastDay ? <OtherRooms room={r} date={date} context={context} fmt={fmt} onReserve={onReserve} /> : null}
       </div>
       <Dialog open={photo} onOpenChange={setPhoto}>
         <DialogContent className="sm:max-w-3xl">
@@ -166,10 +179,17 @@ function RoomDay({ room, date, termId, fmt, onReserve }: { room: RoomInfo; date:
   const g = week.data;
   const periods = useMemo(() => new Map((g?.periods ?? []).map((p) => [p.id, p])), [g?.periods]);
   if (week.isLoading) return <Loading />;
+  // #152: a day outside the term (409) or a failed request says so; the section was simply missing
+  if (week.isError)
+    return (
+      <Alert tone="warning" testId="room-day-refused">
+        {bookingErrorMessage(crbsError(week.error), t, { formatDate: fmt.short })}
+      </Alert>
+    );
   if (!g || g.rooms[0]?.id !== room.id) return null;
   const held = roomDay(g, room.id, date).filter((s) => s.status === "booked" || s.status === "timetable" || (s.status === "unavailable" && s.reason === "holiday"));
   const describe = (x: (typeof held)[number]) => {
-    const text = slotText(x, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class") });
+    const text = slotText(x, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), holiday: t("crbs.legend.holiday") });
     return [text.primary, x.booking?.notes, x.booking?.department_name].filter(Boolean).join(" · ");
   };
   // consecutive periods held by the same class or booking series are one row
@@ -233,7 +253,7 @@ function RoomDay({ room, date, termId, fmt, onReserve }: { room: RoomInfo; date:
 }
 
 /** Day grids of every room group for the date (shared cache with the panel's own grid query). */
-export function useDayGrids(date: string | undefined, termId?: number, enabled = true): { grids: Grid[]; loading: boolean } {
+export function useDayGrids(date: string | undefined, termId?: number, enabled = true): { grids: Grid[]; loading: boolean; /** set when no group answered */ error: unknown } {
   const ctx = useBookingContext();
   const groups = ctx.data?.display.use_room_groups ? (ctx.data.room_groups ?? []).map((g) => g.id) : [undefined];
   const queries = useQueries({
@@ -243,13 +263,13 @@ export function useDayGrids(date: string | undefined, termId?: number, enabled =
     }),
   });
   const grids = queries.map((x) => x.data).filter((x): x is Grid => !!x && x.date === date);
-  return { grids, loading: !ctx.isSuccess || queries.some((x) => x.isLoading) };
+  return { grids, loading: !ctx.isSuccess || queries.some((x) => x.isLoading), error: queries.length > 0 && queries.every((x) => x.isError) ? queries[0]!.error : null };
 }
 
 function OtherRooms({ room, date, context, fmt, onReserve }: { room: RoomInfo; date: string; context?: RoomContext; fmt: DateFormatter; onReserve?: (target: BookTarget) => void }) {
   const { t, locale } = useI18n();
   const now = useNow();
-  const { grids, loading } = useDayGrids(date, context?.termId);
+  const { grids, loading, error } = useDayGrids(date, context?.termId);
   const infos = useQuery({ queryKey: ["crbs", "booking-rooms"], queryFn: () => crbs.bookings.rooms(), retry: false, staleTime: 60_000 });
   const infoMap = useMemo(() => new Map((infos.data ?? []).map((x) => [x.id, x])), [infos.data]);
   // the asked period(s): from the context, else the first period of the day that is not over
@@ -284,6 +304,8 @@ function OtherRooms({ room, date, context, fmt, onReserve }: { room: RoomInfo; d
 
   const time = first && last ? `${fmt.time(first.time_start)}–${fmt.time(last.time_end)}` : "";
   const allTags = useMemo(() => [...new Set([...room.tags, ...(infos.data ?? []).flatMap((x) => x.tags)])].sort((a, b) => a.localeCompare(b, locale)).slice(0, 8), [infos.data, locale, room.tags]);
+  // #152: a day outside the term has no other rooms either; the day section above already says why
+  if (error && crbsError(error).code === "calendar") return null;
 
   return (
     <section aria-labelledby="room-alts" className="flex flex-col gap-3" data-testid="room-alternatives">
@@ -328,6 +350,8 @@ function OtherRooms({ room, date, context, fmt, onReserve }: { room: RoomInfo; d
       {loading || (finder.isLoading && !!first) ? (
         // wait for the finder's ranking too, so the list does not reorder under the pointer
         <Loading label={t("reserve.alt.loading")} />
+      ) : error ? (
+        <Alert tone="error">{bookingErrorMessage(crbsError(error), t)}</Alert>
       ) : alts.list.length === 0 ? (
         <p className="type-callout text-label-2" data-testid="alt-empty">
           {t("reserve.alt.empty")}
@@ -345,14 +369,14 @@ function OtherRooms({ room, date, context, fmt, onReserve }: { room: RoomInfo; d
 }
 
 function AltRow({ a, time, onReserve }: { a: Alternative; time: string; onReserve?: (target: BookTarget) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const seats = a.room.capacity ?? a.info?.capacity;
   const fit = a.spare === null ? t("reserve.alt.unknownSize") : a.spare === 0 ? t("reserve.alt.exact") : t("reserve.alt.spare", { n: a.spare });
   return (
     <li className="flex items-center gap-3 px-3 py-2 not-last:edge-hairline-b" data-testid={`alt-room-${a.room.code}`}>
       <div className="min-w-0 flex-1">
         <p className="type-callout font-medium text-label-1">{a.room.name}</p>
-        <p className="truncate type-footnote text-label-2">{[seats ? t("crbs.grid.seats", { n: seats }) : null, a.info?.building ?? a.info?.group, ...(a.info?.tags ?? []), fit].filter(Boolean).join(" · ")}</p>
+        <p className="truncate type-footnote text-label-2">{[seats ? t("crbs.grid.seats", { n: seats }) : null, productName(a.info?.building ?? a.info?.group ?? "", locale), ...(a.info?.tags ?? []).map((x) => productName(x, locale)), fit].filter(Boolean).join(" · ")}</p>
       </div>
       {onReserve ? (
         <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => onReserve({ slot: a.slots[0]!, grid: a.grid, span: a.slots })} aria-label={t("reserve.alt.reserveRoom", { room: a.room.name, time })} data-testid={`alt-reserve-${a.room.code}`}>

@@ -5,7 +5,6 @@ location, icon, notes, photo, custom fields and the room access-control list."""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -46,6 +45,7 @@ from app.services import room_faculty
 from app.services import rooms_features as features
 from app.services.bookings_collation import tr_sort_key
 from app.services.bookings_perms import BOOKING_SCOPE_GROUPS, perm_group
+from app.services.room_groups import building_of_group
 
 router = APIRouter(prefix="/room-admin", tags=["room-admin"])
 RoomsAdmin = Annotated[User, Depends(require_permission("setup.rooms"))]
@@ -200,29 +200,6 @@ async def _room(db: DB, room_id: int) -> Room:
     return r
 
 
-_BLOCK_RX = re.compile(r"^\s*([A-Za-z])\s*(?:blok|block|bina)?\s*$", re.I)
-
-
-async def _building_of_group(db: DB, name: str) -> Building | None:
-    """The building a room group stands for: its name is a building's name, or a block letter ("A Blok")."""
-    rows = list((await db.execute(select(Building))).scalars())
-    fold = n.tr_casefold(name).strip()
-    for b in rows:
-        if n.tr_casefold(b.name).strip() == fold:
-            return b
-    m = _BLOCK_RX.match(name)
-    if m:
-        letter = m.group(1).upper()
-        for b in rows:
-            if b.code.upper() == letter:
-                return b
-        b = Building(code=letter, name=name.strip())  # like POST /rooms does for a new block letter
-        db.add(b)
-        await db.flush()
-        return b
-    return None
-
-
 @router.get("/rooms", response_model=list[RoomAdminOut])
 async def list_rooms(db: DB, _: RoomsAdmin, room_group_id: int | None = None) -> list[RoomAdminOut]:
     q = select(Room)
@@ -284,7 +261,7 @@ async def update_room(room_id: int, body: RoomBookingUpdate, db: DB, _: RoomsAdm
         g = await _group(db, data["room_group_id"])
         r.room_group = g.name
         # T-R1-34: the building follows the group ("A Blok" -> building A), so every view names one block
-        building = await _building_of_group(db, g.name)
+        building = await building_of_group(db, g.name)
         if building is not None:
             r.building_id = building.id
     elif "room_group_id" in data:  # audit B14: clearing the group clears the legacy free-text label too

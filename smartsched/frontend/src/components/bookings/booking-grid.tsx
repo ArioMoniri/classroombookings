@@ -19,8 +19,9 @@ import { cn } from "@/lib/utils";
 import { useI18n, useT } from "@/lib/i18n/provider";
 import { bookVerbKey, violationText } from "@/lib/api/booking-policies";
 import type { MessageKey } from "@/lib/i18n";
-import { crosshairCss, isSelectable, layoutGrid, moveFocus, slotKey, slotText, slotTone, type AxisItem, type SlotTone } from "./grid-model";
+import { crosshairCss, isPastDay, isSelectable, layoutGrid, moveFocus, restrictedRooms, slotKey, slotText, slotTone, type AxisItem, type SlotTone } from "./grid-model";
 import { EntityIcon } from "@/components/admin/icons";
+import { dayNote } from "./closed-day";
 import type { DateFormatter } from "./date-format";
 import { clampSpan, departmentColor, type DepartmentLens } from "./reserve-model";
 import { blockCount, DEFAULT_SLOT_DISPLAY, periodHeight, periodWidth, slotLabel, type SlotDisplay } from "./slot-display";
@@ -116,6 +117,8 @@ interface Props {
   approvalFirst?: boolean;
   /** W3-SLOT: the administrator's slot display (labels, density, blocks drawn onto the periods) */
   slotDisplay?: SlotDisplay;
+  /** R1 #17: the booking clock's today (`/bookings/dates`): a `past` slot on an earlier day reads "Geçmiş gün" */
+  today?: string | null;
 }
 
 interface Hint {
@@ -133,9 +136,13 @@ const HOLD_MS = 450;
  * Memoised (motion audit T3): opening the book sheet, the room sheet or the bell re-renders the bookings page,
  * and re-rendering 300+ cells cost the 344-653 ms frame that delayed the sheet. With stable props it skips.
  */
-export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi, selected, onActivate, onSpan, crosshair, highlightBookingId, roomIcons, onRoomInfo, department = "all", approvalFirst = false, slotDisplay = DEFAULT_SLOT_DISPLAY }: Props) {
+export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi, selected, onActivate, onSpan, crosshair, highlightBookingId, roomIcons, onRoomInfo, department = "all", approvalFirst = false, slotDisplay = DEFAULT_SLOT_DISPLAY, today }: Props) {
   const { t, locale } = useI18n();
   const layout = useMemo(() => layoutGrid(grid, columns), [grid, columns]);
+  // R1 #11: rooms the viewer may not book at all; the header names the restriction (not only the cells' tooltip)
+  const restricted = useMemo(() => new Set(restrictedRooms(grid).map((r) => r.id)), [grid]);
+  // #11: another faculty's room says whose it is; any other refusal keeps the plain sentence
+  const restrictionOf = (r: { id: number; owner_faculty?: string | null } | undefined) => (!r || !restricted.has(r.id) ? null : r.owner_faculty ? { short: r.owner_faculty, full: t("reserve.grid.restrictedTo", { faculty: r.owner_faculty }) } : { short: t("reserve.grid.restrictedShort"), full: t("reserve.grid.restricted") });
   // the roving tab stop lives in a ref: moving focus swaps tabIndex on two cells instead of re-rendering the
   // whole grid (persona U-18: every pointerdown ran a 39-120 ms focus handler)
   const focusRef = useRef({ r: 0, c: 0 });
@@ -184,10 +191,10 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
         const l = slotLabel(item.period, slotDisplay, labelFormat);
         return { title: l.primary, sub: l.secondary, a11y: l.a11y };
       }
-      if (item.kind === "date" && item.date) return { title: fmt.weekday(item.date.date), sub: item.date.holiday ?? null };
+      if (item.kind === "date" && item.date) return { title: fmt.weekday(item.date.date), sub: dayNote(item.date, locale, t) };
       return { title: "", sub: null };
     },
-    [fmt, t, slotDisplay, labelFormat],
+    [fmt, t, locale, slotDisplay, labelFormat],
   );
 
   /** why a cell cannot be booked, or the full text of a booking (hint overlay + accessible name) */
@@ -195,18 +202,24 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
     (slot: GridSlot | undefined): string | null => {
       if (!slot) return t("crbs.slot.reason.unavailable");
       if (slot.status === "booked" && slot.booking) {
-        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending") });
+        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending"), holiday: t("crbs.legend.holiday") });
         const b = slot.booking;
         return [text.primary, b.status === "PENDING" ? text.secondary : null, b.notes, b.department_name && b.department_name !== text.secondary ? b.department_name : null].filter(Boolean).join(" · ") || null;
       }
       if (slot.status === "timetable") return `${t("crbs.legend.timetable")} · ${slot.label || t("reserve.cell.class")}`;
       // P8: request-only slots stay bookable; the hint says the booking goes to the approvers and why
-      if (isSelectable(slot)) return slot.request_only ? t("policies.grid.requestOnly", { why: slot.policy ? violationText(slot.policy, locale) : "" }) : approvalFirst ? t("policies.grid.approvalFirst") : null;
+      if (isSelectable(slot)) {
+        // R1 #18 (U-04 kept): the period started and the viewer may still record it; the hint says so
+        if (slot.past) return t("reserve.cell.startedAdmin");
+        return slot.request_only ? t("policies.grid.requestOnly", { why: slot.policy ? violationText(slot.policy, locale) : "" }) : approvalFirst ? t("policies.grid.approvalFirst") : null;
+      }
       if (slot.status === "available") return t("crbs.slot.reason.permissions");
       if (slot.reason === "policy") return slot.policy ? violationText(slot.policy, locale) : t("policies.grid.refused");
+      // R1 #17: a past day is "Geçmiş gün"; "başladı" stays for today's started periods
+      if (isPastDay(slot, today)) return t("crbs.slot.reason.pastDay");
       return t(reasonKey(slot.reason), { name: slot.label ?? "" });
     },
-    [t, locale, approvalFirst],
+    [t, locale, approvalFirst, today],
   );
 
   const cellLabel = useCallback(
@@ -224,8 +237,10 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
         const request = approvalFirst || !!slot.request_only;
         state = multi ? (selected.has(slotKey(slot)) ? t("crbs.slot.selected") : t("crbs.slot.selectable")) : inSpan ? t("reserve.cell.selectedSpan", { n: span.length }) : `${t("crbs.slot.free")}, ${t(bookVerbKey(request))}`;
         if (request && (multi || inSpan)) state += `, ${t("policies.grid.requestOnlyShort")}`;
+        // R1 #18: the dimmed started period says why it is dim and that the viewer may still record it
+        if (slot.past) state += `, ${t("reserve.cell.startedAdmin")}`;
       } else if (slot.status === "booked") {
-        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending") });
+        const text = slotText(slot, { booked: t("crbs.slot.booked"), mine: t("crbs.slot.mine"), class: t("reserve.cell.class"), pending: t("wave1.grid.pending"), holiday: t("crbs.legend.holiday") });
         const b = slot.booking;
         state =
           b?.status === "PENDING"
@@ -418,7 +433,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
   const blocks = slotDisplay.unit === "blocks";
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="relative isolate">
       <div
         className="booking-grid-scroll max-h-[calc(100dvh-15rem)] overflow-auto overscroll-x-contain rounded-xl bg-(--mat-thick-solid) edge-hairline scrollbar-thin print:max-h-none print:overflow-visible print:shadow-none"
         data-testid="booking-grid"
@@ -454,14 +469,14 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
               </th>
               {layout.cols.map((col) => {
                 const h = header(col);
-                const closed = col.kind === "date" && col.date && !col.date.open;
+                const closed = col.kind === "date" && col.date && (!col.date.open || !!h.sub);
                 return (
                   <th
                     key={col.key}
                     scope="col"
                     className={cn("sticky top-0 z-20 bg-(--mat-thick-solid) px-1.5 py-1.5 text-left align-bottom font-semibold text-label-1 edge-hairline-b", closed && "text-label-3")}
                   >
-                    <HeaderLabel item={col} title={h.title} sub={h.sub} icon={col.room ? roomIcons?.get(col.room.id) : undefined} onRoomInfo={onRoomInfo} />
+                    <HeaderLabel item={col} title={h.title} sub={h.sub} icon={col.room ? roomIcons?.get(col.room.id) : undefined} onRoomInfo={onRoomInfo} note={restrictionOf(col.room)} />
                     {blocks && col.period ? <BlockTicks n={blockCount(col.period, slotDisplay.block_minutes)} /> : null}
                   </th>
                 );
@@ -475,8 +490,9 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
               const rowH = periodHeight(row.kind === "period" && row.period ? row.period : STANDARD_PERIOD, row.kind === "period" ? slotDisplay : { ...slotDisplay, unit: "periods" });
               return (
                 <tr key={row.key} data-r={r}>
-                  <th scope="row" className="sticky left-0 z-10 bg-(--mat-thick-solid) px-2 py-1 text-left align-middle font-semibold whitespace-nowrap text-label-1 border-r border-b border-hairline">
-                    <HeaderLabel item={row} title={h.title} sub={h.sub} icon={row.room ? roomIcons?.get(row.room.id) : undefined} onRoomInfo={onRoomInfo} />
+                  {/* compact: the room's two lines fit the 32 px row, or the header made every row 36 px */}
+                  <th scope="row" className={cn("sticky left-0 z-10 bg-(--mat-thick-solid) px-2 text-left align-middle font-semibold whitespace-nowrap text-label-1 border-r border-b border-hairline", slotDisplay.density === "compact" ? "py-0.5" : "py-1")}>
+                    <HeaderLabel item={row} title={h.title} sub={h.sub} icon={row.room ? roomIcons?.get(row.room.id) : undefined} onRoomInfo={onRoomInfo} note={restrictionOf(row.room)} />
                   </th>
                   {layout.cols.map((col, c) => {
                     const slot = layout.slot(row, col);
@@ -485,7 +501,7 @@ export const BookingGrid = memo(function BookingGrid({ grid, columns, fmt, multi
                     const dept = slot?.status === "booked" ? (slot.booking?.department_id ?? null) : null;
                     const muted = department !== "all" && slot?.status === "booked" && dept !== department;
                     return (
-                      <td key={col.key} data-c={c} className="p-0 border-r border-b border-hairline">
+                      <td key={col.key} data-c={c} className="h-px p-0 border-r border-b border-hairline">
                         <Cell
                           slot={slot}
                           index={`${r}-${c}`}
@@ -543,7 +559,7 @@ function BlockTicks({ n }: { n: number }) {
   );
 }
 
-function HeaderLabel({ item, title, sub, icon, onRoomInfo }: { item: AxisItem; title: string; sub: string | null; icon?: string | null; onRoomInfo?: (id: number) => void }) {
+function HeaderLabel({ item, title, sub, icon, onRoomInfo, note }: { item: AxisItem; title: string; sub: string | null; icon?: string | null; onRoomInfo?: (id: number) => void; note?: { short: string; full: string } | null }) {
   const t = useT();
   const inner = (
     <>
@@ -551,13 +567,26 @@ function HeaderLabel({ item, title, sub, icon, onRoomInfo }: { item: AxisItem; t
         <EntityIcon name={icon} />
         {title}
       </span>
-      {sub ? <span className="block truncate font-normal text-label-3 tabular-nums">{sub}</span> : null}
+      {/* a day's reason ("Kapalı: Bakım") takes two lines before it is cut; the whole of it is in every cell's name */}
+      {sub ? (
+        <span className={cn("font-normal tabular-nums", item.kind === "date" ? "line-clamp-2 text-label-2 wrap-anywhere whitespace-normal" : "block truncate text-label-3")} title={item.kind === "date" ? sub : undefined}>
+          {sub}
+        </span>
+      ) : null}
+      {/* R1 #11 (M-11): the restriction is visible text in the header, not only the cells' hover hint */}
+      {note ? (
+        // #279: one short line (whose room it is); the sentence is the button's name and hint, so it never stretches the row
+        <span className="flex min-w-0 items-center gap-1 font-normal text-label-2 type-caption" title={note.full} data-testid="room-restricted">
+          <Lock className="size-3 shrink-0" aria-hidden />
+          <span className="truncate">{note.short}</span>
+        </span>
+      ) : null}
     </>
   );
   if (item.kind === "room" && item.room && onRoomInfo) {
     const id = item.room.id;
     return (
-      <BareButton onClick={() => onRoomInfo(id)} aria-label={t("crbs.roomInfo.open", { name: title })} title={sub ?? undefined} className="block w-full rounded-sm text-left hover:text-tint-text pointer-coarse:min-h-11" data-testid={`room-info-${item.room.code}`}>
+      <BareButton onClick={() => onRoomInfo(id)} aria-label={note ? `${t("crbs.roomInfo.open", { name: title })} · ${note.full}` : t("crbs.roomInfo.open", { name: title })} title={[sub, note?.full].filter(Boolean).join(" · ") || undefined} className="block w-full rounded-sm text-left hover:text-tint-text pointer-coarse:min-h-11" data-testid={`room-info-${item.room.code}`}>
         {inner}
       </BareButton>
     );
@@ -621,7 +650,8 @@ const Cell = memo(function Cell({
       style={{ ...style, ["--cell-h" as string]: `${height}px` }}
       className={cn(
         "group/cell relative flex w-full touch-manipulation flex-col items-start justify-center gap-0.5 overflow-hidden rounded-none px-1.5 py-1 text-left font-normal focus-visible:z-10 focus-visible:-outline-offset-2 disabled:opacity-100",
-        "h-(--cell-h) pointer-coarse:h-[max(44px,var(--cell-h))]",
+        // #279: a cell fills its row, so a taller row header leaves no gap under it (the cell's `h-px` gives 100 % a base)
+        "h-full min-h-(--cell-h) pointer-coarse:min-h-[max(44px,var(--cell-h))]",
         TONE_CLASS[tone],
         free && "cursor-pointer",
         free && slot?.past && "text-label-3 opacity-60", // started: still bookable for administrators, but dim

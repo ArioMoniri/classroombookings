@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams("tab=models") }));
+// the key / model / policy cards have their own tests (components/settings); here only their mount point matters
+vi.mock("@/components/settings/ai-settings", () => ({ AiSettingsCards: () => <div data-testid="ai-settings">ai</div> }));
 vi.mock("@/lib/permissions", async (orig) => {
   const real = await orig<typeof import("@/lib/permissions")>();
   return { ...real, usePermissions: () => ({ loading: false, perms: state.perms, can: (need: string | string[] | null) => real.hasPermission(state.perms, need), canAll: () => true, userId: 1, departmentId: null }) };
@@ -127,7 +129,7 @@ describe("AiAdmin", () => {
     expect(await screen.findByTestId("ai-route-chat")).toBeInTheDocument();
     expect(screen.getByTestId("ai-route-effective-chat")).toHaveTextContent("bu özelliğe özel");
     expect(screen.getByTestId("ai-route-effective-rules")).toHaveTextContent("Ayarlar'daki model");
-    expect(screen.getByTestId("ai-route-issues-chat")).toHaveTextContent("KVKK aktarım kaydı yok");
+    expect(screen.getByTestId("ai-route-issues-chat")).toHaveTextContent("KVKK aktarım kaydı eksik");
     expect(screen.getByTestId("ai-routes-save")).not.toBeDisabled(); // a missing record warns, the backend refuses calls
     // MOBILE M-05: below lg the save is in the page-actions capsule above the tab bar (sweep2-2026-10-18)
     expect(screen.getByTestId("ai-routes-save").closest('[data-slot="page-actions"]')).not.toBeNull();

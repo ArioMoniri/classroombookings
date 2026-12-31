@@ -64,7 +64,8 @@ their own switch (decision text). While off, endpoints can be registered and tes
       "room": "https://rezervasyon.example.edu.tr/api/v1/calendar/feeds/{token}/room/{id}.ics",
       "department": "https://rezervasyon.example.edu.tr/api/v1/calendar/feeds/{token}/department/{id}.ics",
       "room_group": "https://rezervasyon.example.edu.tr/api/v1/calendar/feeds/{token}/room-group/{id}.ics"
-    }
+    },
+    "link": {"available": true}
   },
   "connectors": [
     {"provider": "google", "label": "Google Calendar", "configured": false, "connected": false},
@@ -81,6 +82,9 @@ their own switch (decision text). While off, endpoints can be registered and tes
 * `url_templates` are absolute when the public URL is configured (`integrations.public_url`, else the
   `PUBLIC_URL` environment variable); otherwise they are paths starting with `/api/v1/…` and the panel prefixes
   `window.location.origin`.
+* `feeds.link` is the answer of `GET /calendar/export/options` `channels.link`: without a public URL it is
+  `{"available": false, "reason": "no_public_url", "message_tr", "message_en"}`. **UI rule: then offer no link** (no
+  create, no reset, no "Add to Google / Outlook"), show the sentence and the `.ics` download.
 * **UI rule: hide a connector whose `configured` is `false`.** Never show a disabled "Connect" button for it.
 
 ## 2. Subscription feeds
@@ -160,7 +164,10 @@ Feed contents (RFC 5545, validated with the `icalendar` library in the tests):
 * `UID:booking-{id}@smartsched` (stable, the same UID the older feeds used), `SEQUENCE` increments whenever a
   booking's time, room, status, notes, user or department changes, `LAST-MODIFIED` and `DTSTAMP` = that
   change's time (so an unchanged feed is byte-identical and the ETag holds).
-* `SUMMARY:A 101 – P3`, `LOCATION:A 101`, `DESCRIPTION` = notes and the booking's user, each only when the
+* `SUMMARY` = the first line of the note, at most 40 characters, and the room: `Anatomi pratik (A 101)`. Without a
+  note the subscriber may see it is the room and its period: `A 101 – P3`. The calendar file behind an e-mail
+  link never carries the note.
+* `LOCATION:A 101`, `DESCRIPTION` = notes and the booking's user, each only when the
   subscriber may see them (CRBS `view_other_notes` / `view_other_users`, owner always).
 * Text escaping (`\\`, `\;`, `\,`, `\n`), 75-octet folding that never splits a Turkish letter.
 * Window: from `integrations.feed_past_days` (default 90) days ago onwards; cancelled bookings stay
@@ -216,9 +223,12 @@ delete; a booking that is cancelled, rejected, moved to another user or deleted 
 `Delivery`: `{"id", "webhook_id", "event_id", "event_type", "status", "attempts", "next_attempt_at",
 "response_status", "response_ms", "last_error", "created_at", "delivered_at"}`.
 
-URL rules: `https://` anywhere, `http://` too (the in-pod Activepieces is `http://activepieces/…`); no user
-info in the URL; link-local and cloud-metadata addresses (`169.254.0.0/16`, `fe80::/10`, `0.0.0.0`) are refused
-(`422`), and the resolved address is checked again before each delivery. Redirects are not followed.
+URL rules: `https://` and `http://` to external addresses; no user info in the URL. Loopback, private, CGNAT,
+unique-local, link-local and cloud-metadata addresses and `localhost` names are refused (`422`), and the resolved
+address is checked again before each delivery. Redirects are not followed. Exception: hosts the operator lists in
+`WEBHOOK_ALLOWED_HOSTS` (environment, empty by default; e.g. `activepieces, n8n:5678`) may lie inside the server's
+network, so an in-pod `http://activepieces/…` works only then. Link-local and cloud-metadata addresses are refused
+even for a listed host.
 
 ### What a receiver gets
 

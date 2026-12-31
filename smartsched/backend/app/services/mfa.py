@@ -43,7 +43,7 @@ from app.models import Setting, User
 from app.models.base import utcnow
 from app.models.mfa import AuthChallenge, MfaRecoveryCode, TrustedDevice, UserMfa, UserSession, WebAuthnCredential
 from app.schemas import messages
-from app.services import audit, passkeys
+from app.services import audit, passkeys, password_policy
 
 log = logging.getLogger(__name__)
 
@@ -980,6 +980,8 @@ async def register_verify(
 ) -> dict[str, Any]:
     if ch.user_id != user.id or not ch.challenge:
         raise _expired()
+    if not (await get_policy(db)).passkeys_enabled:  # switched off since the options were handed out
+        raise _passkeys_off()
     rp = await _rp(db, origin)
     ch.used_at = clock()  # single use, also when it fails
     try:
@@ -1037,7 +1039,10 @@ async def remove_passkey(db: AsyncSession, user: User, pid: int, password: str |
         raise reauth_failed()
     row = await _row(db, user.id)
     others = len(await _passkeys(db, user.id)) - 1
-    if others == 0 and not (row and row.totp_secret_enc) and await required_for(db, user):
+    policy = await get_policy(db)
+    # FL-R20-ACA-003: switched off by the institution, a passkey is no second factor (methods()): nothing to keep it for
+    counts = policy.passkeys_enabled
+    if counts and others == 0 and not (row and row.totp_secret_enc) and await required_for(db, user, policy):
         raise MfaError(
             409,
             "mfa_required_by_policy",
@@ -1109,12 +1114,14 @@ async def mfa_passkey_verify(
 ) -> dict[str, Any]:
     ch = await resolve(db, token, "mfa")
     user = await _challenge_user(db, ch)
+    if not (await get_policy(db)).passkeys_enabled:  # switched off since the options were handed out
+        raise _passkeys_off()
     await _check_lock(db, user.id)
     await _assert(db, user, ch, credential, origin, require_uv=False)
     return await _complete(db, user, ch, "passkey", trust_device=trust_device)
 
 
-async def first_factor_options(db: AsyncSession, origin: str | None) -> dict[str, Any]:
+async def _first_factor_allowed(db: AsyncSession) -> None:
     policy = await get_policy(db)
     if not (policy.passkeys_enabled and policy.passkey_first_factor) or policy.mfa_policy == "off":
         raise MfaError(
@@ -1123,6 +1130,10 @@ async def first_factor_options(db: AsyncSession, origin: str | None) -> dict[str
             "Geçiş anahtarıyla giriş bu kurumda açık değil.",
             "Passkey sign-in is not turned on at this institution.",
         )
+
+
+async def first_factor_options(db: AsyncSession, origin: str | None) -> dict[str, Any]:
+    await _first_factor_allowed(db)
     rp = await _rp(db, origin)
     challenge = passkeys.new_challenge()
     token, ch = await issue_challenge(db, None, "passkey", challenge=challenge)
@@ -1138,6 +1149,7 @@ async def first_factor_verify(
 ) -> dict[str, Any]:
     """Passkey-only sign-in: the credential names the account; user verification is required."""
     ch = await resolve(db, token, "passkey")
+    await _first_factor_allowed(db)  # also when it was switched off since the options were handed out
     cid = passkeys.credential_id_of(credential)
     cred = (
         (
@@ -1350,7 +1362,7 @@ async def send_reset_link(db: AsyncSession, actor: User, target: User, reason: s
     from app.models.booking import PasswordResetToken
     from app.services import mail
     from app.services.bookings_settings import smtp_configured
-    from app.services.bookings_users import RESET_TTL, _hash, _revoke_open_tokens
+    from app.services.bookings_users import RESET_TTL, _hash, _revoke_open_tokens, reset_link
 
     kind = await account_type(db, target)
     if kind == "sso":
@@ -1378,6 +1390,17 @@ async def send_reset_link(db: AsyncSession, actor: User, target: User, reason: s
             "E-posta ayarlanmadığı için bağlantı gönderilemez. Ayarlar › E-posta bölümünü tamamlayın.",
             "The link cannot be sent because e-mail is not set up. Complete Settings › E-mail.",
         )
+    from app.services.calendar_feeds import public_base
+
+    if not (await public_base(db))[0]:  # #283: this mail is only its link; without an address it would hold none
+        raise MfaError(
+            409,
+            "no_public_url",
+            "Panelin genel adresi ayarlanmadığı için e-postaya bağlantı konamaz. Adresi Entegrasyonlar › Takvim "
+            "bölümünde girin ya da sıfırlama kodunu ekranda gösterin.",
+            "The public address of the panel is not set, so the e-mail cannot hold a link. Enter it in Integrations › "
+            "Calendar, or show the reset code on screen.",
+        )
     now = utcnow()
     await _revoke_open_tokens(db, target.id, now)
     token = secrets.token_urlsafe(24)
@@ -1391,7 +1414,7 @@ async def send_reset_link(db: AsyncSession, actor: User, target: User, reason: s
         "password_reset_link_by_admin",
         to_email=target.email,
         user=target,
-        link=f"/reset-password?token={token}",
+        link=reset_link(token),
         deliver_now=True,
         actor=_label(actor),
         valid_hours=hours,
@@ -1446,6 +1469,26 @@ async def password_min_length(db: AsyncSession, user: User | None) -> int:
     if user is not None and await methods(db, user):
         return PASSWORD_MIN_WITH_MFA
     return PASSWORD_MIN
+
+
+def check_password_quality(password: str, *about: str | None) -> None:
+    """422 for a common password, repeated or sequential characters and the person's own name or address
+    (:mod:`app.services.password_policy`, #293): the same rule wherever a password is set."""
+    code = password_policy.problem(password or "", about)
+    if code is not None:
+        raise MfaError(422, code, *password_policy.MESSAGES[code])
+
+
+def about_person(user: User | None) -> tuple[str | None, ...]:
+    if user is None:
+        return ()
+    return (user.email, user.username, user.full_name, user.firstname, user.lastname)
+
+
+async def check_new_password(db: AsyncSession, user: User | None, password: str) -> None:
+    """The rule for a password the person chooses: the length (12, or 8 with 2FA), then its quality."""
+    await check_password_length(db, user, password)
+    check_password_quality(password, *about_person(user))
 
 
 async def check_password_length(db: AsyncSession, user: User | None, password: str) -> None:

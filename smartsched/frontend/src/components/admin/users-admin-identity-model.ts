@@ -4,6 +4,7 @@
  * client-side (the backend's contract, §14). Pure, so the rules are pinned by tests.
  */
 import type { Invite, UserIdentityStatus } from "@/lib/api/identity";
+import { parseServerTime } from "@/lib/server-time";
 
 export const SELF_SIGNUP_WINDOW_DAYS = 7;
 const DAY = 86_400_000;
@@ -23,7 +24,7 @@ export interface StatusView {
 /** `false` for a disabled account wins over every identity state (it cannot sign in at all). */
 export function statusView(s: UserIdentityStatus | undefined, active: boolean, now: number = Date.now()): StatusView {
   if (!active) return { tone: "neutral", word: "disabled", daysLeft: null, expiredAt: null };
-  const expires = s?.invite?.expires_at ? Date.parse(s.invite.expires_at) : NaN;
+  const expires = s?.invite?.expires_at ? parseServerTime(s.invite.expires_at) : NaN;
   const daysLeft = Number.isFinite(expires) ? Math.max(0, Math.ceil((expires - now) / DAY)) : null;
   switch (s?.status) {
     case "invited":
@@ -37,12 +38,16 @@ export function statusView(s: UserIdentityStatus | undefined, active: boolean, n
   }
 }
 
-export type MethodView = "microsoft" | "microsoftInvite" | "binding" | "local" | "ldap" | "none";
+export type MethodView = "microsoft" | "microsoftInvite" | "localInvite" | "ssoInvite" | "binding" | "local" | "ldap" | "none";
 
-/** "Microsoft" · "Microsoft · davet" · "Yerel → Microsoft" (binding scheduled) · "Yerel" · "LDAP". */
+/** "Microsoft" · "Microsoft · davet" (#287: a password invite is "Yerel · davet", another provider's "Kurum hesabı · davet") · "Yerel → Microsoft" (binding scheduled) · "Yerel" · "LDAP". */
 export function methodView(s: UserIdentityStatus | undefined, authSource?: string | null): MethodView {
   if (!s) return authSource === "ldap" ? "ldap" : "local";
-  if (s.status === "invited" || s.status === "invite_expired") return s.invite?.kind === "bind" ? "binding" : "microsoftInvite";
+  if (s.status === "invited" || s.status === "invite_expired") {
+    if (s.invite?.kind === "bind") return "binding";
+    const provider = s.invite?.provider ?? "entra";
+    return provider === "local" ? "localInvite" : provider === "entra" ? "microsoftInvite" : "ssoInvite";
+  }
   if (s.status === "binding" || s.binding_pending) return "binding";
   if (s.auth_methods.includes("microsoft")) return "microsoft";
   if (s.auth_methods.includes("ldap") || authSource === "ldap") return "ldap";
@@ -52,7 +57,7 @@ export function methodView(s: UserIdentityStatus | undefined, authSource?: strin
 
 /** "Kendi kaydı" while the self sign-up is at most 7 days old (§13). */
 export function selfSignupRecent(s: UserIdentityStatus | undefined, now: number = Date.now()): boolean {
-  const at = s?.self_signup_at ? Date.parse(s.self_signup_at) : NaN;
+  const at = s?.self_signup_at ? parseServerTime(s.self_signup_at) : NaN;
   return Number.isFinite(at) && now - at <= SELF_SIGNUP_WINDOW_DAYS * DAY;
 }
 

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrgPublicAuth, PublicAuth } from "@/lib/api/identity";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -100,6 +101,26 @@ describe("SignInPage (docs/design/v2/sign-in.md)", () => {
     expect(screen.getByTestId("login-identifier")).toHaveAttribute("placeholder", "ad.soyad");
   });
 
+  it("#138: Tab goes e-mail → password → show → submit, then the reset link", async () => {
+    const user = userEvent.setup();
+    view(org(), "method=local");
+    await user.click(screen.getByTestId("login-identifier"));
+    await user.keyboard("ayilmaz");
+    await user.tab();
+    expect(screen.getByTestId("login-password")).toHaveFocus();
+    await user.keyboard("gizli");
+    expect(screen.getByTestId("login-password")).toHaveValue("gizli");
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Parolayı göster" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByTestId("login-submit")).toHaveFocus();
+    await user.tab();
+    const forgot = screen.getByTestId("forgot-password");
+    expect(forgot).toHaveFocus();
+    // drawn in the password's label row, still 44 px on touch (MOBILE.md M-02)
+    expect(forgot).toHaveClass("row-start-1", "col-start-2", "min-h-11");
+  });
+
   it("?method=local opens door 2; local sign-in hidden for everyone removes the disclosure (§15 #10)", () => {
     const a = view(org({ local: false }));
     expect(screen.queryByTestId("login-disclosure")).toBeNull();
@@ -154,7 +175,7 @@ describe("SignInPage (docs/design/v2/sign-in.md)", () => {
     expect(u.searchParams.get("prompt")).toBe("select_account");
     expect(u.searchParams.get("next")).toBe("/x");
     a.unmount();
-    const invite: InviteState = { state: "valid", token: "tok_12345678", inviter: "Fatih Demir", role: "Planlamacı", masked: "ay•••@ornek.edu.tr", loginHint: "ayse.yilmaz@ornek.edu.tr", daysLeft: 27 };
+    const invite: InviteState = { state: "valid", token: "tok_12345678", inviter: "Behçet Orak", role: "Planner", roleLabel: { tr: "Planlamacı", en: "Planner" }, masked: "ay•••@ornek.edu.tr", loginHint: "ayse.yilmaz@ornek.edu.tr", daysLeft: 27 };
     view(org(), "error=invite_mismatch&invite=tok_12345678&invited_masked=ay•••@ornek.edu.tr&signed_in=ba•••@ornek.edu.tr", invite);
     expect(screen.getByRole("alert")).toHaveTextContent("ay•••@ornek.edu.tr");
     const m = new URL(screen.getByTestId("signin-switch-account").getAttribute("href")!, "http://h");
@@ -188,16 +209,27 @@ describe("SignInPage (docs/design/v2/sign-in.md)", () => {
   });
 
   it("invite: banner with inviter, role, masked address and days; no disclosure; start link carries invite + login_hint (§15 #21)", () => {
-    const invite: InviteState = { state: "valid", token: "tok_12345678", inviter: "Fatih Demir", role: "Planlamacı", masked: "ay•••@ornek.edu.tr", loginHint: "ayse.yilmaz@ornek.edu.tr", daysLeft: 27 };
+    const invite: InviteState = { state: "valid", token: "tok_12345678", inviter: "Behçet Orak", role: "Planner", roleLabel: { tr: "Planlamacı", en: "Planner" }, masked: "ay•••@ornek.edu.tr", loginHint: "ayse.yilmaz@ornek.edu.tr", daysLeft: 27 };
     view(org(), "invite=tok_12345678", invite);
     const banner = screen.getByTestId("signin-invite");
-    expect(banner).toHaveTextContent("Fatih Demir sizi SmartSched'e davet etti.");
+    expect(banner).toHaveTextContent("Behçet Orak sizi SmartSched'e davet etti.");
     expect(within(banner).getByText(/Planlamacı/)).toHaveTextContent("ay•••@ornek.edu.tr · 27 gün geçerli");
     expect(screen.queryByTestId("login-disclosure")).toBeNull();
     const u = new URL(screen.getByTestId("login-sso-microsoft").getAttribute("href")!, "http://h");
     expect(u.searchParams.get("invite")).toBe("tok_12345678");
     expect(u.searchParams.get("login_hint")).toBe("ayse.yilmaz@ornek.edu.tr");
     for (const el of [...screen.queryAllByRole("link"), ...screen.queryAllByRole("button")]) expect(el.textContent ?? "").not.toMatch(SIGNUP);
+  });
+
+  it("a local invitation shows the set-password form only, with one title (#294)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ kind: "local", provider: "local", inviter_name: null, role_name: "Teacher", invited_masked: "ay•••@ornek.edu.tr", login_hint: "ayse.yilmaz@ornek.edu.tr", days_left: 27, expires_at: "2027-01-01T00:00:00" }), { status: 200, headers: { "content-type": "application/json" } })));
+    view(org({ ms: false }), "invite=tok_12345678", { state: "valid", token: "tok_12345678", inviter: null, role: "Teacher", roleLabel: { tr: "Öğretim elemanı", en: "Teacher" }, masked: "ay•••@ornek.edu.tr", loginHint: "ayse.yilmaz@ornek.edu.tr", daysLeft: 27 });
+    expect(await screen.findByTestId("signin-local-invite")).toHaveTextContent("Parolanızı belirleyin");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Davetinizi kabul edin");
+    expect(screen.getByTestId("signin-invite")).toHaveTextContent("Rol: Öğretim elemanı");
+    expect(document.querySelectorAll('input[type="password"]')).toHaveLength(1);
+    expect(screen.getByTestId("signin-invite-login")).toHaveAttribute("href", "/login");
+    vi.unstubAllGlobals();
   });
 
   it("an expired invite token reads as the invite_expired error", () => {
@@ -256,6 +288,19 @@ describe("SignInPage (docs/design/v2/sign-in.md)", () => {
       fireEvent.submit(screen.getByTestId("login-form"));
     });
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Sunucuya ulaşılamıyor."));
+  });
+
+  it("a server error is not called a wrong password", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    view(org(), "method=local");
+    fireEvent.change(screen.getByTestId("login-identifier"), { target: { value: "ayilmaz" } });
+    fireEvent.change(screen.getByTestId("login-password"), { target: { value: "x" } });
+    await act(async () => {
+      fireEvent.submit(screen.getByTestId("login-form"));
+    });
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Sunucuda bir hata oluştu"));
+    expect(screen.getByRole("alert")).not.toHaveTextContent("yanlış");
+    expect(screen.getByTestId("login-identifier")).not.toHaveAttribute("aria-invalid", "true");
   });
 
   it("labels exactly one field as the password; the toggle names its action and controls it", () => {

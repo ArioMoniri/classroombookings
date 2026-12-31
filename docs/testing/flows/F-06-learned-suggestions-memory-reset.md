@@ -53,7 +53,7 @@ Testable on `b75047b`: yes (L1–L4 and the UI landed: `components/learning/*`, 
 - Elsewhere: Moderasyon › **"Tercihler"** lists the rule with the source chip **"Öneri"**. The staged link counts one more change.
 - Do: **"Geri al"**.
 - See: **"Kabul geri alındı: tercih kaldırıldı."** The constraint is gone. The card is back in Bekleyen.
-- API: `POST /learning/suggestions/<id>/restore` → the suggestion is `open` again and its rule is off.
+- API: `POST /learning/suggestions/<id>/restore` → the suggestion is `open` again and its rule is deleted.
 - Persistent (planning.admin only): the weight menu (**"Ağırlık seç"**) also offers **"Kalıcı tercih olarak kabul et…"** (`suggestion-accept-persistent`). It asks first (`persistent-confirm`): **"Kalıcı tercih olarak kabul edilsin mi?"** with **"Hiçbir zaman kendiliğinden uygulanmaz: sonraki dönemlerde aynı öneri yalnızca işaretlenir ve bir kişinin kabulünü bekler."**, **"Yalnızca yumuşak bir tercihtir; talepler ve zorunlu kurallar her zaman önce gelir."** and **"Geçmiş'ten istediğiniz zaman geri alabilirsiniz."** → **"Kalıcı olarak kabul et"** (`persistent-go`). The receipt reads **"Kalıcı tercih olarak eklendi"**; API `state: "accepted", scope: "persistent"`. In a later term the same suggestion shows **"Başka bir dönemde kalıcı tercih olarak kabul edildi; burada da sizin kabulünüzü bekliyor."** and is still not applied. planner.test does not see the persistent option; the API refuses it with 403.
 - Undo the persistent accept, then accept again for this term (leave it accepted for the rest of the flow).
 

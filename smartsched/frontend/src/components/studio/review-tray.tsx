@@ -2,7 +2,7 @@
 
 import { Check, Pencil, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { BusyButton, busyProps } from "@/components/ui/busy-label";
 import type { ProposedConstraint } from "@/lib/api/schemas";
@@ -70,7 +70,7 @@ export function unresolvedCandidates(p: ProposedConstraint): { index: number; te
 }
 
 /** One proposal in the tray: dashed AI card with Accept · Edit · Dismiss. */
-export function ProposalCard({ item, meta, onAccept, onReject, onChange, onKeyDown, busy, accepting = false }: { item: Extract<TrayItem, { type: "rule" }>; meta: StudioMeta | undefined; onAccept: () => void; onReject: () => void; onChange: (p: ProposedConstraint) => void; onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void; busy?: boolean; /** this card's Accept is running */ accepting?: boolean }) {
+export function ProposalCard({ item, meta, onAccept, onReject, onChange, onKeyDown, busy, accepting = false, onPoint }: { onPoint?: (quote: string | null) => void; item: Extract<TrayItem, { type: "rule" }>; meta: StudioMeta | undefined; onAccept: () => void; onReject: () => void; onChange: (p: ProposedConstraint) => void; onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void; busy?: boolean; /** this card's Accept is running */ accepting?: boolean }) {
   const { t, locale } = useI18n();
   const { sentence, advanced } = useStudioData();
   const [editing, setEditing] = useState(false);
@@ -80,8 +80,12 @@ export function ProposalCard({ item, meta, onAccept, onReject, onChange, onKeyDo
   const ready = p.status === "ok";
   // the planner's own words stay as written; a small tag names their language when it is not the UI one
   const lang = p.nl_text ? detectTextLang(p.nl_text) : null;
+  // typed text: pointing at (or reaching with Tab) a suggestion marks its sentence in the box above
+  const mark = onPoint && item.origin === "nl" && p.nl_text ? (on: boolean) => () => onPoint(on ? p.nl_text : null) : null;
+  // an accepted or dismissed card leaves without a pointer-leave
+  useEffect(() => () => onPoint?.(null), [onPoint]);
   return (
-    <div tabIndex={-1} onKeyDown={onKeyDown} data-tray-key={item.key} className="rounded-[var(--radius-md)] outline-hidden focus-visible:ring-3 focus-visible:ring-ring/50" data-testid="tray-item" data-status={p.status}>
+    <div onPointerEnter={mark?.(true)} onPointerLeave={mark?.(false)} onFocus={mark?.(true)} onBlur={mark?.(false)} tabIndex={-1} onKeyDown={onKeyDown} data-tray-key={item.key} className="rounded-md outline-hidden focus-visible:ring-3 focus-visible:ring-ring/50" data-testid="tray-item" data-status={p.status}>
       <RuleCard
         domId={`tray-${item.key}`}
         testId="proposal-card"
@@ -129,7 +133,7 @@ export function ProposalCard({ item, meta, onAccept, onReject, onChange, onKeyDo
   );
 }
 
-type ProposalTrayProps = { items: TrayItem[]; meta: StudioMeta | undefined; onAccept: (items: TrayItem[]) => Promise<unknown> | void; onReject: (keys: string[]) => void; onUpdate: (key: string, p: ProposedConstraint) => void };
+type ProposalTrayProps = { /** the words behind the suggestion under the pointer or focus */ onPoint?: (quote: string | null) => void; items: TrayItem[]; meta: StudioMeta | undefined; onAccept: (items: TrayItem[]) => Promise<unknown> | void; onReject: (keys: string[]) => void; onUpdate: (key: string, p: ProposedConstraint) => void };
 
 /** The review tray: the learned suggestions of the term on top (Phase 19 F3: never preselected, hidden when
  *  there are none), then the AI / upload proposals. */
@@ -143,7 +147,7 @@ export function ReviewTray(props: ProposalTrayProps) {
 }
 
 /** The proposals: "7 suggestions to review · Accept all ready (5)". needs_review can't be bulk-accepted. */
-function ProposalTray({ items, meta, onAccept, onReject, onUpdate }: { items: TrayItem[]; meta: StudioMeta | undefined; onAccept: (items: TrayItem[]) => Promise<unknown> | void; onReject: (keys: string[]) => void; onUpdate: (key: string, p: ProposedConstraint) => void }) {
+function ProposalTray({ items, meta, onAccept, onReject, onUpdate, onPoint }: { onPoint?: (quote: string | null) => void; items: TrayItem[]; meta: StudioMeta | undefined; onAccept: (items: TrayItem[]) => Promise<unknown> | void; onReject: (keys: string[]) => void; onUpdate: (key: string, p: ProposedConstraint) => void }) {
   const { t } = useI18n();
   const reduce = useReduce();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -215,6 +219,7 @@ function ProposalTray({ items, meta, onAccept, onReject, onUpdate }: { items: Tr
                 item={it}
                 meta={meta}
                 busy={busy}
+                onPoint={onPoint}
                 accepting={busyKey === it.key}
                 onAccept={() => acceptOne(it)}
                 onReject={() => rejectOne(it)}

@@ -95,7 +95,8 @@ function SessionForm({ session, onClose, onSaved }: { session: Session | null; o
           <DateField id="ses-start" required value={start} onChange={(v) => (setStart(v), setOutside(null))} data-testid="session-start" />
         </Field>
         <Field label={t("admingaps.sessions.end")} htmlFor="ses-end" error={badDates ? t("admingaps.sessions.endBeforeStart") : null}>
-          <DateField id="ses-end" required min={start || undefined} value={end} onChange={(v) => (setEnd(v), setOutside(null))} data-testid="session-end" />
+          {/* no `min`: DateField would refuse an earlier day in silence and `badDates` would never see it (#243) */}
+          <DateField id="ses-end" required openAt={start || undefined} invalid={badDates} value={end} onChange={(v) => (setEnd(v), setOutside(null))} aria-describedby={badDates ? "ses-end-error" : undefined} data-testid="session-end" />
         </Field>
       </div>
       {!session ? (
@@ -132,12 +133,12 @@ function SessionForm({ session, onClose, onSaved }: { session: Session | null; o
           {t("crbs.common.cancel")}
         </Button>
         {outside !== null ? (
-          <Button type="button" variant="destructive" disabled={save.isPending} onClick={() => submit(true)} data-testid="session-confirm-dates" aria-busy={save.isPending || undefined}>
+          <Button type="button" variant="destructive" busy={save.isPending} onClick={() => submit(true)} data-testid="session-confirm-dates">
             <BusyLabel busy={save.isPending} label={t("busy.saving")}>
             {t("admingaps.sessions.outsideConfirm", { n: outside })}</BusyLabel>
           </Button>
         ) : (
-          <Button type="submit" disabled={save.isPending || !name.trim() || !start || !end || badDates} data-testid="session-save" aria-busy={save.isPending || undefined}>
+          <Button type="submit" disabled={!name.trim() || !start || !end || badDates} busy={save.isPending} data-testid="session-save">
             <BusyLabel busy={save.isPending} label={t("busy.saving")}>
             {session ? t("crbs.common.save") : t("crbs.common.create")}</BusyLabel>
           </Button>
@@ -209,8 +210,7 @@ export function DeleteSessionDialog({ session, onClose, onDeleted }: { session: 
                 },
                 onError: (err) => setError(bookingErrorMessage(crbsError(err), t)),
               })
-            }
-           aria-busy={del.isPending || undefined}>
+            } busy={del.isPending}>
             <BusyLabel busy={del.isPending} label={t("busy.deleting")}>
             {t("admingaps.sessions.deleteConfirm")}</BusyLabel>
           </Button>

@@ -91,7 +91,7 @@ export function PersonProfile({ instructorId }: { instructorId: number }) {
         </Button>
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="type-large-title" data-testid="profile-name">{[ins.title, ins.name].filter(Boolean).join(" ")}</h1>
+            <h1 tabIndex={-1} className="type-large-title outline-hidden" data-testid="profile-name">{[ins.title, ins.name].filter(Boolean).join(" ")}</h1>
             <p className="type-callout text-label-2">{t("moderation.profile.terms", { n: n(terms.length) })}</p>
           </div>
           {streak >= 2 ? (
@@ -150,7 +150,9 @@ export function PersonProfile({ instructorId }: { instructorId: number }) {
           <SuggestionList termId={current.term_id} personId={instructorId} canAct={canEdit} surface="moderation" />
         ) : (
           <>
-            {canView && current && openSugg > 0 ? <SuggestionList termId={current.term_id} personId={instructorId} canAct={canEdit} surface="moderation" max={2} compact /> : null}
+            {/* not only while a suggestion is open (#115): the list hides itself when it has nothing to show, and after the
+                last decision it still holds the receipt with "Geri al" */}
+            {canView && current && sugg.data ? <SuggestionList termId={current.term_id} personId={instructorId} canAct={canEdit} surface="moderation" max={2} compact /> : null}
             <RequestTimeline terms={terms} canEdit={canEdit} />
           </>
         )}

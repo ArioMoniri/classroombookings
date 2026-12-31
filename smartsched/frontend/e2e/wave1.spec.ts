@@ -19,8 +19,8 @@ import { pinLanguage } from "./language";
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
 const TAG = `W${STAMP.slice(-6).toUpperCase()}`;
-const ADMIN = { username: `w1.yonetici.${STAMP}`, email: `w1.yonetici.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
-const APPROVER = { username: `w1.onayci.${STAMP}`, email: `w1.onayci.${STAMP}@uni.edu.tr`, first: "Ayşe", last: "Yılmaz", password: "Onayci-2026!" };
+const ADMIN = { username: `w1.yonetici.${STAMP}`, email: `w1.yonetici.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
+const APPROVER = { username: `w1.onayci.${STAMP}`, email: `w1.onayci.${STAMP}@uni.edu.tr`, first: "Ayşe", last: "Yılmaz", password: "Yesil-Kapi-2026!" };
 const TEACHER = { username: `w1.hoca.${STAMP}`, email: `w1.hoca.${STAMP}@uni.edu.tr`, first: "Deniz", last: "Kaya", password: "Ogretmen-2026!" };
 const TEACHER2 = { username: `w1.hoca2.${STAMP}`, email: `w1.hoca2.${STAMP}@uni.edu.tr`, first: "Mert", last: "Demir", password: "Ogretmen-2026!" };
 const WEDNESDAY = "2026-02-18";
@@ -127,7 +127,7 @@ test.beforeAll(async () => {
 
   // our own room in the A group: no timetable, so it is free all week, and the approval rule touches nothing else
   const no = 100 + (Date.now() % 900);
-  const made = await api<{ id: number; code: string; display_name: string }>("POST", "/rooms", { code: `W ${no}`, display_name: `E2E Onay Salonu ${STAMP}`, capacity: 120 });
+  const made = await api<{ id: number; code: string; display_name: string }>("POST", "/rooms", { create_building: true, code: `W ${no}`, display_name: `E2E Onay Salonu ${STAMP}`, capacity: 120 });
   await api("PUT", `/room-admin/rooms/${made.id}`, { room_group_id: ctx.groupA, is_bookable: true });
   ctx.room = { id: made.id, code: made.code, name: made.display_name };
 
@@ -191,6 +191,7 @@ test("wave1 1. room features: a typed feature, a value in the grid, the bulk CSV
   await dialog.getByTestId("feature-save").click();
   await expect(dialog.getByTestId("feature-impact")).toBeVisible();
   await expect(dialog.getByTestId("feature-impact")).toContainText(TAG);
+  await page.waitForTimeout(500); // a double press on "Kaydet" must not confirm the impact unread (ui/press-once.ts)
   await dialog.getByTestId("feature-save").click();
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await api<{ tags: string[] }>("GET", `/room-admin/rooms/${ctx.room.id}/features`)).tags).not.toContain(TAG);
@@ -251,8 +252,9 @@ test("wave1 2. find a room: ⌘K, Wednesday 10:10–12:30 for 90 ranked like the
   await sheet.getByTestId("book-submit").click();
   await expect(sheet).toBeHidden();
   await expect(view.getByTestId(`fr-room-${pick.code}`)).toHaveCount(0);
-  const mine = await api<{ room_name: string; date: string }[]>("GET", `/bookings/mine?from=${WEDNESDAY}&to=${WEDNESDAY}`, undefined, ctx.teacherToken);
-  expect(mine.some((b) => b.date === WEDNESDAY)).toBe(true);
+  // with its state: a request that waits for approval would not be the "book" the search promised
+  const mine = await api<{ date: string; status: string }[]>("GET", `/bookings/mine?from=${WEDNESDAY}&to=${WEDNESDAY}&status=ALL`, undefined, ctx.teacherToken);
+  expect(mine.map((b) => `${b.date} ${b.status}`)).toContain(`${WEDNESDAY} BOOKED`);
 
   // the search is remembered and re-runs in one click
   await page.reload();
@@ -355,7 +357,8 @@ test("wave1 4. approvals: approves-for in the user form, a rule, the request (20
   const approver = await browser.newPage();
   await login(approver, APPROVER.username, APPROVER.password);
   await approver.goto("/approvals");
-  await expect(approver.getByTestId("nav-approvals")).toHaveAccessibleName(/açık talep|open request/);
+  // ia-simplify §3.1: Onaylar is a row of its own for an approver without planning rights, a Rezervasyon child for a planner
+  await expect(approver.locator('[data-testid="nav-hub-approvals"], [data-testid="nav-child-approvals"]').filter({ visible: true }).first()).toHaveAccessibleName(/açık talep|open request/);
   const mine = await api<{ id: number; status: string; booking_id: number }[]>("GET", "/approvals/mine", undefined, ctx.teacherToken);
   const req1 = mine.find((r) => r.status === "PENDING")!;
   await approver.getByTestId(`approval-${req1.id}`).click();
@@ -375,7 +378,8 @@ test("wave1 4. approvals: approves-for in the user form, a rule, the request (20
   await drawer.getByTestId("approval-other-room").click();
   const others = drawer.getByTestId("approval-other-rooms");
   await expect(others.locator("li").first()).toBeVisible({ timeout: 20_000 });
-  await others.locator("li").first().getByRole("button", { name: /Reddet, öner|Reject, suggest/ }).click();
+  // a room the requester may not ask for (A 203: Tıp Fakültesi) can be approved here but not suggested
+  await others.getByRole("button", { name: /Reddet, öner|Reject, suggest/ }).first().click();
   // approval-first: a rejection needs a reason code and a written reason (the drawer's note is carried over)
   const reject = approver.getByTestId("reject-dialog");
   await expect(reject.getByTestId("reject-text")).toHaveValue("Bu saatte bakım var");
@@ -463,6 +467,10 @@ async function destinations(page: Page): Promise<string[]> {
   if (sidebar.includes("/admin") || gotos.includes("/admin")) {
     await page.goto("/admin");
     await expect(page.locator("main a[href^='/admin/']").first()).toBeVisible({ timeout: 30_000 });
+    // #107: only the first sections start open; "Tümünü göster" unfolds the others
+    const all = page.getByTestId("setup-show-all");
+    if (await all.count()) await all.click();
+    await expect(all).toHaveCount(0);
     setup.push(...(await page.locator("main a[href^='/admin/']").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))));
   }
   return [...new Set([...sidebar, ...gotos, ...actions, ...setup].filter(Boolean))];

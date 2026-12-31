@@ -56,6 +56,7 @@ async def test_planner_is_refused_and_admin_needs_the_allowlist(env):  # noqa: F
         with pytest.raises(HTTPException) as info:  # nothing listed yet
             await crbs_dsn.check_dsn(s, dsn, admin)
         assert info.value.status_code == 422 and "crbs_dsn_allowed_hosts" in str(info.value.detail)
+        assert info.value.detail["code"] == "crbs_dsn_refused"
     r = await env.client.put(
         "/api/v1/settings", json={"crbs_dsn_allowed_hosts": "crbs-db.uni.edu.tr"}, headers=env.admin
     )

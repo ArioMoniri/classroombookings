@@ -4,7 +4,8 @@
 // this app without changing the OS, so both are app preferences too:
 //   <html data-motion="reduced">        → globals.css zeroes CSS transitions/animations + spring durations;
 //                                          <AppearanceMotionConfig> makes motion/react skip transform/layout.
-//   <html data-transparency="reduced">  → every --mat-* resolves to its solid value, no backdrop-filter.
+//   <html data-transparency="reduced">  → every --mat-* resolves to its solid value, no backdrop-filter; sets
+//                                          data-glisse-refraction="off" too (ui/glisse/refraction-switch.ts).
 // Stored per user in localStorage ("smartsched.appearance.<userId>"); "system" defers to the OS query.
 //
 // Wiring (owned by the shell / settings agents, outside components/ui):
@@ -38,12 +39,17 @@ function apply(prefs: AppearancePrefs) {
   const root = document.documentElement
   if (prefs.motion === "reduced") root.dataset.motion = "reduced"
   else delete root.dataset.motion
-  if (prefs.transparency === "reduced") root.dataset.transparency = "reduced"
-  else delete root.dataset.transparency
+  if (prefs.transparency === "reduced") {
+    root.dataset.transparency = "reduced"
+    root.dataset.glisseRefraction = "off"
+  } else {
+    delete root.dataset.transparency
+    delete root.dataset.glisseRefraction
+  }
 }
 
 /** Inline in <head> before paint: applies the last signed-in user's stored preferences. */
-export const appearanceInitScript = `(function(){try{var u=localStorage.getItem(${JSON.stringify(LAST_USER_KEY)})||"anon";var p=JSON.parse(localStorage.getItem(${JSON.stringify(KEY_PREFIX)}+u)||"{}");var r=document.documentElement;if(p.motion==="reduced")r.dataset.motion="reduced";if(p.transparency==="reduced")r.dataset.transparency="reduced";}catch(e){}})();`
+export const appearanceInitScript = `(function(){try{var u=localStorage.getItem(${JSON.stringify(LAST_USER_KEY)})||"anon";var p=JSON.parse(localStorage.getItem(${JSON.stringify(KEY_PREFIX)}+u)||"{}");var r=document.documentElement;if(p.motion==="reduced")r.dataset.motion="reduced";if(p.transparency==="reduced")r.dataset.transparency="reduced",r.dataset.glisseRefraction="off";}catch(e){}})();`
 
 function subscribe(onChange: () => void) {
   window.addEventListener(EVENT, onChange)

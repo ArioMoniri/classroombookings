@@ -174,8 +174,8 @@ async def test_fast_path_commit_uses_the_university_importers(client):
     assert [f["route"] for f in job["files"]] == ["fast:exam-list", "fast:weekly-grid"]
     plan = job["plan"]["groups"]
     assert len(plan) == 1 and plan[0]["code"] == "2026-FINAL" and plan[0]["kind"] == "FINAL"
-    # gracious's instructor normalisation leaves near-identical spellings across the two files (e.g. "Dr. Emel
-    # GÜR" / "Dr. Öğretim Üyesi Emel Uğur"): the reviewer keeps them apart (reject) and accepts the rest
+    # gracious's instructor normalisation leaves near-identical spellings across the two files (one
+    # surname with and without its Turkish letters): the reviewer keeps them apart (reject) and accepts the rest
     review = (await client.get(f"/api/v1/council/jobs/{job['id']}/review", headers=h)).json()
     pending = [it for it in review["items"] if it["blocking"] and it["decision"] is None]
     decisions = [{"id": it["id"], "action": "reject" if it["kind"] == "merge" else "accept"} for it in pending]
@@ -206,9 +206,12 @@ async def test_image_without_key_is_explained_and_sse_streams(client):
     job = await _run(client, h, SCAN_PNG)
     f = job["files"][0]
     assert f["route"] == "vision" and "AI model" in f["message"]
-    assert "needs the AI model" in f["steps"][0]["message"]
+    # #342: the file's own message says what is missing, the step adds only why
+    assert "AI is off" in f["steps"][0]["message"] and "needs the AI model" not in f["steps"][0]["message"]
     review = (await client.get(f"/api/v1/council/jobs/{job['id']}/review", headers=h)).json()
-    assert any(it["kind"] == "file" for it in review["items"])
+    # FL-R19-ADM-004: nobody read the file, so nothing waits for an approval: no term "TERM" at 30 %, no second note
+    assert review["items"] == [] and review["blocking"] == 0
+    assert (await client.get(f"/api/v1/council/jobs/{job['id']}", headers=h)).json()["plan"]["groups"] == []
     async with client.stream("GET", f"/api/v1/council/jobs/{job['id']}/events", headers=h) as resp:
         assert resp.headers["content-type"].startswith("text/event-stream")
         body = "".join([chunk async for chunk in resp.aiter_text()])

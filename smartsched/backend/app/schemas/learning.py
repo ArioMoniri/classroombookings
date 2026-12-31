@@ -36,11 +36,16 @@ class ResetIn(BaseModel):
     #: instructor id (person), term id (term), omitted for all
     value: int | str | None = None
     reason: str = Field(min_length=3, max_length=500)
+    #: the typed word (F-06 S12, #110): ``scope: "all"`` needs SIFIRLA or RESET after a Turkish casefold; checked by
+    #: the server (``learning.check_confirm_word``), ignored for person / term
+    confirm_word: str | None = Field(default=None, max_length=64)
 
 
 class EraseIn(BaseModel):
     instructor_id: int
     reason: str = Field(min_length=3, max_length=500)
+    #: the KVKK erasure takes the same typed word as "reset everything" (#110)
+    confirm_word: str | None = Field(default=None, max_length=64)
 
 
 __all__ = ["AcceptIn", "EraseIn", "RefreshIn", "RejectIn", "ResetIn", "SnoozeIn"]

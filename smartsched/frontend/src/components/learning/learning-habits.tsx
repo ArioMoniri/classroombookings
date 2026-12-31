@@ -4,9 +4,11 @@
  * one "Düzenle" that offers Kapat (never suggested again), Düzelt (the right value; it is learned as a planner
  * correction), Ağırlığı ayarla (1..5) or Varsayılana dön (`PUT /learning/priors/{id}/habit`). A search narrows the
  * list; at most 20 rows show at once.
+ * FLT R5 #115: the save button stays focusable while it works (`busy`), and when the editor closes after a save
+ * the focus goes to the row's "Düzenle" button (the editor and its button are gone), never to <body>.
  */
 import { Search } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SelectField } from "@/components/admin/kit";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +18,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePriors, useLearningVersionActions, type HabitState, type Prior } from "@/lib/api/learning-versions";
 import { apiText } from "@/lib/api/seasons";
+import { focusWhenSettled } from "@/lib/focus-when-settled";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 
@@ -58,7 +61,7 @@ export function LearningHabits({ termId }: { termId: number | null }) {
       <h3 id="mem-habits" className="type-headline">{t("adaptive.habit.title")}</h3>
       <p className="type-footnote text-label-2">{t("adaptive.habit.hint")}</p>
       {q.isLoading ? (
-        <Skeleton className="h-16 w-full" />
+        <Skeleton data-settling className="h-16 w-full" />
       ) : q.isError ? (
         <p role="alert" className="type-footnote text-label-2">{t("learning.list.error")}</p>
       ) : (q.data ?? []).length === 0 ? (
@@ -88,20 +91,14 @@ function HabitRow({ p, open, onToggle }: { p: Prior; open: boolean; onToggle: ()
   const { t, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const id = useId();
-  const act = useLearningVersionActions();
   const habit = p.evidence.habit ?? null;
-  const [choice, setChoice] = useState<Choice>(habit?.state ?? "disabled");
-  const [value, setValue] = useState(habit?.to ?? "");
-  const [weight, setWeight] = useState(String(habit?.weight ?? 3));
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const state = habit?.state;
+  const editBtn = useRef<HTMLButtonElement>(null);
 
-  const save = () => {
-    if (choice === "corrected" && !value.trim()) return setError(t("adaptive.habit.valueMissing"));
-    setError(null);
-    const body = choice === "clear" ? { state: null } : { state: choice, reason: reason.trim() || undefined, value: choice === "corrected" ? value.trim() : undefined, weight: choice === "tuned" ? Number(weight) : undefined };
-    act.habit.mutate({ id: p.id, body }, { onSuccess: () => { toast.success(t("adaptive.habit.saved")); onToggle(); }, onError: (e) => setError(apiText(e, locale)) });
+  const saved = () => {
+    onToggle();
+    // the editor closes with its Save: the row's Edit button is the place to continue from (#115)
+    focusWhenSettled(() => editBtn.current);
   };
 
   return (
@@ -113,54 +110,95 @@ function HabitRow({ p, open, onToggle }: { p: Prior; open: boolean; onToggle: ()
         {state === "disabled" ? <Badge tone="preoccupied">{t("adaptive.habit.state.disabled")}</Badge> : null}
         {state === "corrected" ? <Badge tone="tint">{t("adaptive.habit.state.corrected", { to: habit?.to ?? "" })}</Badge> : null}
         {state === "tuned" ? <Badge tone="tint">{t("adaptive.habit.state.tuned", { n: habit?.weight ?? 0 })}</Badge> : null}
-        <Button size="xs" variant="outline" aria-expanded={open} aria-controls={`${id}-form`} onClick={onToggle} data-testid="habit-edit">
+        <Button ref={editBtn} size="xs" variant="outline" aria-expanded={open} aria-controls={`${id}-form`} onClick={onToggle} data-testid="habit-edit">
           {t("adaptive.habit.edit")}
         </Button>
       </div>
       {open ? (
-        <div id={`${id}-form`} className="mt-2 flex flex-col gap-2 rounded-lg bg-fill-3 p-3" data-testid="habit-form">
-          <SegmentedControl<Choice>
-            semantics="radiogroup"
-            aria-label={t("adaptive.habit.edit")}
-            value={choice}
-            onValueChange={setChoice}
-            options={[
-              { value: "disabled", label: t("adaptive.habit.do.disabled"), testId: "habit-do-disabled" },
-              { value: "corrected", label: t("adaptive.habit.do.corrected"), testId: "habit-do-corrected" },
-              { value: "tuned", label: t("adaptive.habit.do.tuned"), testId: "habit-do-tuned" },
-              ...(state ? [{ value: "clear" as const, label: t("adaptive.habit.do.clear"), testId: "habit-do-clear" }] : []),
-            ]}
-          />
-          <p className="type-footnote text-label-2">{t(`adaptive.habit.doHint.${choice}`)}</p>
-          {choice === "corrected" ? (
-            <label className="flex flex-col gap-1 type-footnote">
-              <span className="font-medium text-label-2">{t("adaptive.habit.value", { attr: attributeLabel(t, p.attribute) })}</span>
-              <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder={valueText(p, lang)} className="max-w-xs" data-testid="habit-value" />
-            </label>
-          ) : null}
-          {choice === "tuned" ? (
-            <label className="flex flex-col gap-1 type-footnote">
-              <span className="font-medium text-label-2">{t("adaptive.habit.weight")}</span>
-              <SelectField value={weight} onChange={(e) => setWeight(e.target.value)} className="max-w-[10rem]" data-testid="habit-weight">
-                {[1, 2, 3, 4, 5].map((w) => (
-                  <option key={w} value={w}>{w}</option>
-                ))}
-              </SelectField>
-            </label>
-          ) : null}
-          {choice !== "clear" ? (
-            <label className="flex flex-col gap-1 type-footnote">
-              <span className="font-medium text-label-2">{t("adaptive.habit.reason")}</span>
-              <Input value={reason} onChange={(e) => setReason(e.target.value)} className="max-w-md" />
-            </label>
-          ) : null}
-          {error ? <p role="alert" className="type-footnote text-status-infeasible-fg">{error}</p> : null}
-          <div className="flex gap-2">
-            <Button size="sm" onClick={save} disabled={act.habit.isPending} data-testid="habit-save">{t("adaptive.habit.save")}</Button>
-            <Button size="sm" variant="ghost" onClick={onToggle}>{t("crbs.common.cancel")}</Button>
-          </div>
-        </div>
+        <HabitForm id={`${id}-form`} p={p} onSaved={saved} onCancel={onToggle} />
       ) : null}
     </li>
+  );
+}
+
+/** The editor of one habit; mounted when it opens, so it always starts from what is stored. */
+function HabitForm({ id, p, onSaved, onCancel }: { id: string; p: Prior; onSaved: () => void; onCancel: () => void }) {
+  const { t, locale } = useI18n();
+  const lang = locale === "tr" ? "tr" : "en";
+  const habit = p.evidence.habit ?? null;
+  const act = useLearningVersionActions();
+  const [choice, setChoice] = useState<Choice | null>(habit?.state ?? null);
+  const [value, setValue] = useState(habit?.to ?? "");
+  const [weight, setWeight] = useState(String(habit?.weight ?? 3));
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  // FL-R14 (academician, friction): "Düzenle" then "Kaydet" switched a habit off, because an untouched one opened on "never
+  // suggest". Nothing is chosen until the person chooses, and what is not changed is not sent.
+  const unchanged = choice === null || (choice === habit?.state && !reason.trim() && (choice !== "corrected" || value.trim() === (habit.to ?? "")) && (choice !== "tuned" || Number(weight) === (habit.weight ?? 3)));
+
+  const save = () => {
+    if (unchanged) {
+      toast(t("adaptive.habit.unchanged"));
+      return onSaved();
+    }
+    if (choice === "corrected" && !value.trim()) return setError(t("adaptive.habit.valueMissing"));
+    setError(null);
+    const body = choice === "clear" ? { state: null } : { state: choice, reason: reason.trim() || undefined, value: choice === "corrected" ? value.trim() : undefined, weight: choice === "tuned" ? Number(weight) : undefined };
+    act.habit.mutate(
+      { id: p.id, body },
+      {
+        onSuccess: () => {
+          toast.success(t("adaptive.habit.saved"));
+          onSaved();
+        },
+        onError: (e) => setError(apiText(e, locale)),
+      },
+    );
+  };
+
+  return (
+    <div id={id} className="mt-2 flex flex-col gap-2 rounded-lg bg-fill-3 p-3" data-testid="habit-form">
+      <SegmentedControl<Choice>
+        semantics="radiogroup"
+        aria-label={t("adaptive.habit.edit")}
+        value={choice}
+        onValueChange={setChoice}
+        options={[
+          { value: "disabled", label: t("adaptive.habit.do.disabled"), testId: "habit-do-disabled" },
+          { value: "corrected", label: t("adaptive.habit.do.corrected"), testId: "habit-do-corrected" },
+          { value: "tuned", label: t("adaptive.habit.do.tuned"), testId: "habit-do-tuned" },
+          ...(habit?.state ? [{ value: "clear" as const, label: t("adaptive.habit.do.clear"), testId: "habit-do-clear" }] : []),
+        ]}
+      />
+      <p className="type-footnote text-label-2">{t(`adaptive.habit.doHint.${choice ?? "none"}`)}</p>
+      {choice === "corrected" ? (
+        <label className="flex flex-col gap-1 type-footnote">
+          <span className="font-medium text-label-2">{t("adaptive.habit.value", { attr: attributeLabel(t, p.attribute) })}</span>
+          <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder={valueText(p, lang)} className="max-w-xs" data-testid="habit-value" />
+        </label>
+      ) : null}
+      {choice === "tuned" ? (
+        <label className="flex flex-col gap-1 type-footnote">
+          <span className="font-medium text-label-2">{t("adaptive.habit.weight")}</span>
+          <SelectField value={weight} onChange={(e) => setWeight(e.target.value)} className="max-w-[10rem]" data-testid="habit-weight">
+            {[1, 2, 3, 4, 5].map((w) => (
+              <option key={w} value={w}>{w}</option>
+            ))}
+          </SelectField>
+        </label>
+      ) : null}
+      {choice !== null && choice !== "clear" ? (
+        <label className="flex flex-col gap-1 type-footnote">
+          <span className="font-medium text-label-2">{t("adaptive.habit.reason")}</span>
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} className="max-w-md" />
+        </label>
+      ) : null}
+      {error ? <p role="alert" className="type-footnote text-status-infeasible-fg">{error}</p> : null}
+      <div className="flex gap-2">
+        <Button size="sm" onClick={save} busy={act.habit.isPending} data-testid="habit-save">{act.habit.isPending ? t("busy.saving") : t("adaptive.habit.save")}</Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>{t("crbs.common.cancel")}</Button>
+      </div>
+    </div>
   );
 }

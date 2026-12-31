@@ -38,6 +38,8 @@ export const Term = z.object({
   end_date: z.string(),
   week_count: z.number(),
   is_active: z.boolean(),
+  /** the term this person last planned (their newest Studio draft or run), known to the server */
+  is_last_worked: z.boolean().optional(),
 });
 export type Term = z.infer<typeof Term>;
 
@@ -49,6 +51,8 @@ export const Week = z.object({
   start_date: z.string(),
   kind: WeekKind,
   label: z.string(),
+  /** the imported board has no sheet for this week (#191) */
+  no_sheet: z.boolean().optional(),
 });
 export type Week = z.infer<typeof Week>;
 
@@ -256,6 +260,8 @@ export const ImportJob = z.object({
     /** RF-06: the job that applied this preview (once), and on that job the preview it came from */
     applied_job_id: z.number().nullable().optional(),
     preview_of: z.number().nullable().optional(),
+    /** the import was taken back (`POST /imports/{id}/undo`) */
+    undone_at: z.string().optional(),
     /** RF-06: `summary.diff` of a preview, parsed by `importDiff` (lib/api/rf-admin.ts) */
     diff: z.unknown().optional(),
     /** RF-C: previous-import values of exams imported before RF-06, rebuilt from the audit log (`summary.extra`) */
@@ -270,6 +276,8 @@ export const ImportJob = z.object({
   source: z.string().nullable().optional(),
   created_by_id: z.number().nullable().optional(),
   created_by_name: z.string().nullable().optional(),
+  /** only on the one import that can be undone: the rows it created / updated / deleted */
+  undo: z.object({ created: z.number(), updated: z.number(), deleted: z.number() }).nullable().optional(),
 });
 export type ImportJob = z.infer<typeof ImportJob>;
 
@@ -362,6 +370,8 @@ export const ScheduleRun = z.object({
   stats_detail: z.record(z.string(), z.unknown()).optional(),
   /** the published timetable of its term + kind */
   is_active: z.boolean().optional(),
+  /** exam runs: a placement is linked to an exam of the list, so invigilators can be planned (#329); absent on older servers */
+  exam_links: z.boolean().nullish(),
   objective_breakdown: z.record(z.string(), z.number()).default({}),
   diagnosis: z.array(Diagnosis).default([]),
   parent_run_id: z.number().nullable(),
@@ -522,6 +532,7 @@ export const ChatResponse = z.object({ messages: z.array(ChatMessage) });
 
 export const Settings = z.object({
   anthropic_api_key_masked: z.string().nullable(),
+  anthropic_api_key_test: z.object({ ok: z.boolean(), detail: z.string() }).nullable().default(null),
   anthropic_model: z.string(),
   available_models: z.array(z.string()).default([]),
   solver_default_time_limit: z.number(),
@@ -569,6 +580,8 @@ export const DashboardSummary = z.object({
   active_run_id: z.number().nullable().optional(),
   utilisation_run_id: z.number().nullable().optional(),
   conflicts: z.number(),
+  /** the published plan minus the one published before it, in the shown week; null = nothing was published before */
+  since_previous: z.object({ run_id: z.number(), conflicts: z.number(), utilisation: z.number() }).nullable().optional(),
   last_runs: z.array(ScheduleRun),
 });
 export type DashboardSummary = z.infer<typeof DashboardSummary>;

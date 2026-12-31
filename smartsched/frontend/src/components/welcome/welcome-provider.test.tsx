@@ -120,6 +120,18 @@ describe("WelcomeProvider", () => {
     expect(await screen.findByTestId("welcome-sheet", {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
+  it("waits while the helper is open beside the page (a non-modal sheet)", async () => {
+    const other = document.createElement("div");
+    other.setAttribute("role", "complementary");
+    other.setAttribute("data-helper-sheet", "");
+    document.body.appendChild(other);
+    renderWelcome(<WelcomeProvider />);
+    await act(async () => new Promise((r) => setTimeout(r, 900)));
+    expect(screen.queryByTestId("welcome-sheet")).toBeNull();
+    other.remove();
+    expect(await screen.findByTestId("welcome-sheet", {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
   it("switched off by the institution: nothing", async () => {
     api.state = makeState({ enabled: { sheet: false, tour: true, checklist: true, hints: true }, show: { kind: "sheet" } });
     renderWelcome(<WelcomeProvider />);
@@ -136,6 +148,20 @@ describe("WelcomeProvider", () => {
     fireEvent.click(await screen.findByTestId("welcome-card-my_bookings"));
     await waitFor(() => expect(events()).toContainEqual({ guide_key: "sheet", event: "completed" }));
     expect(nav.push).toHaveBeenCalledWith("/my-bookings");
+  });
+
+  it("#265: 'Takvimime ekle' lands on the calendar section, not on the page's title", async () => {
+    const section = document.createElement("main");
+    section.innerHTML = '<h1>Profil</h1><section id="calendar" aria-labelledby="pf-calendar-export"><h2 id="pf-calendar-export">Takvim</h2></section>';
+    const target = section.querySelector<HTMLElement>("#calendar")!;
+    target.scrollIntoView = vi.fn();
+    renderWelcome(<WelcomeProvider />);
+    fireEvent.click(await screen.findByTestId("welcome-card-calendar", {}, { timeout: 3000 }));
+    expect(nav.push).toHaveBeenCalledWith("/profile#calendar");
+    document.body.appendChild(section);
+    await waitFor(() => expect(document.activeElement?.id).toBe("pf-calendar-export"), { timeout: 3000 });
+    expect(target.scrollIntoView).toHaveBeenCalled();
+    section.remove();
   });
 
   it("an admin preview writes no events", async () => {

@@ -19,6 +19,7 @@ import { HttpError } from "@/lib/api/client";
 import { AUDIENCES, type Audience, type WelcomeContent, useSaveWelcomeContent, useWelcomeContent } from "@/lib/api/welcome";
 import { intlLocale, translate, type Locale, type MessageKey } from "@/lib/i18n";
 import { useI18n, useMessagesFor } from "@/lib/i18n/provider";
+import { serverDate } from "@/lib/server-time";
 import { cn } from "@/lib/utils";
 import { CARDS, audienceKey, cardKey, sheetKey } from "../content";
 import { badPlaceholders } from "../model";
@@ -129,7 +130,7 @@ function Editor({ audience, content }: { audience: Audience; content: WelcomeCon
   const fields = fieldsFor(audience);
   const setDraft = (loc: Locale, field: string, v: string) => setDrafts((d) => ({ ...d, [loc]: { ...(d[loc] ?? {}), [field]: v } }));
   const invalid = LOCALES.some((loc) => Object.values(drafts[loc] ?? {}).some((v) => badPlaceholders(v).length > 0 || v.length > 200));
-  const when = content.updatedAt ? new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(new Date(content.updatedAt)) : null;
+  const when = content.updatedAt ? new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(serverDate(content.updatedAt)) : null;
   const doSave = () => {
     setStale(null);
     // only the fields the editor knows; "" = back to the product text
@@ -205,7 +206,7 @@ export function WelcomeTexts() {
   const empty: WelcomeContent = { audience, version: 0, texts: { tr: {}, en: {} }, updatedBy: null, updatedAt: null, contentVersion: null };
   return (
     <div className="flex flex-col gap-4">
-      <div role="radiogroup" aria-label={t("welcome.admin.texts.audiences")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 scrollbar-thin">
+      <div role="radiogroup" aria-label={t("welcome.admin.texts.audiences")} className="-mx-1 -mt-1 flex gap-1.5 overflow-x-auto p-1 scrollbar-thin">
         {AUDIENCES.map((a) => (
           <Button
             key={a}

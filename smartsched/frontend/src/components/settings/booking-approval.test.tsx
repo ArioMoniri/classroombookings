@@ -17,6 +17,10 @@ describe("BookingApprovalFields", () => {
     expect(screen.getByText(/Yalnız onay kuralı olan derslikler onaycıya gider/)).toBeInTheDocument();
     expect(screen.getByText(/her talep önce bir yöneticiye gider/i)).toBeInTheDocument();
     expect(screen.getByTestId("approval-mode-direct")).toHaveTextContent("Onaysız doğrudan rezervasyon");
+    // #41: the Kurulum search deep link /admin/settings#approval-mode lands on the control, clear of the sticky header
+    const anchor = document.getElementById("approval-mode");
+    expect(anchor).toBe(screen.getByTestId("approval-mode"));
+    expect(anchor).toHaveClass("scroll-mt-16");
     await userEvent.click(screen.getByRole("radio", { name: "Her talep önce onaya" }));
     expect(onChange).toHaveBeenCalledWith("all");
   });

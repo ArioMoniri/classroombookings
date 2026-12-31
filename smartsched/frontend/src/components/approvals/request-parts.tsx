@@ -3,7 +3,7 @@
  * Shared pieces of an approval request (P1): the status pill (glyph + word, never colour alone), the slot
  * line ("A 202 · Çar 18.02.2026 · 3.–5. ders") and the timeline (requested → decisions → waiting / final)
  * that both the approver inbox and the requester's My bookings show. A rejection shows its reason (code label and
- * the written text, "Oda uygun değil: Bu saatte bölüm sınavı var.") and who decided, on the timeline and in the
+ * the written text, "Derslik uygun değil: Bu saatte bölüm sınavı var.") and who decided, on the timeline and in the
  * reason block (RequestReason).
  */
 import { Ban, CheckCircle2, CircleDot, Clock3, Hourglass, MessageSquareWarning, Send, Undo2, XCircle, type LucideIcon } from "lucide-react";
@@ -12,7 +12,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import type { DateFormatter } from "@/components/bookings/date-format";
-import { groupSpan, reasonLine, requestReason, requestSlots, statusTone, timeline, type Tone } from "./approvals-model";
+import { groupSpan, periodCodes, reasonLine, requestReason, requestSlots, statusTone, timeline, type Tone } from "./approvals-model";
 
 const REASON_KEY: Record<string, MessageKey> = {
   room_unavailable: "approvals.reasons.room_unavailable",
@@ -20,6 +20,7 @@ const REASON_KEY: Record<string, MessageKey> = {
   policy: "approvals.reasons.policy",
   other: "approvals.reasons.other",
   slot_taken: "approvals.reasons.slot_taken",
+  room_closed: "approvals.reasons.room_closed",
 };
 
 /** The label of a reason code in the user's language; null for an unknown code. */
@@ -28,7 +29,7 @@ export function useReasonLabel(): (code: string) => string | null {
   return (code) => (REASON_KEY[code] ? t(REASON_KEY[code]!) : null);
 }
 
-/** "Gerekçe: Oda uygun değil: Bu saatte bölüm sınavı var." and who decided, for a rejected request. */
+/** "Gerekçe: Derslik uygun değil: Bu saatte bölüm sınavı var." and who decided, for a rejected request. */
 export function RequestReason({ req, compact = false, className }: { req: ApprovalRequest; compact?: boolean; className?: string }) {
   const { t } = useI18n();
   const label = useReasonLabel();
@@ -134,15 +135,19 @@ export function RequestTimeline({ req, fmt }: { req: ApprovalRequest; fmt: DateF
           title = t(e.decision === "approve" ? "wave1.approvals.tl.approvedBy" : "wave1.approvals.tl.rejectedBy", { name: e.by ?? "—" });
           if (req.steps > 1) title += ` · ${t("wave1.approvals.stepN", { n: e.step, of: req.steps })}`;
           const alt = e.alternative;
-          const altText = alt && typeof alt.room_name === "string" ? t("wave1.approvals.tl.alternative", { room: alt.room_name, date: typeof alt.date === "string" ? fmt.short(alt.date) : "", periods: `P${String(alt.start_period ?? "")}–P${String(alt.end_period ?? "")}` }) : null;
-          // a rejection reads with its reason ("Oda uygun değil: …"); an approval with the approver's note
+          const altText = alt && typeof alt.room_name === "string" ? t("wave1.approvals.tl.alternative", { room: alt.room_name, date: typeof alt.date === "string" ? fmt.short(alt.date) : "", periods: typeof alt.start_period === "number" ? periodCodes(alt.start_period, typeof alt.end_period === "number" ? alt.end_period : alt.start_period) : "" }) : null;
+          // a rejection reads with its reason ("Derslik uygun değil: …"); an approval with the approver's note
           const said = e.decision === "reject" ? (e.reasonCode || e.note ? reasonLine(e.reasonCode, e.note, label) : null) : e.note;
           body = [said, altText].filter(Boolean).join(" · ") || null;
         } else if (e.kind === "waiting") {
           icon = Hourglass;
           tone = "text-tint-text";
           title = e.steps > 1 ? t("wave1.approvals.tl.waitingStep", { n: e.step, of: e.steps }) : t("wave1.approvals.tl.waiting");
-          body = [e.approvers.length ? t("wave1.approvals.tl.approvers", { names: e.approvers.join(", ") }) : null, e.expires ? t("wave1.approvals.tl.expires", { when: fmt.dateTime(e.expires) }) : null].filter(Boolean).join(" · ") || null;
+          body = [e.approvers.length ? t("wave1.approvals.tl.approvers", { names: e.approvers.join(", ") }) : null, e.expires ? t("wave1.approvals.tl.expires", { when: fmt.wallTime(e.expires) }) : null].filter(Boolean).join(" · ") || null;
+        } else if (e.kind === "cancelled") {
+          icon = Ban;
+          tone = "text-label-2";
+          title = e.n === null ? t("wave1.approvals.tl.cancelled") : t("wave1.approvals.tl.cancelledN", { n: e.n });
         } else {
           icon = STATUS_ICON[e.status] ?? CircleDot;
           tone = e.status === "APPROVED" ? "text-status-feasible-fg" : e.status === "REJECTED" ? "text-status-infeasible-fg" : "text-label-2";

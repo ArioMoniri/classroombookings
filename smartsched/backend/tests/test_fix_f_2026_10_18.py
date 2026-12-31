@@ -102,10 +102,17 @@ async def test_as20_f04_apply_an_advisor_move_and_undo_it(env):  # noqa: F811
     b = await _exam(env.term_id, date=date(2026, 6, 3), start_period=3, end_period=5, merge_key="PRO206")
     url = "/api/v1/analytics/forecast/exams/advice/apply"
     body = {"term_id": env.term_id, "request_ids": [a, b], "date": "2026-06-01", "start_period": 5}
-    # a viewer may not; a planner may
+    # a viewer may not
     _, ayse = await env.user("ayse.akademisyen@uni.edu.tr", role="TEACHER")
     assert (await env.client.post(url, json=body, headers=ayse)).status_code == 403
+    # FL-R14-ADM-001: the university set the time; a suggestion changes it only forced, by an administrator, with a reason
     r = await env.client.post(url, json=body, headers=env.planner)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "exam_time"
+    forced = {**body, "force": True, "reason": "Fakülte yazısı"}
+    assert (await env.client.post(url, json=forced, headers=env.planner)).status_code == 403
+    r = await env.client.post(url, json={**body, "force": True}, headers=env.admin)
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "reason_required"
+    r = await env.client.post(url, json=forced, headers=env.admin)
     assert r.status_code == 200, r.text
     out = r.json()
     assert sorted(out["applied"]) == sorted([a, b])
@@ -114,6 +121,8 @@ async def test_as20_f04_apply_an_advisor_move_and_undo_it(env):  # noqa: F811
         "request_ids": sorted([a, b]),
         "date": "2026-06-03",
         "start_period": 3,
+        "force": True,
+        "reason": "Fakülte yazısı",
     }
     assert out["message_tr"] and out["message_en"]
     async with dbmod.get_session_factory()() as s:
@@ -124,7 +133,7 @@ async def test_as20_f04_apply_an_advisor_move_and_undo_it(env):  # noqa: F811
         assert (eb.date, eb.start_period, eb.end_period) == (date(2026, 6, 1), 5, 7)
         assert (ea.start_time, ea.end_time) == (p[4].start, p[5].end)
         assert eb.start_time is None
-    r = await env.client.post(url, json=out["undo"], headers=env.planner)
+    r = await env.client.post(url, json=out["undo"], headers=env.admin)
     assert r.status_code == 200, r.text
     async with dbmod.get_session_factory()() as s:
         ea = await s.get(ExamRequest, a)
@@ -141,6 +150,27 @@ async def test_as20_f04_apply_an_advisor_move_and_undo_it(env):  # noqa: F811
         await s.commit()
     r = await env.client.post(url, json=body, headers=env.planner)
     assert r.status_code == 409 and r.json()["detail"]["code"] == "exam_locked"
+
+
+async def test_r7_189_the_advice_offers_no_move_for_a_locked_exam(env):  # noqa: F811
+    """One locked row locks its merge group: the advice route offers neither, and says how many are locked."""
+    d = date(2026, 6, 3)
+    ids = [await _exam(env.term_id, date=d, start_period=3, end_period=4, merge_key=f"M{k}") for k in range(6)]
+    mate = await _exam(env.term_id, date=d, start_period=3, end_period=4, merge_key="M0")
+    await _exam(env.term_id, date=date(2026, 6, 1), start_period=3, end_period=4, merge_key="X")
+    url = f"/api/v1/analytics/forecast/exams/advice?term_id={env.term_id}"
+    before = (await env.client.get(url, headers=env.planner)).json()
+    assert before["suggestions"] and before["movable"]["locked"] == 0
+    async with dbmod.get_session_factory()() as s:
+        for i in (mate, *ids[1:3]):
+            row = await s.get(ExamRequest, i)
+            assert row is not None
+            row.status = "LOCKED"
+        await s.commit()
+    out = (await env.client.get(url, headers=env.planner)).json()
+    offered = {r for m in out["suggestions"] for r in m["request_ids"]}
+    assert offered and not offered & {ids[0], mate, *ids[1:3]}
+    assert out["movable"]["locked"] == 3 and out["movable"]["exams"] == before["movable"]["exams"]
 
 
 # ------------------------------------------------------------------------------------------------ CH12-F01

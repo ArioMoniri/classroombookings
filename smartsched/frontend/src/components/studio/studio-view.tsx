@@ -4,7 +4,7 @@ import { AlertTriangle, Check, ChevronLeft, ChevronRight, CloudOff, FileDown, Re
 import { motion } from "motion/react";
 import { springs, useReduce } from "@/lib/motion";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/common/page-header";
@@ -19,6 +19,7 @@ import { sk } from "@/lib/api/studio-hooks";
 import { STUDIO_STEPS, type StudioKind, type StudioStep } from "@/lib/api/studio-schemas";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { singleKeysBlocked } from "@/lib/single-keys";
 import { cn } from "@/lib/utils";
 import { CheckStep } from "./check-step";
 import { downloadJson, draftExport, draftFileName } from "./draft-export";
@@ -27,11 +28,13 @@ import { GenerateButton, GenerateStep } from "./generate-step";
 import { PresetMenu } from "./presets";
 import { RulesStep } from "./rules-step";
 import { ScopeStep } from "./scope-step";
+import { FixForEveryone } from "./fix-for-everyone";
 import { StudioProvider, useStudio, useStudioStore } from "./studio-context";
 import { SummaryPanel } from "./summary-panel";
 import type { BuilderPrefill } from "./template-gallery";
 import { GenerateProvider, useGenerate } from "./use-generate";
 import { BareButton } from "@/components/shell/bare-button";
+import { serverDate } from "@/lib/server-time";
 
 const STEP_KEY: Record<StudioStep, MessageKey> = { scope: "studio.step.scope", classes: "studio.step.classes", rules: "studio.step.rules", check: "studio.step.check", run: "studio.step.run" };
 
@@ -41,10 +44,22 @@ export function StudioView() {
   const router = useRouter();
   const pathname = usePathname();
   const kind: StudioKind = params.get("kind") === "EXAM" ? "EXAM" : "COURSE";
+  // FL-R19-ADM-001: another term or kind mounts the studio anew; the field one changed takes the focus back once it is there
+  const keepFocusRef = useRef<string | null>(null);
   const setKind = (k: StudioKind) => {
     const next = new URLSearchParams(params.toString());
     if (k === "EXAM") next.set("kind", "EXAM");
     else next.delete("kind");
+    next.set("step", "scope"); // chosen on the first step, like the term below
+    keepFocusRef.current = '[data-testid="scope-kind"] [aria-checked="true"], select[data-testid="scope-kind"], [data-testid="scope-kind"] select';
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  };
+  // Another term has its own draft, which remembers its own step: without this, choosing a term on the first step moved
+  // the person to wherever that draft was left, a second later (e2e loop-r2-laneE T-R2-29, seen on a phone).
+  const stayOnScope = () => {
+    const next = new URLSearchParams(params.toString());
+    next.set("step", "scope");
+    keepFocusRef.current = "#scope-term";
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
   if (!term)
@@ -57,7 +72,7 @@ export function StudioView() {
   return (
     <StudioProvider key={`${term.id}:${kind}`} termId={term.id} kind={kind} term={term}>
       <GenerateProvider>
-        <StudioShell onKind={setKind} />
+        <StudioShell onKind={setKind} onTerm={stayOnScope} keepFocusRef={keepFocusRef} />
       </GenerateProvider>
     </StudioProvider>
   );
@@ -164,7 +179,7 @@ function ConflictBanner() {
   const { state, dispatch, termId, kind, flush } = useStudio();
   const [now] = useState(() => Date.now());
   if (state.status === "conflict" && state.conflict) {
-    const when = state.conflict.updated_at ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(Math.round((new Date(state.conflict.updated_at).getTime() - now) / 60_000), "minute") : "";
+    const when = state.conflict.updated_at ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(Math.round((serverDate(state.conflict.updated_at).getTime() - now) / 60_000), "minute") : "";
     return (
       <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-status-warning-border bg-status-warning px-3 py-2 text-sm text-status-warning-fg" data-testid="conflict-banner">
         <AlertTriangle className="size-4" aria-hidden />
@@ -211,9 +226,9 @@ function ConflictBanner() {
 }
 
 /**
- * < lg the step bar and the tab bar float over the page (fixed): while the studio is open the document's
+ * < lg the step bar (sticky; the tab bar is not drawn here) covers the bottom of the page: while the studio is open the document's
  * scroll-padding keeps a focused or scrolled-to control above them (WCAG 2.4.11 focus not obscured). The bottom
- * inset is the step bar's offset (5.25rem) + its height (3.5rem) + a 0.5rem gap.
+ * inset is the step bar's offset (0.75rem) + its height (3.5rem) + a 0.5rem gap.
  */
 function useBarScrollPadding() {
   useEffect(() => {
@@ -221,7 +236,7 @@ function useBarScrollPadding() {
     const mq = window.matchMedia("(max-width: 1023.98px)");
     const before = root.style.scrollPaddingBottom;
     const apply = () => {
-      root.style.scrollPaddingBottom = mq.matches ? "calc(9.25rem + env(safe-area-inset-bottom))" : before;
+      root.style.scrollPaddingBottom = mq.matches ? "calc(4.75rem + env(safe-area-inset-bottom))" : before;
     };
     apply();
     mq.addEventListener("change", apply);
@@ -232,7 +247,10 @@ function useBarScrollPadding() {
   }, []);
 }
 
-function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
+/** The bottom bar wrapper: sticky in the flow of <main>, never `fixed` (round-3 #75; asserted by studio-bar.test). */
+export const BOTTOM_BAR_CLASS = "pointer-events-none sticky bottom-[calc(0.75rem+var(--kb-inset,0px)+env(safe-area-inset-bottom))] z-30 mt-4 lg:bottom-3 xl:hidden";
+
+function StudioShell({ onKind, onTerm, keepFocusRef }: { onKind: (k: StudioKind) => void; onTerm: () => void; keepFocusRef: RefObject<string | null> }) {
   const { t } = useI18n();
   const reduce = useReduce();
   const { step, goStep, advanced, setAdvanced, store, state } = useStudio();
@@ -279,6 +297,7 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
         void (e.shiftKey ? store.getState().redo() : store.getState().undo()).then((label) => label && toast(t(e.shiftKey ? "studio.redone" : "studio.undone", { label })));
         return;
       }
+      if (singleKeysBlocked(e)) return;
       if (!mod && !e.altKey && e.key === "[" && index > 0) goStep(STUDIO_STEPS[index - 1]);
       if (!mod && !e.altKey && e.key === "]" && index < STUDIO_STEPS.length - 1) goStep(STUDIO_STEPS[index + 1]);
     };
@@ -287,13 +306,19 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
   }, [goStep, generate, setAdvanced, advanced, store, index, t]);
 
   const loading = state.server === null;
+  useEffect(() => {
+    if (loading || !keepFocusRef.current) return;
+    const field = document.querySelector<HTMLElement>(keepFocusRef.current);
+    keepFocusRef.current = null;
+    if (field && (document.activeElement === null || document.activeElement === document.body)) field.focus();
+  }, [loading, keepFocusRef]);
   const body = loading ? (
     <div className="space-y-3">
       <Skeleton className="h-10 w-full" />
       <Skeleton className="h-64 w-full" />
     </div>
   ) : step === "scope" ? (
-    <ScopeStep onKind={onKind} />
+    <ScopeStep onKind={onKind} onTerm={onTerm} />
   ) : step === "classes" ? (
     <ClassesStep
       onMakeRule={(ids) => {
@@ -311,26 +336,28 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] pb-24 xl:pb-0" data-testid="generate">
+      <FixForEveryone />
       <PageHeader title={t("studio.title")} subtitle={t("studio.subtitle")} actions={<SaveStatus />} />
 
       <div className="mb-3 space-y-2">
         <ConflictBanner />
       </div>
 
-      {/* < md: segmented progress + "2/5 · Classes" */}
+      {/* < md: segmented progress + "2/5 · Classes", which is the step's visible title there: the heading below said it a
+          second time (glisse last pass, 2026-12), so on a phone it stays for screen readers only */}
       <div className="mb-3 md:hidden" data-testid="mobile-progress">
         <div className="grid grid-cols-5 gap-1" aria-hidden>
           {STUDIO_STEPS.map((s, i) => (
             <span key={s} className={cn("h-1.5 rounded-full", i <= index ? "bg-tint" : "bg-fill-2")} />
           ))}
         </div>
-        <p className="mt-1.5 text-sm font-medium">
+        <p className="mt-2 type-title-3 text-label-1" aria-hidden>
           {t("studio.nav.stepOf", { n: index + 1, total: STUDIO_STEPS.length })} · {t(STEP_KEY[step])}
         </p>
       </div>
 
       {/* md–xl: horizontal step tabs */}
-      <nav aria-label={t("studio.nav.label")} className="mb-4 hidden overflow-x-auto md:block xl:hidden">
+      <nav aria-label={t("studio.nav.label")} className="-mx-1 -mt-1 mb-3 hidden overflow-x-auto p-1 md:block xl:hidden">
         <ol className="flex gap-1">
           {STUDIO_STEPS.map((s, i) => (
             <li key={s} className="shrink-0">
@@ -354,7 +381,7 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
         )}
       >
         <div className="hidden xl:block">
-          <div className="sticky top-4 space-y-4">
+          <div className="sticky top-[calc(var(--shell-top-h)+0.75rem)] space-y-4">
             <nav aria-label={t("studio.nav.label")}>
               <ol className="space-y-1">
                 {STUDIO_STEPS.map((s, i) => {
@@ -389,7 +416,7 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
 
         <section aria-labelledby="studio-step-title" className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 id="studio-step-title" className="mr-auto type-title-2 text-label-1">
+            <h2 id="studio-step-title" className="mr-auto type-title-2 text-label-1 max-md:sr-only">
               {index + 1} · {t(STEP_KEY[step])}
             </h2>
             <div className="flex flex-wrap items-center gap-2 xl:hidden">
@@ -414,26 +441,25 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
 
         <div className="hidden xl:block">
           {collapse ? (
-            <BareButton onClick={() => setSummaryOpen(true)} className="sticky top-4 flex w-full flex-col items-center gap-2 rounded-lg border py-3 text-xs hover:bg-fill-2 min-[1800px]:hidden" aria-label={t("studio.summary.title")} data-testid="summary-collapsed">
+            <BareButton onClick={() => setSummaryOpen(true)} className="sticky top-[calc(var(--shell-top-h)+0.75rem)] flex w-full flex-col items-center gap-2 rounded-lg border py-3 text-xs hover:bg-fill-2 min-[1800px]:hidden" aria-label={t("studio.summary.title")} data-testid="summary-collapsed">
               <ChevronLeft className="size-4" aria-hidden />
               <span className="[writing-mode:vertical-rl]">{t("studio.summary.title")}</span>
             </BareButton>
           ) : null}
-          <div className={cn("sticky top-4", collapse && "hidden min-[1800px]:block")}>
+          <div className={cn("sticky top-[calc(var(--shell-top-h)+0.75rem)]", collapse && "hidden min-[1800px]:block")}>
             <SummaryPanel />
           </div>
         </div>
       </div>
 
       {/* < xl: bottom bar — Back · summary pill · Next / Generate.
-          < lg (no sidebar; the tab bar is shown): FIXED just above the tab bar, in the same layer, so it floats over
-          the content like the tab bar does instead of sitting in the flow: a sticky bar is page content, and whatever
-          step the draft was left on, the target that happened to rest under it was covered (axe target-size
-          "partially obscured" on /generate at 390, e2e-stabilisation 2026-10-16). The root's pb-24 and main's bottom
-          padding let the last row scroll above both bars; scroll-padding (below) keeps keyboard focus above them.
-          lg–xl: sticky INSIDE main, not fixed to the viewport: the fixed bar covered the sidebar footer at 1024
-          (review 2026-10-15 §3 Generate 1024). */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] lg:sticky lg:inset-x-auto lg:bottom-3 lg:mt-4 lg:px-0 xl:hidden" data-testid="studio-bottom-bar">
+          Sticky INSIDE main at every width (F-09 mobile; round-3 #75): it rests 0.75rem above the viewport edge
+          (< lg + the safe area + the keyboard inset ui/keyboard-clearance writes to --kb-inset): the tab bar is not
+          drawn on this route (hasOwnBottomBar), and the room once kept for it left the bar floating over the page. Being page content, it sits in its
+          own place once the page is scrolled to the end, so no last row ends under it (axe target-size "partially
+          obscured" on /generate at 390, e2e-stabilisation 2026-10-16); scroll-padding (below) keeps keyboard focus
+          above it while scrolling. */}
+      <div className={BOTTOM_BAR_CLASS} data-testid="studio-bottom-bar">
         {/* F-MB-3: the bar decides by its own width in rem (a container query: rem follows the root font size there, in a
             media query it is the browser default 16 px), so a 32 px root hides the Back word and Generate may shrink */}
         <div data-glass="chrome" className="@container/sbar glass-chrome pointer-events-auto mx-auto flex max-w-3xl items-center gap-2 rounded-full p-1.5 pointer-coarse:[--control-h-sm:var(--control-h-md)]">
@@ -469,11 +495,11 @@ function StudioShell({ onKind }: { onKind: (k: StudioKind) => void }) {
 
 function SummaryPill() {
   const { t } = useI18n();
-  const { summary } = useStudio();
+  const { summary, summaryData, kind } = useStudio();
   const word = summary.readiness === "ready" ? `${t("studio.check.ready")} ✓` : summary.readiness === "blocked" ? t("studio.check.blocked") : summary.readiness === "needs_look" ? t("studio.check.needsLook") : summary.readiness === "checking" ? t("studio.check.checking") : "";
   return (
     <>
-      {t("studio.summary.pill", { n: summary.classesIn })}
+      {kind === "EXAM" && summaryData ? t("studio.summary.examPill", { n: summaryData.counts.events, r: summary.classesIn }) : t("studio.summary.pill", { n: summary.classesIn })}
       {word ? ` · ${word}` : ""}
     </>
   );

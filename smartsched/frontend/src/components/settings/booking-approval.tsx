@@ -24,7 +24,8 @@ export function BookingApprovalFields({ value, onChange, className }: { value: A
     { value: "all", label: t("approvals.mode.all"), hint: t("approvals.mode.allHint") },
   ];
   return (
-    <div className={cn("flex flex-col gap-3 py-3.5", className)} data-testid="approval-mode">
+    // #41: the Kurulum search row "Kurum ayarları · Onay modu" lands here (/admin/settings#approval-mode); the margin clears the sticky header
+    <div id="approval-mode" className={cn("flex flex-col gap-3 py-3.5 scroll-mt-16", className)} data-testid="approval-mode">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="min-w-0">
           <p id="approval-mode-label" className="type-callout font-medium text-label-1">

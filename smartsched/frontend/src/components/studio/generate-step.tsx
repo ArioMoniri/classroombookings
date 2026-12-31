@@ -7,13 +7,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import type { MessageKey } from "@/lib/i18n";
+import { pairLang, type MessageKey } from "@/lib/i18n";
 import { useSettingsPeek } from "@/lib/api/studio-hooks";
 import { useI18n } from "@/lib/i18n/provider";
 import { PolicyPicker } from "@/components/runs/relaxation";
 import { useEstimateText } from "./check-step";
 import { RunCard, RunHistory } from "./run-cards";
 import { weekList } from "@/lib/i18n/turkish";
+import { ExamDates } from "./exam-dates";
+import { RunModes } from "./run-modes";
 import { useStudio, useStudioStore } from "./studio-context";
 import { useGenerate } from "./use-generate";
 
@@ -22,9 +24,10 @@ const WEIGHT_KINDS = ["room_preference", "building_preference", "min_capacity_wa
 /** The plain-language "What will happen" paragraph (TR/EN), built from the live summary. */
 export function useHumanSummary(): string {
   const { t, locale } = useI18n();
-  const { summary } = useStudio();
+  const { summary, summaryData, kind } = useStudio();
   const est = useEstimateText();
   if (!summary.ready || summary.rooms === null) return "";
+  if (kind === "EXAM" && summaryData) return summaryData.human_summary[pairLang(locale)]; // "N sınav (M talep)"
   const parts = [
     summary.weeks.length === 1
       ? t("glass.studio.placeOneWeek", { n: summary.classesIn, rooms: summary.rooms, w: summary.weeks[0] ?? 0 })
@@ -36,17 +39,17 @@ export function useHumanSummary(): string {
     summary.unlocked ? t("studio.summary.h.unlocked", { n: summary.unlocked }) : "",
     summary.classesOut ? t("studio.summary.h.out", { n: summary.classesOut }) : "",
     summary.stability && summary.lastGoodRunId ? t("studio.summary.h.stable", { id: summary.lastGoodRunId }) : "",
-    summary.estimate ? t("studio.summary.h.time", { words: est(summary.estimate) }) : "",
+    summary.estimate && summary.estimate.low !== null ? t("studio.summary.h.time", { words: est(summary.estimate) }) : "",
   ];
   return parts.filter(Boolean).join(" ");
 }
 
 export function GenerateButton({ className, size = "lg", testId = "studio-generate" }: { className?: string; size?: "lg" | "default" | "sm"; testId?: string }) {
   const { t } = useI18n();
-  const { generate, busy } = useGenerate();
+  const { generate, busy, blockedBy } = useGenerate();
   const active = useStudioStore((s) => s.activeRun);
   return (
-    <Button size={size} className={className} onClick={() => void generate()} {...busyProps(busy)} data-testid={testId} aria-keyshortcuts="Meta+Enter Control+Enter">
+    <Button size={size} className={className} onClick={() => void generate()} {...busyProps(busy, blockedBy !== null)} title={blockedBy ?? undefined} data-testid={testId} aria-keyshortcuts="Meta+Enter Control+Enter">
       {busy ? <BusyGlyph /> : <PlayCircle aria-hidden />}
       {/* F-MB-3: the label truncates before the bar runs off a narrow screen at a large root font */}
       <span className="min-w-0 truncate">{busy ? t("studio.run.preparing") : active ? t("studio.run.again") : t("studio.run.generate")}</span>
@@ -72,6 +75,7 @@ export function KeepSmallToggle() {
 
 export function GenerateStep() {
   const { t } = useI18n();
+  const { blockedBy } = useGenerate();
   const { local, dispatch, advanced } = useStudio();
   const settings = useSettingsPeek();
   const human = useHumanSummary();
@@ -123,9 +127,12 @@ export function GenerateStep() {
                 </div>
               ))}
             </div>
+            <RunModes />
+            <ExamDates />
           </div>
         ) : null}
         <GenerateButton />
+        {blockedBy ? <p className="type-footnote text-label-2" data-testid="generate-blocked">{blockedBy}</p> : null}
       </section>
       {advanced ? <RunHistory /> : null}
     </div>

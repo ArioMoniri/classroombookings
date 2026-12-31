@@ -1,6 +1,6 @@
 /** M-40 / F-11 S09: calendar sync is off with no sign-off; on needs the KVKK acknowledgement; the record shows. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
@@ -46,7 +46,7 @@ describe("CalendarSyncAdmin", () => {
     state.put.mockImplementation(async (b: { calendar_sync_enabled?: boolean; webhooks_enabled?: boolean }) => {
       const cur = state.settings as typeof off;
       const next = { ...cur, ...b } as Record<string, unknown>;
-      if (b.calendar_sync_enabled !== undefined) next.calendar_sync_signoff = { enabled: b.calendar_sync_enabled, by: "Fatih Bey", by_user_id: 1, at: "2026-10-16T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS };
+      if (b.calendar_sync_enabled !== undefined) next.calendar_sync_signoff = { enabled: b.calendar_sync_enabled, by: "Behçet Bey", by_user_id: 1, at: "2026-10-16T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS };
       state.settings = next;
       return next;
     });
@@ -84,13 +84,13 @@ describe("CalendarSyncAdmin", () => {
     await userEvent.click(screen.getByTestId("calendar-ack"));
     await userEvent.click(confirm);
     await waitFor(() => expect(state.put).toHaveBeenCalledWith({ calendar_sync_enabled: true }));
-    expect(await screen.findByTestId("calendar-signoff")).toHaveTextContent(/Turned on by Fatih Bey on .*2026/);
+    expect(await screen.findByTestId("calendar-signoff")).toHaveTextContent(/Turned on by Behçet Bey on .*2026/);
     expect(screen.getByTestId("calendar-signoff")).toHaveTextContent(BASIS);
     expect(screen.getByTestId("calendar-status-pill")).toHaveTextContent("On");
   });
 
   it("reads the stored legal basis in Turkish", async () => {
-    state.settings = { ...off, calendar_sync_enabled: true, calendar_sync_signoff: { enabled: true, by: "Fatih Bey", at: "2026-10-15T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS } };
+    state.settings = { ...off, calendar_sync_enabled: true, calendar_sync_signoff: { enabled: true, by: "Behçet Bey", at: "2026-10-15T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS } };
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -105,12 +105,41 @@ describe("CalendarSyncAdmin", () => {
   });
 
   it("turns off without the acknowledgement and keeps a record", async () => {
-    state.settings = { ...off, calendar_sync_enabled: true, calendar_sync_signoff: { enabled: true, by: "Fatih Bey", at: "2026-10-15T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS } };
+    state.settings = { ...off, calendar_sync_enabled: true, calendar_sync_signoff: { enabled: true, by: "Behçet Bey", at: "2026-10-15T09:00:00Z", features: ["calendar_sync"], legal_basis: BASIS } };
     renderCard();
     await userEvent.click(await screen.findByTestId("calendar-sync-switch"));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Switch off" }));
     await waitFor(() => expect(state.put).toHaveBeenCalledWith({ calendar_sync_enabled: false }));
     expect(screen.queryByTestId("calendar-notice-text")).toBeNull();
-    expect(await screen.findByText(/Turned off by Fatih Bey/)).toBeInTheDocument();
+    expect(await screen.findByText(/Turned off by Behçet Bey/)).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("#244: switching off asks first and says what happens to the links people have; Cancel changes nothing", async () => {
+    state.settings = { ...off, calendar_sync_enabled: true };
+    state.exp = { status: { links: { my_classes: 9, legacy: 40 }, connections: { google: 4, microsoft: 1 } } };
+    renderCard();
+    const sw = await screen.findByTestId("calendar-sync-switch");
+    await userEvent.click(sw);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(state.put).not.toHaveBeenCalled();
+    expect(dialog).toHaveTextContent("subscription links stop working at once");
+    expect(dialog).toHaveTextContent("the same links work again when you switch the sync back on");
+    await waitFor(() => expect(dialog).toHaveTextContent("49 subscription links and 5 connected calendar accounts"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(state.put).not.toHaveBeenCalled();
+    expect(sw).toHaveAttribute("data-checked");
+    await waitFor(() => expect(sw).toHaveFocus());
+  });
+
+  // #248: a booking's note goes out with its event (services/calendar_feeds.py event_view), a class's or a duty's does not
+  it("the notice and the export block say the same about notes", async () => {
+    state.exp = {};
+    renderCard();
+    expect(await screen.findByTestId("cal-admin-fields")).toHaveTextContent(/Class and exam duty events carry no student data or notes\. Booking events carry the booking's note/);
+    await userEvent.click(screen.getByTestId("calendar-sync-switch"));
+    expect(await screen.findByTestId("calendar-notice-text")).toHaveTextContent(/bookings \(.*the booking's note\) and their classes and exam duties \(without notes\)/);
   });
 });
 

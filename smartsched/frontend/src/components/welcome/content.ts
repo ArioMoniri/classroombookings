@@ -52,6 +52,7 @@ export interface ItemDef {
 
 export const CARDS: Record<Audience, CardDef[]> = {
   academician: [
+    { key: "my_classes", href: "/my-classes", icon: CalendarDays },
     { key: "quick_reserve", href: "/reserve", icon: Zap },
     { key: "my_requests", href: "/moderation/me", icon: ClipboardList },
     { key: "my_bookings", href: "/my-bookings", icon: BookMarked },
@@ -127,7 +128,7 @@ export const ITEMS: Record<Audience, ItemDef[]> = {
     { key: "first_booking", href: "/reserve" },
     { key: "find_room_filter", href: "/find-room", manual: true },
     { key: "channel", href: "/profile#channels" },
-    { key: "calendar_bookings", href: "/my-bookings" },
+    { key: "calendar_bookings", href: "/profile#calendar" },
   ],
   approver: [
     { key: "first_decision", href: "/approvals" },

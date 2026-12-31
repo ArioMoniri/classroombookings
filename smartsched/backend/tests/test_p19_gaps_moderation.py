@@ -34,6 +34,30 @@ async def _resolve(c: AsyncClient, h: dict[str, str], tid: int, body: dict[str, 
     return dict(r.json())
 
 
+async def test_bulk_priority_is_one_step_audited_per_request_and_undoes(real: dict[str, Any]) -> None:  # noqa: F811
+    c, h, url = real["client"], real["admin"], f"{API}/moderation/priorities/bulk"
+    a, b = real["loser"], real["phy102"]
+    assert (await c.put(f"{API}/moderation/requests/{b}/priority", json={"priority": "low"}, headers=h)).is_success
+    high = [{"request_id": a, "priority": "high"}, {"request_id": b, "priority": "high"}]
+    # an unknown request refuses the whole step
+    r = await c.post(url, json={"items": [*high, {"request_id": 999999, "priority": "high"}]}, headers=h)
+    assert r.status_code == 404
+    r = await c.post(url, json={"items": high}, headers=h)
+    assert r.status_code == 200, r.text
+    before = r.json()["previous"]
+    assert before == sorted([{"request_id": a, "priority": None}, {"request_id": b, "priority": -1}], key=_by_id)
+    assert (await c.post(url, json={"items": high}, headers=h)).json() == {"changed": 0, "previous": []}
+    r = await c.post(url, json={"items": before}, headers=h)
+    assert r.json()["changed"] == 2 and {x["priority"] for x in r.json()["previous"]} == {1}
+    assert (await c.post(url, json={"items": high})).status_code == 401
+    assert (await c.post(url, json={"items": []}, headers=h)).status_code == 422
+    assert (await c.post(url, json={"items": [{"request_id": a, "priority": "urgent"}]}, headers=h)).status_code == 422
+
+
+def _by_id(x: dict[str, Any]) -> int:
+    return int(x["request_id"])
+
+
 # ------------------------------------------------------------------------------------------- 1. diff baseline
 
 

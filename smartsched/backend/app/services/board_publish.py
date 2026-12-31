@@ -27,7 +27,9 @@ FINISHED = ("OPTIMAL", "FEASIBLE", "FEASIBLE_PARTIAL")
 
 
 def is_grid_import(run: ScheduleRun) -> bool:
-    return (run.params or {}).get("source") == GRID_IMPORT
+    """The uploaded board itself. A run made from it (re-solve, copy, chat edit) takes its params over, the source with
+    them, but it has a parent and is not what was uploaded."""
+    return run.parent_run_id is None and (run.params or {}).get("source") == GRID_IMPORT
 
 
 async def publish_imported_boards(session: AsyncSession, term_code: str | None = None) -> list[dict[str, Any]]:

@@ -29,8 +29,10 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { HttpError } from "@/lib/api/client";
 import { authSecurity, authSecurityKeys, IDENTITY_CHECKS, maskIdentifier, mfaErrorCode, retryAfterSeconds, useAdminMfa, type AdminMfa, type IdentityCheck } from "@/lib/api/auth-security";
+import { identityKeys, PUBLIC_ADDRESS_HREF } from "@/lib/api/identity";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { usePermissions } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { rich } from "@/components/auth/signin-shell";
 import { shortDate, relative } from "@/components/profile/security/format";
@@ -42,7 +44,7 @@ export type SecurityAccount = "local" | "ldap" | "sso";
 
 /** The sign-in kind of a row (users-admin-identity-model `methodView`): SSO accounts get no SmartSched 2FA (D1). */
 export function securityAccount(method: MethodView): SecurityAccount {
-  if (method === "microsoft" || method === "microsoftInvite") return "sso";
+  if (method === "microsoft" || method === "microsoftInvite" || method === "ssoInvite") return "sso";
   if (method === "ldap") return "ldap";
   return "local";
 }
@@ -56,6 +58,9 @@ export function mfaListState(s: unknown): MfaListState | null {
   const v = s && typeof s === "object" ? (s as { mfa_state?: unknown }).mfa_state : undefined;
   return v === "on" || v === "off" || v === "pending" ? v : null;
 }
+
+/** The states `MfaMethodTag` draws a mark for. */
+export const mfaMarked = (state: MfaListState | null): boolean => state === "on" || state === "pending";
 
 export function matchesMfaFilter(state: MfaListState | null, filter: MfaFilter): boolean {
   return filter === "" || state === filter;
@@ -186,6 +191,7 @@ function explanation(t: T, u: SecurityUser, a: Acts): string | null {
 
 function SecurityMenuItems({ u, a, onOpen, onShowCode }: { u: SecurityUser; a: Acts; onOpen: (k: Kind) => void; onShowCode?: (id: number) => void }) {
   const { t } = useI18n();
+  const { can } = usePermissions();
   const note = explanation(t, u, a);
   return (
     <>
@@ -349,6 +355,9 @@ function ResetMfaForm({ user, onClose }: { user: SecurityUser; onClose: () => vo
       await authSecurity.adminReset(user.id, { reason: reason.trim(), identity_check: check as IdentityCheck, keep_passkeys: keepOffered && keep });
       toast.success(t("auth.admin.resetDone", { name: user.name }));
       void qc.invalidateQueries({ queryKey: authSecurityKeys.admin(user.id) });
+      // #242: the list's own 2FA mark, and the list itself (its server filter by 2FA state)
+      void qc.invalidateQueries({ queryKey: identityKeys.userStatus });
+      void qc.invalidateQueries({ queryKey: ["crbs", "users"] });
       onClose();
     } catch (err) {
       setError(resetErrorKey(err));
@@ -442,11 +451,12 @@ function ResetMfaForm({ user, onClose }: { user: SecurityUser; onClose: () => vo
   );
 }
 
-type LinkError = { key: MessageKey; vars?: Record<string, number>; offerCode: boolean };
+type LinkError = { key: MessageKey; vars?: Record<string, number>; offerCode: boolean; /** #283: the panel has no public address */ address?: boolean };
 
 function linkError(e: unknown): LinkError {
   const c = mfaErrorCode(e);
   if (c === "no_email") return { key: "auth.admin.errNoEmail", offerCode: true };
+  if (c === "no_public_url") return { key: "auth.admin.errNoAddress", offerCode: true, address: true };
   if (c === "mail_not_configured") return { key: "auth.admin.errMail", offerCode: true };
   if (c === "mail_failed" || (e instanceof HttpError && e.status === 502)) return { key: "auth.admin.errMailFailed", offerCode: false };
   if (c === "sso_account") return { key: "auth.admin.errSsoLink", offerCode: false };
@@ -459,6 +469,7 @@ function linkError(e: unknown): LinkError {
 
 export function ResetLinkDialog({ user, onClose, onShowCode }: { user: SecurityUser | null; onClose: () => void; onShowCode?: (id: number) => void }) {
   const { t } = useI18n();
+  const { can } = usePermissions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<LinkError | null>(null);
   const masked = user?.email ? maskIdentifier(user.email) : "";
@@ -488,6 +499,11 @@ export function ResetLinkDialog({ user, onClose, onShowCode }: { user: SecurityU
           <Alert tone={error.offerCode ? "warning" : "error"} data-testid="reset-link-error">
             <span className="flex flex-col gap-2">
               {t(error.key, error.vars)}
+              {error.address && can("setup.settings") ? (
+                <Link href={PUBLIC_ADDRESS_HREF} className="inline-flex min-h-11 items-center self-start font-medium text-tint-text underline-offset-2 hover:underline sm:min-h-0" data-testid="reset-link-address">
+                  {t("sso.users.invite.addressSetup")}
+                </Link>
+              ) : null}
               {error.offerCode && onShowCode && user ? (
                 <Button type="button" variant="secondary" shape="rect" className="self-start" onClick={() => (close(), onShowCode(user.id))} data-testid="reset-link-show-code">
                   {t("auth.admin.showCodeAction")}

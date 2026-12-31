@@ -9,12 +9,13 @@ import { AlertTriangle, Lock } from "lucide-react";
 import { memo, useMemo, useRef } from "react";
 import { PERIODS, usePeriodGridVersion } from "@/lib/time";
 import { useI18n } from "@/lib/i18n/provider";
+import { holidayLine } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { chipVars } from "./event-chip";
 import { spanText } from "./model/check";
 import { dayTitle } from "./model/dates";
 import { periodEndMin, periodStartMin } from "./model/geometry";
-import type { CalEvent, CalendarModel } from "./model/index-model";
+import { seated, seatsFor, type CalEvent, type CalendarModel } from "./model/index-model";
 import { BareButton } from "@/components/shell/bare-button";
 
 type Item =
@@ -89,6 +90,8 @@ function AgendaImpl(p: AgendaProps) {
 
   if (!items.length) return <p className="cal-canvas h-full px-6 py-8 type-callout text-label-2">{p.emptyLabel}</p>;
 
+  // ADM-002: the day of a holiday carries its name (the phone list has the note above it)
+  const holidayOn = (date: string | null) => (date ? (p.model.index.holidays ?? []).find((h) => h.date === date) : undefined);
   const activeDay = (() => {
     const first = v.getVirtualItems()[0]?.index ?? 0;
     for (let i = first; i >= 0; i--) {
@@ -113,6 +116,7 @@ function AgendaImpl(p: AgendaProps) {
             return (
               <h3 key={it.key} style={style} className="flex items-center px-4 type-callout font-semibold capitalize">
                 {it.date ? dayTitle(it.date, locale) : ""}
+                {holidayOn(it.date) ? <span className="ml-2 font-normal normal-case text-label-2" data-testid="agenda-holiday">{holidayLine(holidayOn(it.date)!.name, t)} · {t("closedDays.noClassesShort")}</span> : null}
               </h3>
             );
           if (it.kind === "section")
@@ -133,7 +137,7 @@ function AgendaImpl(p: AgendaProps) {
                   p.onSelect(ev.a.id, "replace");
                   p.onOpen(ev);
                 }}
-                className={cn("relative flex h-full w-full items-center gap-3 overflow-hidden rounded-[10px] px-3 text-left hover:bg-fill-3", p.selection.has(ev.a.id) && "bg-tint-soft", p.compact && "bg-fill-3")}
+                className={cn("relative flex h-full w-full items-center gap-3 overflow-hidden rounded-md px-3 text-left hover:bg-fill-3", p.selection.has(ev.a.id) && "bg-tint-soft", p.compact && "bg-fill-3")}
                 style={chipVars(ev.a.slot)}
               >
                 <span aria-hidden className="h-[70%] w-[3px] shrink-0 rounded-full" style={{ background: "var(--chip-bar)" }} />
@@ -144,7 +148,7 @@ function AgendaImpl(p: AgendaProps) {
                   </span>
                   {p.compact ? (
                     <span className="truncate type-footnote text-label-2 tabular-nums">
-                      {room?.name ?? "—"} · {spanText(ev.sp, ev.ep)} · {ev.a.size}/{room ? (p.model.exam ? room.exam_capacity : room.capacity) : "—"}
+                      {room?.name ?? "—"} · {spanText(ev.sp, ev.ep)} · {seated(ev.a)}/{room ? seatsFor(p.model, ev) : "—"}
                       {ev.conflict ? ` · ▲ ${t("calendar.state.conflict").toLocaleLowerCase(locale)}` : ""}
                     </span>
                   ) : null}

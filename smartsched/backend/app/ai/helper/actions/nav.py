@@ -46,7 +46,7 @@ async def open_feature(ctx: Ctx, args: OpenFeatureArgs) -> s.CardBase:
 
 #: data hit kinds as people read them (no raw keys in the UI)
 KIND_LABEL = {
-    "room": ("Salon", "Room"),
+    "room": ("Derslik", "Room"),
     "course": ("Ders", "Course"),
     "instructor": ("Öğretim elemanı", "Instructor"),
     "program": ("Program", "Programme"),

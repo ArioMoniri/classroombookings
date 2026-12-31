@@ -2,7 +2,8 @@
 (WG-01…WG-03; docs/design/v3/welcome-guide.md §5, §6, §7; API in ``app/api/v1/welcome.py``).
 
 **Audiences** come from permissions and the instructor link, never from role codes (§5.9 precedence
-admin > planner > viewer > dept_admin > approver > academician > staff). The first is the primary audience.
+admin > planner > viewer > dept_admin > approver > academician > staff). The first is the primary audience. Cards,
+steps and items lead only to pages the person may open (:data:`PAGE_PERMS`).
 
 **One automatic surface per call** (:func:`payload`; the client also keeps one per session):
 
@@ -120,12 +121,54 @@ DEPT_ADMIN_PERMS = frozenset(
 )
 BOOKER_PERMS = frozenset({"book_single.create", "book_single.request"})
 
+_SETTINGS = frozenset({"setup.settings"})
+_SETTINGS_OR_PLANNING = frozenset({"setup.settings", "planning.admin"})
+_BOOK = frozenset({"book_single.create", "book_recur.create"})
+_SEE_PLAN = frozenset({"planning.view"})
+_EDIT_PLAN = frozenset({"planning.edit"})
+_ROOMS = frozenset({"setup.rooms", "setup.rooms_acl"})
+#: #445: who may open the pages the guide links to (any of; the menu's own rule, ``ai/helper/features.yaml`` and
+#: ``frontend/src/lib/permissions.ts``). A page that is not here is open to everyone signed in.
+PAGE_PERMS: dict[str, frozenset[str]] = {
+    "/my-classes": _BOOK,
+    "/reserve": frozenset({"book_single.create"}),
+    "/moderation/me": _BOOK | {"planning.department"},
+    "/approvals": frozenset({"approvals.decide"}),
+    "/dashboard": _SEE_PLAN,
+    "/timetable": _SEE_PLAN,
+    "/runs": _SEE_PLAN,
+    "/runs/compare": _SEE_PLAN,
+    "/analytics/heatmap": _SEE_PLAN,
+    "/requests": _SEE_PLAN,
+    "/moderation": _SEE_PLAN,
+    "/onboarding": _EDIT_PLAN,
+    "/generate": _EDIT_PLAN,
+    "/admin/users": frozenset({"setup.users"}),
+    "/admin/rooms": _ROOMS,
+    "/admin/sessions": frozenset({"setup.sessions"}),
+    "/admin/settings": _SETTINGS,
+    "/admin/email": _SETTINGS,
+    "/admin/integrations": _SETTINGS_OR_PLANNING,
+    "/admin/welcome": _SETTINGS_OR_PLANNING,
+}
+
+
+def may_open(href: str, perms: Iterable[str] | None) -> bool:
+    """The person may open the page behind ``href`` (``None``: a preview, every page counts)."""
+    need = PAGE_PERMS.get(re.split(r"[?#]", href, maxsplit=1)[0])
+    return perms is None or need is None or bool(need & set(perms))
+
+
+#: "Yönetim paneline hoş geldiniz" speaks of setting the institution up in four parts: it is for people who open most
+#: of its cards. Someone with one or two setup rights keeps the guide of their other rights (#445)
+ADMIN_MIN_CARDS = 3
+
 
 def audiences_for(perms: Iterable[str], *, instructor_linked: bool) -> list[str]:
     """The person's audiences in precedence order (research §1.3). Never reads role codes."""
     p = set(perms)
     found: set[str] = set()
-    if "planning.admin" in p or any(x.startswith("setup.") for x in p):
+    if sum(may_open(href, p) for _, href in CARDS["admin"]) >= ADMIN_MIN_CARDS:
         found.add("admin")
     if "planning.edit" in p:
         found.add("planner")
@@ -151,6 +194,7 @@ def audience_hash(auds: Iterable[str]) -> str:
 #: sheet cards (key, href) in order
 CARDS: dict[str, tuple[tuple[str, str], ...]] = {
     "academician": (
+        ("my_classes", "/my-classes"),  # #268: the page a teacher opens most
         ("quick_reserve", "/reserve"),
         ("my_requests", "/moderation/me"),
         ("my_bookings", "/my-bookings"),
@@ -198,35 +242,51 @@ class Step:
     anchor: str
     route: str | None = None
     interactive: bool = False
+    #: the page the step points at: left out for a person who cannot open it (#445)
+    page: str | None = None
 
 
 TOURS: dict[str, tuple[Step, ...]] = {
     "academician": (
-        Step("nav-reserve"),
-        Step("reserve-when", "/reserve", True),
+        Step("nav-reserve", page="/reserve"),
+        Step("reserve-when", "/reserve", True, page="/reserve"),
         Step("nav-my-bookings"),
-        Step("nav-my-requests"),
+        Step("nav-my-requests", page="/moderation/me"),
         Step("user-menu"),
     ),
-    "staff": (Step("nav-reserve"), Step("nav-find-room"), Step("nav-my-bookings"), Step("user-menu")),
-    "approver": (Step("nav-approvals"), Step("approvals-row-actions", "/approvals"), Step("user-menu")),
-    "dept_admin": (Step("nav-reserve"), Step("nav-bookings"), Step("nav-my-bookings"), Step("user-menu")),
-    "viewer": (Step("nav-dashboard"), Step("nav-timetable"), Step("nav-runs"), Step("nav-heatmap")),
+    "staff": (Step("nav-reserve", page="/reserve"), Step("nav-find-room"), Step("nav-my-bookings"), Step("user-menu")),
+    "approver": (
+        Step("nav-approvals", page="/approvals"),
+        Step("approvals-row-actions", "/approvals", page="/approvals"),
+        Step("user-menu"),
+    ),
+    "dept_admin": (
+        Step("nav-reserve", page="/reserve"),
+        Step("nav-bookings"),
+        Step("nav-my-bookings"),
+        Step("user-menu"),
+    ),
+    "viewer": (
+        Step("nav-dashboard", page="/dashboard"),
+        Step("nav-timetable", page="/timetable"),
+        Step("nav-runs", page="/runs"),
+        Step("nav-heatmap", page="/analytics/heatmap"),
+    ),
     "planner": (
-        Step("nav-onboarding"),
-        Step("nav-requests"),
-        Step("nav-generate"),
-        Step("nav-timetable"),
-        Step("nav-moderation"),
-        Step("nav-runs"),
+        Step("nav-onboarding", page="/onboarding"),
+        Step("nav-requests", page="/requests"),
+        Step("nav-generate", page="/generate"),
+        Step("nav-timetable", page="/timetable"),
+        Step("nav-moderation", page="/moderation"),
+        Step("nav-runs", page="/runs"),
     ),
     "admin": (
         Step("nav-admin", "/admin"),
-        Step("admin-group-users"),
-        Step("admin-group-resources"),
-        Step("admin-group-timetable"),
-        Step("nav-integrations"),
-        Step("nav-welcome-admin"),
+        Step("admin-group-users", page="/admin/users"),
+        Step("admin-group-resources", page="/admin/rooms"),
+        Step("admin-group-timetable", page="/admin/sessions"),
+        Step("nav-integrations", page="/admin/integrations"),
+        Step("nav-welcome-admin", page="/admin/welcome"),
     ),
 }
 #: the steps (1-based numbers of its own tour) an audience adds when it is secondary
@@ -446,7 +506,9 @@ def signals(user: User, facts: Mapping[str, bool], st: Settings) -> dict[str, bo
     channel = facts["channel_linked"] or st.get(f"user.{user.id}.notification_prefs") is not None
     calendar = facts["feed_token"] or facts["calendar_connection"]
     return {
-        "profile": user.department_id is not None and bool(user.language),
+        # #264: only what /profile lets the person change; the department is the administrator's to set, and an account
+        # without a stored language follows the institution's (R2-A-19), which is a language, not a gap
+        "profile": any(x and x.strip() for x in (user.full_name, user.firstname, user.lastname)),
         "first_booking": facts["booking"],
         "channel": channel,
         "approver_channel": channel,
@@ -471,26 +533,30 @@ def signals(user: User, facts: Mapping[str, bool], st: Settings) -> dict[str, bo
 # --------------------------------------------------------------------------------------------------
 
 
-def _cards(auds: list[str], *, delta: bool) -> list[dict[str, Any]]:
+def _cards(auds: list[str], *, delta: bool, perms: Iterable[str] | None = None) -> list[dict[str, Any]]:
+    """The sheet's cards; only pages the holder of ``perms`` may open (``None``: a preview shows them all)."""
     if not auds:
         return []
+    held = None if perms is None else set(perms)
+    cards = {a: [(k, h) for k, h in CARDS[a] if may_open(h, held)] for a in auds}
     if delta:
-        out = [{"key": k, "audience": a, "href": h, "also": False} for a in auds for k, h in CARDS[a]]
+        out = [{"key": k, "audience": a, "href": h, "also": False} for a in auds for k, h in cards[a]]
         return out[:MAX_CARDS]
     primary, secondary = auds[0], auds[1:]
-    also = [{"key": CARDS[a][0][0], "audience": a, "href": CARDS[a][0][1], "also": True} for a in secondary]
+    also = [{"key": k, "audience": a, "href": h, "also": True} for a in secondary for k, h in cards[a][:1]]
     n_primary = MAX_CARDS if not also else max(MAX_PRIMARY_WITH_ALSO, MAX_CARDS - len(also))
-    own = [{"key": k, "audience": primary, "href": h, "also": False} for k, h in CARDS[primary][:n_primary]]
+    own = [{"key": k, "audience": primary, "href": h, "also": False} for k, h in cards[primary][:n_primary]]
     return (own + also)[:MAX_CARDS]
 
 
-def _steps(auds: list[str]) -> list[dict[str, Any]]:
+def _steps(auds: list[str], perms: Iterable[str] | None = None) -> list[dict[str, Any]]:
+    held = None if perms is None else set(perms)
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
 
     def add(aud: str, n: int) -> None:
         s = TOURS[aud][n - 1]
-        if s.anchor in seen:
+        if s.anchor in seen or (s.page is not None and not may_open(s.page, held)):
             return
         seen.add(s.anchor)
         out.append(
@@ -506,12 +572,13 @@ def _steps(auds: list[str]) -> list[dict[str, Any]]:
     return out[:MAX_STEPS]
 
 
-def _item_keys(auds: list[str]) -> list[tuple[str, str]]:
+def _item_keys(auds: list[str], perms: Iterable[str] | None = None) -> list[tuple[str, str]]:
+    held = None if perms is None else set(perms)
     out: list[tuple[str, str]] = []
     seen: set[str] = set()
     for a in auds:
         for k in CHECKLISTS[a]:
-            if k not in seen:
+            if k not in seen and may_open(ITEM_HREF[k], held):
                 seen.add(k)
                 out.append((k, a))
     return out[:MAX_ITEMS]
@@ -605,6 +672,7 @@ async def payload(
     else:
         auds = audiences_for(perms, instructor_linked=facts["instructor_linked"])
         rows = await _rows(session, user.id)
+    holder = perms if preview is None else None  # a preview shows an audience's whole content
     locale = locale_of(user, st)
     enabled = {k: st.switch("enabled") and st.switch(k) for k in ("sheet", "tour", "checklist", "hints")}
 
@@ -649,7 +717,7 @@ async def payload(
     delta = trigger is not None and trigger["kind"] == "delta"
     card_auds = trigger["audiences"] if delta and trigger is not None else auds
     texts = await _overrides(session, list(dict.fromkeys([*auds, *card_auds])), locale, st)
-    cards = _cards(card_auds, delta=delta)
+    cards = _cards(card_auds, delta=delta, perms=holder)
     for c in cards:
         own = texts.get(c["audience"], {})
         ov = {f: own[f"cards.{c['key']}.{f}"] for f in ("title", "body") if f"cards.{c['key']}.{f}" in own}
@@ -672,14 +740,14 @@ async def payload(
     tour = {
         "state": tour_row.state if tour_row else None,
         "step": tour_row.step if tour_row else None,
-        "steps": _steps(auds),
+        "steps": _steps(auds, holder),
     }
 
     # checklist: server signals win; view-only items from the stored ticks; done items are sticky
     check_row = rows.get("checklist")
     stored_done: dict[str, str] = dict(((check_row.items or {}).get("done") or {}) if check_row else {})
     live = signals(user, facts, st) if preview is None else {}
-    keys = _item_keys(auds)
+    keys = _item_keys(auds, holder)
     items = []
     newly: dict[str, str] = {}
     for key, aud in keys:

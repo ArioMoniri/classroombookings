@@ -409,7 +409,36 @@ async def calendar_cards(session: AsyncSession) -> list[dict[str, Any]]:
                 who_when,
             )
         )
+    out.append(await _public_view_card(session))
     return out
+
+
+async def _public_view_card(session: AsyncSession) -> dict[str, Any]:
+    """The public day view (#238): it needs no provider, so it is a card of its own, not a part of Google's setup."""
+    from app.services import public_schedule
+
+    on = bool((await public_schedule.settings(session))["enabled"])
+    return _changed(
+        {
+            "key": "calendar.public",
+            "name_tr": "Herkese açık günlük görünüm",
+            "name_en": "Public day view",
+            "summary_tr": "Dersliklerin günlük doluluğunu oturum açmadan gösterir; kişi adı göstermez.",
+            "summary_en": "Shows the rooms' day without signing in; it shows no names.",
+            "status": "connected" if on else "disabled",
+            "enabled": on,
+            "detail_tr": "Açık: /public sayfaları herkese görünür." if on else "Kapalı: /public sayfaları açılmaz.",
+            "detail_en": "On: everyone can see the /public pages." if on else "Off: the /public pages do not open.",
+            "setup_href": _tab_href("calendar", "calendar.public"),
+            "toggle": {
+                "method": "PUT",
+                "path": "/public-schedule/admin/settings",
+                "field": "enabled",
+                "enable_in_setup": True,  # switching on records a KVKK sign-off
+            },
+        },
+        await _last_change(session, AuditEvent.action == "public_schedule.settings"),
+    )
 
 
 # --------------------------------------------------------------------------------------------------- channels
@@ -445,16 +474,53 @@ CHANNEL_SUMMARY: dict[str, tuple[str, str]] = {
 MISSING_TR = {
     "enabled": "kanal kapalı",
     "kvkk_signoff": "KVKK onayı yok",
+    "transfer": "KVKK aktarım kaydı tamamlanmadı",
     "risk_ack": "risk onayı yok",
     "bridge_session": "köprü oturumu açık değil",
     "department_targets": "bölüm kanalı eşlenmedi",
+    # #290: the fields of the channel forms, in the words of the form (messages ``channels.admin.field.*``)
+    "bot_token": "bot jetonu",
+    "webhook_secret": "webhook gizli anahtarı",
+    "bot_username": "bot kullanıcı adı",
+    "vapid_private_key": "VAPID anahtarı",
+    "contact": "işletmeci iletişim adresi",
+    "access_token": "erişim jetonu",
+    "phone_number_id": "telefon numarası kimliği",
+    "template_notice": "bildirim şablonu",
+    "template_code": "kod şablonu",
+    "user_token": "köprü kullanıcı jetonu",
+    "WHATSAPP_BRIDGE_URL": "köprü adresi (sunucu ayarı)",
+    "provider": "SMS sağlayıcısı",
+    "account_sid": "hesap kimliği (Account SID)",
+    "auth_token": "hesap jetonu (Auth token)",
+    "api_key": "API anahtarı",
+    "api_secret": "API gizli anahtarı",
+    "from_number": "gönderen numara",
 }
 MISSING_EN = {
     "enabled": "the channel is off",
     "kvkk_signoff": "no KVKK sign-off",
+    "transfer": "the KVKK transfer record is incomplete",
     "risk_ack": "no risk acknowledgement",
     "bridge_session": "the bridge session is not open",
     "department_targets": "no department channel mapped",
+    "bot_token": "bot token",
+    "webhook_secret": "webhook secret",
+    "bot_username": "bot user name",
+    "vapid_private_key": "VAPID key",
+    "contact": "operator contact address",
+    "access_token": "access token",
+    "phone_number_id": "phone number ID",
+    "template_notice": "notice template",
+    "template_code": "code template",
+    "user_token": "bridge user token",
+    "WHATSAPP_BRIDGE_URL": "bridge address (server setting)",
+    "provider": "SMS provider",
+    "account_sid": "account SID",
+    "auth_token": "auth token",
+    "api_key": "API key",
+    "api_secret": "API secret",
+    "from_number": "sender number",
 }
 
 
@@ -700,8 +766,8 @@ async def ai_cards(session: AsyncSession) -> list[dict[str, Any]]:
     for pid, spec in PROVIDERS.items():
         if await gw.provider_usable(session, pid):
             usable.append(spec.label_tr)
-            t = await gw.get_json(session, f"ai.provider.{pid}.test", {})
-            if isinstance(t, dict) and t.get("at"):
+            t = await gw.last_test(session, pid)
+            if t.get("at"):
                 tests.append(t)
     latest = max(tests, key=lambda t: str(t["at"])) if tests else None
     if not usable:

@@ -75,7 +75,7 @@ OpenAI's new intelligent UI". Decide where it sits.
 | Dr. A. T., academician, ex-CRBS, phone | "Yarın 10'da boş bir salon var mı?" / "Derslerimi takvimime nasıl eklerim?" | Has to know "Hızlı rezervasyon" vs "Derslik bul" vs "Rezervasyonlar" | One card: free rooms for tomorrow 10:00 → pick → "Rezerve et". Or "Nerede?" → Profil › Takvim, "Göster" |
 | P. T., staff, desktop | "12 kişilik projeksiyonlu salon, perşembe öğleden sonra" | Find-room filters | `find_room` card with the filters filled, a list, then the `book_room` card |
 | Approver | "Bana bekleyen talep var mı?" | Badge on Onaylar | `approvals_list` card, approve and reject buttons per row (reject asks for a reason) |
-| Fatih Bey, admin, ex-CRBS | "CRBS'teki 'Periods' nerede?" / "Ayşe'yi öğretim elemanı olarak davet et" / "Tatil nasıl eklenir?" | 5 admin groups, 30+ sections | "Nerede?": Yönetim › Dönem ve saatler › Ders saatleri, "Göster". `invite_user` mini form |
+| Behçet Bey, admin, ex-CRBS | "CRBS'teki 'Periods' nerede?" / "Ayşe'yi öğretim elemanı olarak davet et" / "Tatil nasıl eklenir?" | 5 admin groups, 30+ sections | "Nerede?": Yönetim › Dönem ve saatler › Ders saatleri, "Göster". `invite_user` mini form |
 | Planner | "Planı yayınla" / "Geçen haftaki rapor" | Runs page, publish dialog | `publish_run` preview card → the real publish dialog; `download_report` card |
 
 Non-goals: a general chatbot (the scope guard stays), timetable editing outside the run chat, actions without a
@@ -124,8 +124,8 @@ articles.
 
 - **Matching:** the existing Turkish-aware `fold()` (İ/ı, diacritics, spaces), plus synonyms and CRBS words (§3.2),
   plus typo tolerance of one edit for words of 5 or more letters. No AI is used for ranking.
-- **No hits:** "“{q}” için sonuç yok." The ask row is still offered. If AI is off: "Yardımcı şu an kapalı. Yazımı
-  kontrol edin ya da Yardım › Turu yeniden başlat'ı deneyin."
+- **No hits:** "“{q}” için sonuç yok." The ask row is still offered. If AI is off: "Yazımı kontrol edin ya da
+  daha kısa bir ifade deneyin: bir sayfa adı, bir derslik (A 206) ya da kendi dersinizin kodu."
 - **Size:** at most 6 rows per group and 24 rows in total. The footer stays as today.
 
 ### 2.4 Helper sheet: desktop (`helper-sheet-1440.svg`)

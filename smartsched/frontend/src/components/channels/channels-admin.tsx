@@ -3,7 +3,7 @@
  * Settings › Bildirim kanalları (`setup.settings`; backend app/api/v1/channels.py, checklist
  * docs/deploy/notification-channels.md). One card per channel: switch, content mode (link only / full text),
  * write-only sender secrets (only "Ayarlandı" ever comes back), options, the KVKK sign-off (officer + legal basis;
- * withdrawing stops sending at once), and per channel: VAPID keys (Web Push), bot set-up (Telegram), the risk
+ * withdrawing stops sending at once), the entry in the KVKK transfer register, and per channel: VAPID keys (Web Push), bot set-up (Telegram), the risk
  * acknowledgement + QR session (WhatsApp Web bridge), department targets (Teams / Slack). Below: the delivery log
  * (no addresses, no secrets). A channel sends only when its `missing` list is empty.
  */
@@ -11,6 +11,7 @@ import { ChevronDown, Plus, QrCode, RefreshCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog, Field, FieldRow, Loading, SelectField } from "@/components/admin/kit";
+import { TransferFields, transferBody, transferDraft, useTransferMissing } from "@/components/admin/transfer-fields";
 import { Alert } from "@/components/ui/alert";
 import { BusyButton } from "@/components/ui/busy-label";
 import { Button, IconButton } from "@/components/ui/button";
@@ -72,7 +73,7 @@ export function ChannelsAdmin() {
       <p className="type-callout text-label-2">{t("channels.admin.lead")}</p>
       {!q.data.public_url ? <Alert tone="warning" title={t("channels.admin.noPublicUrlTitle")}>{t("channels.admin.noPublicUrl")}</Alert> : null}
       {q.data.channels.map((c) => (
-        <ChannelCard key={c.kind} c={c} webhookUrl={q.data.telegram_webhook_url ?? null} open={!!open[c.kind]} onToggle={() => setOpen((p) => ({ ...p, [c.kind]: !p[c.kind] }))} />
+        <ChannelCard key={c.kind} c={c} mechanisms={q.data.kvkk_mechanisms} webhookUrl={q.data.telegram_webhook_url ?? null} open={!!open[c.kind]} onToggle={() => setOpen((p) => ({ ...p, [c.kind]: !p[c.kind] }))} />
       ))}
       <DeliveriesLog kinds={q.data.channels.map((c) => c.kind)} />
     </div>
@@ -80,12 +81,12 @@ export function ChannelsAdmin() {
 }
 
 function missingLabel(name: string, t: ReturnType<typeof useI18n>["t"]): string {
-  const known = ["enabled", "kvkk_signoff", "risk_ack", "bridge_session", "department_targets", "WHATSAPP_BRIDGE_URL", "provider"];
+  const known = ["enabled", "kvkk_signoff", "transfer", "risk_ack", "bridge_session", "department_targets", "WHATSAPP_BRIDGE_URL", "provider"];
   if (known.includes(name)) return t(`channels.admin.missing.${name}` as "channels.admin.missing.enabled");
   return t(`channels.admin.field.${name}` as "channels.admin.field.bot_token");
 }
 
-function ChannelCard({ c, webhookUrl, open, onToggle }: { c: ChannelConfig; webhookUrl: string | null; open: boolean; onToggle: () => void }) {
+function ChannelCard({ c, mechanisms, webhookUrl, open, onToggle }: { c: ChannelConfig; mechanisms: string[]; webhookUrl: string | null; open: boolean; onToggle: () => void }) {
   const { t, locale } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const put = useChannelMutation((body: ChannelConfigIn) => channels.put(c.kind, body), KEYS);
@@ -106,6 +107,9 @@ function ChannelCard({ c, webhookUrl, open, onToggle }: { c: ChannelConfig; webh
         </div>
         {c.enabled_requested && missing.length ? (
           <CardDescription data-testid={`channel-missing-${c.kind}`}>{t("channels.admin.missingList", { list: missing.map((m) => missingLabel(m, t)).join(", ") })}</CardDescription>
+        ) : null}
+        {c.sent_this_month !== undefined && (c.enabled || c.sent_this_month > 0) ? (
+          <CardDescription data-testid={`channel-sent-${c.kind}`}>{t("channels.admin.sentThisMonth", { n: c.sent_this_month })}</CardDescription>
         ) : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -131,13 +135,16 @@ function ChannelCard({ c, webhookUrl, open, onToggle }: { c: ChannelConfig; webh
                 />
               </FieldRow>
             )}
-            {/* sibling keys must differ: a shared key made React keep a stale copy of the form after a save (duplicate ids) */}
-            <CredentialsForm key={`credentials-${c.updated_at ?? "new"}`} c={c} onSave={save} pending={put.isPending} />
+            {/* sibling keys must differ: a shared key made React keep a stale copy of the form after a save (duplicate ids).
+                Each form starts over when its own stored part changed, not on every save of the channel: signing off threw
+                away what was already typed in the transfer entry below. */}
+            <CredentialsForm key={`credentials-${JSON.stringify([c.options, c.secrets])}`} c={c} onSave={save} pending={put.isPending} />
             {c.kind === "webpush" ? <VapidPanel c={c} /> : null}
             {c.kind === "telegram" ? <TelegramPanel c={c} webhookUrl={webhookUrl} /> : null}
             {c.kind === "whatsapp_web" ? <BridgePanel c={c} onAck={(v) => save({ risk_ack: v })} /> : null}
             {c.kind === "teams" || c.kind === "slack" ? <DepartmentTargets kind={c.kind} /> : null}
-            <SignoffPanel key={`signoff-${c.updated_at ?? "new"}`} c={c} onSave={save} pending={put.isPending} />
+            <SignoffPanel key={`signoff-${JSON.stringify(c.kvkk_signoff ?? null)}`} c={c} onSave={save} pending={put.isPending} />
+            {c.transfer ? <TransferPanel key={`transfer-${JSON.stringify(c.transfer)}`} c={c} mechanisms={mechanisms} onSave={save} pending={put.isPending} /> : null}
           </div>
         ) : null}
       </CardContent>
@@ -228,7 +235,7 @@ function SignoffPanel({ c, onSave, pending }: { c: ChannelConfig; onSave: (b: Ch
       </h3>
       {s?.signed ? (
         <>
-          <StatusDot tone="feasible">{t("channels.admin.kvkkSigned", { by: s.officer || s.by || "—", at: s.at ? fmt.dateTime(s.at) : "—" })}</StatusDot>
+          <StatusDot wrap tone="feasible">{t("channels.admin.kvkkSigned", { by: s.officer || s.by || "—", at: s.at ? fmt.dateTime(s.at) : "—" })}</StatusDot>
           {s.legal_basis ? <p className="type-footnote text-label-2">{t("channels.admin.kvkkBasis", { basis: s.legal_basis })}</p> : null}
           <Button type="button" size="sm" variant="ghost" className="self-start" onClick={() => setWithdraw(true)} data-testid={`kvkk-withdraw-${c.kind}`}>
             {t("channels.admin.kvkkWithdraw")}
@@ -259,6 +266,36 @@ function SignoffPanel({ c, onSave, pending }: { c: ChannelConfig; onSave: (b: Ch
         </form>
       )}
     </section>
+  );
+}
+
+/** The channel's entry in the transfer register: where the provider processes the data, on which basis, how long. */
+function TransferPanel({ c, mechanisms, onSave, pending }: { c: ChannelConfig; mechanisms: string[]; onSave: (b: ChannelConfigIn, ok?: string) => void; pending: boolean }) {
+  const { t } = useI18n();
+  const missingText = useTransferMissing();
+  const [draft, setDraft] = useState(() => transferDraft(c.transfer));
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-xl bg-fill-3 p-3 edge-hairline"
+      aria-labelledby={`transfer-${c.kind}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave({ transfer: transferBody(draft) });
+      }}
+      data-testid={`channel-transfer-${c.kind}`}
+    >
+      <h3 id={`transfer-${c.kind}`} className="type-headline text-label-1">
+        {t("aiAdmin.transfer.title")}
+      </h3>
+      <StatusDot wrap tone={c.transfer_missing.length ? "warning" : "feasible"}>{c.transfer_missing.length ? missingText(c.transfer_missing) : t("aiAdmin.transfer.ok")}</StatusDot>
+      <p className="type-footnote text-label-2">{t("channels.admin.transferLead")}</p>
+      <TransferFields id={`transfer-${c.kind}`} name={c.kind} draft={draft} onChange={setDraft} mechanisms={mechanisms} />
+      <div>
+        <BusyButton type="submit" size="sm" variant="outline" busy={pending} busyLabel={t("busy.saving")} data-testid={`channel-transfer-save-${c.kind}`}>
+          {t("crbs.common.save")}
+        </BusyButton>
+      </div>
+    </form>
   );
 }
 

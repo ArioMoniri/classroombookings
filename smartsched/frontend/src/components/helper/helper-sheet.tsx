@@ -25,10 +25,12 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { AiNotice } from "@/components/admin/ai/ai-kit";
 import { AiUsageBanner } from "@/components/admin/ai/my-ai-usage";
 import { Alert } from "@/components/ui/alert";
+import { landOnHref } from "@/components/common/hash-landing";
 import { PromptComposer } from "@/components/ui/beautifului/prompt-composer";
 import { Button, IconButton } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { trapTabKey } from "@/components/ui/focus-trap";
+import { useBackCloses } from "@/components/ui/use-back-closes";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import { useHelperActions, useHelperMemory } from "@/lib/api/helper";
 import { usePermissions } from "@/lib/api/shell-extra";
@@ -52,9 +54,10 @@ import { useHelperRunner } from "./use-helper-runner";
 
 export const DESKTOP_SHEET = "(min-width: 1024px)";
 
-/** Where the focus goes when the sheet closes: the opener if it is still on the page, else the page's h1 / main. */
+/** Where the focus goes when the sheet closes: the opener if it is still on the page, else the page's h1 / main.
+ *  Ctrl+J with nothing focused has `<body>` as its opener: that is no place to return to. */
 export function returnFocus(opener: HTMLElement | null) {
-  const target = opener && opener.isConnected ? opener : (document.querySelector<HTMLElement>("main h1") ?? document.getElementById("main"));
+  const target = opener && opener.isConnected && opener !== document.body ? opener : (document.querySelector<HTMLElement>("main h1") ?? document.getElementById("main"));
   if (target && target.tabIndex < 0 && !target.matches("a[href],button,input,select,textarea")) target.setAttribute("tabindex", "-1");
   target?.focus();
 }
@@ -80,6 +83,7 @@ function useCardHostValue(desktop: boolean): CardHost {
       go: (href) => {
         if (!desktop) useHelperStore.getState().closeSheet();
         router.push(href);
+        landOnHref(href);
       },
       showMe: (featureId) => {
         const st = useHelperStore.getState();
@@ -217,6 +221,8 @@ function SheetBody({ titleId, desktop, onClose }: { titleId: string; desktop: bo
 
   return (
     <CardHostContext.Provider value={host}>
+      {/* #272: a file dropped anywhere on the sheet is taken: on the title, an example, the log or the field */}
+      <SheetDropZone onFiles={attach}>
       {/* HB-23d DS-08: at 200 % text the row wraps instead of pushing ✕ / ⋯ off the sheet */}
       <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 px-2 py-1 edge-hairline-b [&>:not(h2)]:relative [&>:not(h2)]:z-20 [&>button]:shrink-0">
         {!desktop ? <IconButton label={t("helper.close")} onClick={onClose} data-testid="helper-close" className="size-11"><X aria-hidden /></IconButton> : null}
@@ -239,6 +245,7 @@ function SheetBody({ titleId, desktop, onClose }: { titleId: string; desktop: bo
               onClick={() => {
                 if (!desktop) onClose();
                 router.push("/profile#helper");
+                landOnHref("/profile#helper");
               }}
             >
               {t("helper.memory.title")}
@@ -270,9 +277,9 @@ function SheetBody({ titleId, desktop, onClose }: { titleId: string; desktop: bo
         </div>
       ) : null}
       {starterPicker.input}
-      <SheetDropZone onFiles={attach} className="min-h-[min(20rem,55dvh)]">
+      <div className="flex min-h-[min(20rem,55dvh)] flex-1 flex-col">
         <Log busy={turn.busy} desktop={desktop} />
-      </SheetDropZone>
+      </div>
       <footer className="flex shrink-0 flex-col gap-2 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] edge-hairline-t">
         {turn.error ? (
           <Alert
@@ -321,8 +328,9 @@ function SheetBody({ titleId, desktop, onClose }: { titleId: string; desktop: bo
             />
           </div>
         ) : null}
-        {mode.ai ? <AiNotice /> : null}
+        {mode.ai ? <AiNotice feature="helper" /> : null}
       </footer>
+      </SheetDropZone>
     </CardHostContext.Provider>
   );
 }
@@ -379,6 +387,9 @@ export function HelperSheet() {
     if (lastPath.current !== pathname && !desktop && useHelperStore.getState().open) useHelperStore.getState().closeSheet();
     lastPath.current = pathname;
   }, [pathname, desktop]);
+
+  // the full-screen sheet of a phone covers the page: Back closes it. The desktop panel stands next to the page.
+  useBackCloses(open && !desktop, () => close());
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape" && !e.defaultPrevented) {

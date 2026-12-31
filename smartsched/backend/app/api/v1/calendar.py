@@ -11,6 +11,7 @@ Saved views: ``GET/POST /views``, ``PUT/DELETE /views/{id}``.
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
@@ -38,10 +39,11 @@ from app.schemas.calendar import (
     SavedViewUpdate,
 )
 from app.services import calendar_views as cv
-from app.services import move_guard, publish_guard, run_copy
+from app.services import class_history, move_guard, publish_guard, run_copy
 from app.services.bookings_perms import load_access
+from app.services.calendar import date_for
 from app.services.events import Item
-from app.services.planning_audit import assignment_snapshot, record_assignments, snapshot_from_undo
+from app.services.planning_audit import assignment_snapshot, forced_suffix, record_assignments, snapshot_from_undo
 
 log = logging.getLogger(__name__)
 
@@ -127,12 +129,15 @@ async def run_free_rooms(
     min_capacity: int = 0,
     tags: str | None = None,
     exclude_assignment_id: int | None = None,
+    together: bool = False,
 ) -> FreeRoomsOut:
     """Every room for one slot: free (best fit first), too small, busy (with whom), blocked. Pass
-    ``exclude_assignment_id`` to ignore the class being moved (its whole weekly series)."""
+    ``exclude_assignment_id`` to ignore the class being moved (its whole weekly series), and ``together`` to ignore
+    and seat the other groups of its joint lecture too."""
     run = await _run(db, run_id)
     ctx = await cv.load_run_context(db, run)
     exclude: set[int] = set()
+    base = None
     meeting = None
     size = min_capacity
     week_list = _week_list(weeks)
@@ -142,7 +147,10 @@ async def run_free_rooms(
             raise HTTPException(404, "assignment not found")
         exclude = {a.id for a in cv.weekly_series(ctx, base)}
         meeting = ctx.meeting_of(base)
-        size = size or ctx.size_of(base)
+        partners, _groups = cv.with_joint_partners(ctx, [MoveItemIn(aid=base.id, together=together)])
+        mates = [a for a in ctx.rows if a.id in {p.aid for p in partners[1:]}]
+        exclude |= {a.id for o in mates for a in cv.weekly_series(ctx, o)}
+        size = size or sum(ctx.size_of(a) for a in [base, *mates])
         week_list = week_list or sorted({w for a in cv.weekly_series(ctx, base) for w in ctx.weeks_of(a)})
     return cv.free_rooms(
         ctx,
@@ -154,6 +162,7 @@ async def run_free_rooms(
         exclude=exclude,
         meeting=meeting,
         tags=[t for t in (tags or "").split(",") if t],
+        base=base,
     )
 
 
@@ -210,17 +219,22 @@ async def term_class_detail(
     term_id: int,
     class_id: int,
     db: DB,
-    _: Viewer,
+    user: Viewer,
     kind: Literal["meetings", "exams"] = "meetings",
     run_id: int | None = None,
+    assignment_id: int | None = None,
 ) -> ClassDetailOut:
-    """Inspector payload: the row, the raw Excel row (original Turkish headers), checks and placements per run."""
+    """Inspector payload: the row, the raw Excel row (original Turkish headers), checks, placements per run and, for
+    planners, who changed what with what undoes it."""
     term = await _term(db, term_id)
     run = await _run(db, run_id) if run_id else None
     try:
-        return await cv.class_detail(db, term, class_id, kind=kind, run=run)
+        out = await cv.class_detail(db, term, class_id, kind=kind, run=run, assignment_id=assignment_id)
     except cv.CalendarError as exc:
         raise _http(exc) from exc
+    if "planning.edit" in (await load_access(db, user)).perms:
+        out.edits = await class_history.class_edits(db, class_id, kind=kind, run=run)
+    return out
 
 
 # ------------------------------------------------------------------ moves
@@ -250,6 +264,7 @@ async def _bulk(db: DB, user: object, run: ScheduleRun, body: BulkMoveIn) -> Bul
                 p.target_sp,
                 p.target_ep,
                 tuple(p.target_rooms),
+                partial(date_for, ctx.term, day=p.target_day, weeks=ctx.weeks),
             )
             for p in plans
         ],
@@ -257,6 +272,7 @@ async def _bulk(db: DB, user: object, run: ScheduleRun, body: BulkMoveIn) -> Bul
     )
     for p in plans:
         p.hard = [*p.hard, *verdict.for_base(p.base.id)]
+        p.soft = move_guard.without_repeats(p.soft, p.hard)
     bad = [p for p in plans if p.hard]
     if body.force and bad and not body.dry_run and not publish_guard.valid_reason(body.reason):
         rules = sorted({i.code for p in bad for i in p.hard})
@@ -295,10 +311,10 @@ async def _bulk(db: DB, user: object, run: ScheduleRun, body: BulkMoveIn) -> Bul
     # review D5: one audit row per changed / split-off assignment; a forced move names the conflicts it overrode
     snap_before = {sn.id: snapshot_from_undo(sn) for sn in undo.snapshots}
     forced = [p for p in to_apply if p.hard]
+    # flow-loop #56: the suffix follows the request language (``lang``, Turkish by default), the person's words stay
     reason = (
-        f"{(body.reason or '').strip()} (forced despite {len(forced)} conflict(s): "
-        + "; ".join(ctx.label_of(p.base) for p in forced[:5])
-        + ")"
+        f"{(body.reason or '').strip()} "
+        f"({forced_suffix(len(forced), '; '.join(ctx.label_of(p.base) for p in forced[:5]), body.lang)})"
         if forced
         else None
     )
@@ -356,7 +372,8 @@ async def bulk_move(run_id: int, body: BulkMoveIn, db: DB, user: Planner) -> Bul
     """Move one or many classes. ``scope``: ``all`` weeks of the weekly series, one ``week``, or ``from`` a week
     on (the series is split; earlier weeks stay). ``atomic`` (default): nothing is applied if any move has a
     hard conflict. ``dry_run``: validate only. Moved rows become ``MANUAL`` and locked. ``undo`` restores the
-    exact previous state through ``POST …/assignments/restore``."""
+    exact previous state through ``POST …/assignments/restore``. ``together`` on a move takes the other groups of
+    the same joint lecture along (same rooms, one undo token)."""
     return await _bulk(db, user, await _run(db, run_id), body)
 
 

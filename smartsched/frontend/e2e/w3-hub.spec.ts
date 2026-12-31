@@ -132,6 +132,8 @@ test("1. admin desktop 1440: navigation, areas, keyboard tabs, guided Zapier set
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await page.goto("/dashboard");
+  // ia-simplify §3.1: Entegrasyonlar is a child of the Kurulum hub; the chevron opens it without leaving the page
+  await page.getByTestId("nav-toggle-setup").click();
   await page.getByRole("link", { name: "Entegrasyonlar" }).first().click();
   await expect(page).toHaveURL(/\/admin\/integrations$/);
   await expect(page.getByRole("heading", { name: "Entegrasyonlar", level: 1 })).toBeVisible();
@@ -186,7 +188,7 @@ test("1. admin desktop 1440: navigation, areas, keyboard tabs, guided Zapier set
   await sw.click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Zapier kapatılsın mı?");
-  await dialog.getByRole("button", { name: "Kapat" }).first().click();
+  await dialog.getByRole("button", { name: "Bağlantıyı kapat" }).click();
   expect((await put).postDataJSON()).toEqual({ active: false });
   await expect(zap.getByTestId("connector-status")).toHaveText("Kapalı");
   await expect(zap.getByTestId("connector-primary")).toBeFocused();

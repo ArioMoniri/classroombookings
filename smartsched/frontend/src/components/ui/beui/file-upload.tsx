@@ -348,7 +348,7 @@ function FileUploadRow({
                   onClick={() => onRetry(item)}
                   aria-label={labels?.retry?.(item.name) ?? `Retry ${item.name}`}
                   className={cn(
-                    "grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground active:scale-95",
+                    "grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-[background-color,color,scale] duration-150 hover:bg-muted hover:text-foreground active:scale-95",
                     classNames?.action,
                   )}
                 >
@@ -360,7 +360,7 @@ function FileUploadRow({
                 onClick={() => onRemove(item)}
                 aria-label={labels?.remove?.(item.name) ?? `Remove ${item.name}`}
                 className={cn(
-                  "grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground active:scale-95",
+                  "grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-[background-color,color,scale] duration-150 hover:bg-muted hover:text-foreground active:scale-95",
                   classNames?.action,
                 )}
               >
@@ -547,7 +547,7 @@ export function FileUpload({
         }}
         className={cn(
           "group relative flex w-full overflow-hidden rounded-3xl border border-dashed border-border bg-background",
-          "transition-[border-color,transform] duration-200 active:scale-[0.99]",
+          "transition-[border-color,scale] duration-200 active:scale-[0.99]",
           "hover:border-foreground/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus)",
           "data-[dragging=true]:border-foreground",
           "disabled:pointer-events-none disabled:opacity-55",

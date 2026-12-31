@@ -26,7 +26,7 @@ type T = ReturnType<typeof useI18n>["t"];
 export function backendText(e: unknown, locale: string): string {
   const w = wave1Error(e);
   if (locale === "tr" && w.messageTr) return w.messageTr;
-  if (typeof w.data.message_en === "string") return w.data.message_en;
+  if (locale !== "tr" && typeof w.data.message_en === "string") return w.data.message_en;
   const text = errorText(w, locale);
   // a response that failed its schema carries zod issues, not FastAPI `{msg}` items: never show "[object Object]"
   return text.includes("[object Object]") && e instanceof Error ? e.message : text;
@@ -125,7 +125,9 @@ export function WhatStep({ choices, onPick, notLinked, contactEmail }: { choices
               ? t("calendarExport.what.my_classes", { n: c.hours })
               : t("calendarExport.what.my_classesPlain")
             : c.kind === "department_classes"
-              ? t("calendarExport.what.department_classes", { department: c.departmentName ?? "" })
+              ? c.departmentName
+                ? t("calendarExport.what.department_classes", { department: c.departmentName })
+                : t("calendarExport.what.department_classesPlain")
               : c.kind === "my_duties"
                 ? t("calendarExport.what.my_duties")
                 : t("calendarExport.what.my_bookings");
@@ -283,7 +285,9 @@ export function ApproveStep({
         ))}
       </ul>
       <p className="type-footnote text-label-2" data-testid="cal-never">
-        {choice.kind === "my_duties"
+        {choice.kind === "my_bookings"
+          ? t("calendarExport.approve.noteSent") // a booking's note is the event's title and description (#248)
+          : choice.kind === "my_duties"
           ? t("calendarExport.approve.neverDuties")
           : fields.includes("co_instructors")
             ? t("calendarExport.approve.neverWithCo")
@@ -297,7 +301,12 @@ export function ApproveStep({
             <p className="type-callout text-label-2 tnum">{[sample.where, sample.when].filter(Boolean).join(" — ")}</p>
           </>
         ) : (
-          <p className="type-callout text-label-2">{t("calendarExport.approve.sampleNone")}</p>
+          // round 16: a one-off file gets nothing "once published", and it does hold the events already over
+          <p className="type-callout text-label-2">
+            {choice.past
+              ? t(channel.kind === "file" ? "calendarExport.approve.onlyPastFile" : "calendarExport.approve.onlyPast", { n: choice.past })
+              : t(channel.kind === "file" && choice.past === 0 ? "calendarExport.approve.fileEmpty" : "calendarExport.approve.sampleNone")}
+          </p>
         )}
       </figure>
       {channel.kind === "file" ? <p className="type-footnote text-status-warning-fg">{t("calendarExport.approve.fileNote")}</p> : null}
@@ -377,8 +386,11 @@ export function LinkResult({ urls, name, testId = "cal-link" }: { urls: { https:
   const { t } = useI18n();
   const id = useId();
   const l = subscribeLinks(urls, name);
+  // without a panel address the link has no host: no calendar can open it, so no button offers that (FL-R20-ACA-001)
+  const reachable = /^https?:\/\//i.test(l.https);
   return (
     <div className="grid gap-3" data-testid={testId}>
+      {reachable ? (
       <div className="grid gap-2 sm:grid-cols-3">
         <Button variant="secondary" className="min-h-11" nativeButton={false} render={<a href={l.webcal} data-testid={`${testId}-apple`} />}>
           <CalendarPlus aria-hidden />
@@ -393,11 +405,11 @@ export function LinkResult({ urls, name, testId = "cal-link" }: { urls: { https:
           {t("calendarExport.done.outlook")}
         </Button>
       </div>
-      {!/^https?:\/\//i.test(l.https) ? (
+      ) : (
         <p className="rounded-xl bg-status-warning px-3 py-2 type-footnote text-status-warning-fg" data-testid={`${testId}-no-url`}>
           {t("calendarExport.done.noPublicUrl")}
         </p>
-      ) : null}
+      )}
       <CopyButton value={l.https} testId={`${testId}-copy`} />
       <p className="rounded-xl bg-status-warning px-3 py-2 type-footnote text-status-warning-fg" data-testid={`${testId}-note`}>
         {t("calendarExport.done.linkNote")}

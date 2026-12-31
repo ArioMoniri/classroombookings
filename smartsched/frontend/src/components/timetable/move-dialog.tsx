@@ -16,23 +16,69 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { calendarApi, useFreeRooms, type FreeRoom, type MoveScope } from "@/lib/api/calendar";
 import { useI18n } from "@/lib/i18n/provider";
+import { ordinalWeek, withSuffix } from "@/lib/i18n/turkish";
 import { PERIODS, PERIODS_PER_DAY, dayName, formatDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { FloatingPanel } from "./floating-panel";
-import { checkMove, whenText, type CheckIssue } from "./model/check";
+import { EXAM_TIME, checkMove, holidayIssue, jointPartners, keptRooms, whenText, type CheckIssue } from "./model/check";
 import { dateOf } from "./model/dates";
-import { maskOf, roomCap, weeksOfMask, type CalEvent, type CalendarModel } from "./model/index-model";
+import { maskOf, roomCap, seriesMask, weeksOfMask, type CalEvent, type CalendarModel } from "./model/index-model";
 import { BareButton } from "@/components/shell/bare-button";
 
 export interface ScopeValue {
   scope: MoveScope;
   week: number;
+  /** leave the other groups of the joint lecture where they are (default: they move along) */
+  alone?: boolean;
+}
+
+/**
+ * The row that holds the moved weeks after a move of one week (or from a week on), which splits the class; null when the
+ * row itself moved (FL-R19-ACA-002: the panel stayed on the row that kept the old room and the other weeks).
+ */
+export function movedRow<R extends Pick<CalEvent["a"], "id" | "mr" | "ex" | "day" | "sp" | "rooms" | "weeks">>(rows: readonly R[], ev: Pick<CalEvent, "a">, target: { room: number; day: number; sp: number }, scope: Pick<ScopeValue, "scope" | "week">): R | null {
+  const same = (r: R) => r.id !== ev.a.id && r.mr === ev.a.mr && r.ex === ev.a.ex && r.day === target.day && r.sp === target.sp && r.rooms.includes(target.room);
+  return rows.find((r) => same(r) && (scope.scope === "all" || r.weeks.includes(scope.week))) ?? null;
+}
+
+/**
+ * Where a move goes, for its toast, its undo entry and the drop's popover: the rooms the class ends up in, the new day
+ * and time when they change (FL-R19-ADM-002: a move to Saturday said only "ADS 253 → A 109 taşındı") and the weeks the
+ * move touched (round-3 #67: "D 105, 3. hafta", "D 105, 3. haftadan itibaren"); desktop and phone say the same.
+ */
+export function moveTargetText(model: Pick<CalendarModel, "roomById">, ev: Pick<CalEvent, "a" | "day" | "sp" | "ep">, target: { room: number; day: number; sp: number; ep: number }, scope: ScopeValue, t: ReturnType<typeof useI18n>["t"], locale: string): string {
+  const name = roomNames(model, keptRooms(ev.a, target.room));
+  const when = target.day !== ev.day || target.sp !== ev.sp || target.ep !== ev.ep ? whenText(target.day, target.sp, target.ep)[locale === "tr" ? "tr" : "en"] : "";
+  const weeks = scope.scope === "week" ? ordinalWeek(scope.week, locale === "tr" ? "tr" : "en") : scope.scope === "from" ? t("calendar.move.fromWeekOn", { n: scope.week }) : "";
+  return [name, when, weeks].filter(Boolean).join(", ");
+}
+
+/** "A 101 + A 102": every room a class is held in. */
+export function roomNames(model: Pick<CalendarModel, "roomById">, ids: readonly number[]): string {
+  return ids.map((id) => model.roomById.get(id)?.name).filter(Boolean).join(" + ");
+}
+
+/**
+ * The weeks a move can span: the whole weekly series, as the server groups it (round-3 #67: a board import keeps one
+ * row per week, so the chip's own mask hid the radios and "Taşı" moved every week).
+ */
+export function scopeWeeks(model: Pick<CalendarModel, "byRoomDay">, ev: CalEvent): number[] {
+  return weeksOfMask(seriesMask(model, ev));
+}
+
+/** The scope a dialog opens on: a one-week row of a longer series moves only the week on screen (the planner
+ * clicked that week's row); a row that itself spans the weeks keeps "Tüm haftalar" (F-10 S02). */
+export function initialScope(model: Pick<CalendarModel, "byRoomDay">, ev: CalEvent, week: number): ScopeValue {
+  const own = weeksOfMask(ev.mask);
+  const series = scopeWeeks(model, ev);
+  const w = series.includes(week) ? week : own[0] ?? series[0] ?? week;
+  return { scope: own.length === 1 && series.length > 1 ? "week" : "all", week: w };
 }
 
 export function ScopeRadio({ model, ev, value, onChange, day }: { model: CalendarModel; ev: CalEvent; value: ScopeValue; onChange: (v: ScopeValue) => void; day: number }) {
   const { t, locale } = useI18n();
   const name = useId();
-  const weeks = weeksOfMask(ev.mask);
+  const weeks = scopeWeeks(model, ev);
   const label = (w: number) => {
     const d = dateOf(model.index.weeks, w, day);
     return d ? formatDate(d, locale, { day: "numeric", month: "long" }) : `${w}`;
@@ -58,10 +104,10 @@ export function ScopeRadio({ model, ev, value, onChange, day }: { model: Calenda
         null,
       )}
       {value.scope !== "all" ? (
-        // "Başlangıç haftası": the week the "only" / "from" scope starts at, whatever week is on screen (round-1 R1-M-31);
+        // "Hafta" for one week, "Başlangıç haftası" for "from … on": the week the scope means, whatever week is on screen (round-1 R1-M-31);
         // a design-system select: 16 px text and 44 px on phones (MOBILE.md M-02 / M-03)
         <label className="mt-1 flex flex-col gap-1 type-footnote text-label-2">
-          {t("calendar.move.fromWeek")}
+          {t(value.scope === "week" ? "calendar.move.onlyWeek" : "calendar.move.fromWeek")}
           <NativeSelect size="sm" className="pointer-coarse:[--control-h-sm:var(--control-h-md)]" selectClassName="type-footnote text-label-1" value={value.week} onChange={(e) => onChange({ ...value, week: Number(e.target.value) })} data-testid="move-from-week">
             {weeks.map((w) => (
               <option key={w} value={w}>
@@ -75,9 +121,24 @@ export function ScopeRadio({ model, ev, value, onChange, day }: { model: Calenda
   );
 }
 
-function scopeMask(ev: CalEvent, s: ScopeValue): number {
-  if (s.scope === "all") return ev.mask;
-  const ws = weeksOfMask(ev.mask).filter((w) => (s.scope === "week" ? w === s.week : w >= s.week));
+/** A joint lecture (one lesson listed once per programme) moves as one; the planner may leave the others behind. */
+export function JointToggle({ model, ev, value, onChange }: { model: CalendarModel; ev: CalEvent; value: ScopeValue; onChange: (v: ScopeValue) => void }) {
+  const { t } = useI18n();
+  const partners = jointPartners(model, ev);
+  if (!partners.length) return null;
+  const names = partners.map((p) => (p.a.prog ? `${p.a.label} (${p.a.prog})` : p.a.label)).join(", ");
+  return (
+    <label className="flex items-start gap-2 type-callout pointer-coarse:min-h-11" data-testid="move-together">
+      <input type="checkbox" className="mt-0.5 accent-(--accent)" checked={!value.alone} onChange={(e) => onChange({ ...value, alone: !e.target.checked })} />
+      <span className="min-w-0 flex-1">{t("calendar.move.together", { names })}</span>
+    </label>
+  );
+}
+
+function scopeMask(model: Pick<CalendarModel, "byRoomDay">, ev: CalEvent, s: ScopeValue): number {
+  const all = seriesMask(model, ev);
+  if (s.scope === "all") return all;
+  const ws = weeksOfMask(all).filter((w) => (s.scope === "week" ? w === s.week : w >= s.week));
   return maskOf(ws);
 }
 
@@ -90,7 +151,7 @@ export function capacityIssue(size: number | null | undefined, room: FreeRoom | 
     code: "capacity",
     severity: "hard",
     text: {
-      tr: `${size} öğrenci ${room.capacity} kişilik ${room.code}'e sığmaz`.replace(`${room.code}'e`, `${room.code}${/[aıou]\s*$/i.test(room.code) ? "'a" : "'e"}`),
+      tr: `${size} öğrenci ${room.capacity} kişilik ${withSuffix(room.code, "dat")} sığmaz`,
       en: `${size} students do not fit ${room.code} (${room.capacity} seats)`,
     },
   };
@@ -132,9 +193,13 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
   const [room, setRoom] = useState<number>(ev?.room ?? 0);
   const [day, setDay] = useState<number>(ev?.day ?? 1);
   const [sp, setSp] = useState<number>(ev?.sp ?? 1);
-  const [scope, setScope] = useState<ScopeValue>({ scope: "all", week });
+  /** periods the class runs: the way to lengthen or shorten it without dragging its edge (WCAG 2.5.7) */
+  const [length, setLength] = useState<number>(ev ? ev.ep - ev.sp + 1 : 1);
+  const [scope, setScope] = useState<ScopeValue>(() => (ev ? initialScope(model, ev, week) : { scope: "all", week }));
   const [busy, setBusy] = useState(false);
-  const [server, setServer] = useState<{ ok: boolean; hard: CheckIssue[]; soft: CheckIssue[] } | null>(null);
+  /** the dry run's answer and the target it is about: an answer for the previous target is no answer ("Sunucu kontrolü:
+   * uygun" stood there for the next choice until its own reply came, and the server then refused the move, #396) */
+  const [reply, setReply] = useState<{ key: string; result: { ok: boolean; hard: CheckIssue[]; soft: CheckIssue[] } | null } | null>(null);
   const [forceReason, setForceReason] = useState("");
   const reasonId = useId();
   const evKey = ev?.key;
@@ -146,36 +211,39 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
     setRoom(initialTarget?.room ?? ev.room);
     setDay(initialTarget?.day ?? ev.day);
     setSp(initialTarget?.sp ?? ev.sp);
+    setLength(ev.ep - ev.sp + 1);
     setForceReason("");
-    setScope({ scope: "all", week: weeksOfMask(ev.mask).includes(week) ? week : weeksOfMask(ev.mask)[0] ?? week });
-    setServer(null);
+    setScope(initialScope(model, ev, week));
+    setReply(null);
     /* eslint-enable react-hooks/set-state-in-effect */
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- tKey stands for initialTarget
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tKey stands for initialTarget; the model only changes with ev
   }, [evKey, ev, week, tKey]);
-  const span = ev ? ev.ep - ev.sp : 0;
+  const span = length - 1;
   const ep = Math.min(PERIODS_PER_DAY, sp + span);
-  const mask = ev ? scopeMask(ev, scope) : 0;
+  const mask = ev ? scopeMask(model, ev, scope) : 0;
   const weeks = weeksOfMask(mask);
-  const finder = useFreeRooms(open && ev ? model.index.run.id : null, ev ? { day, start_period: sp, end_period: ep, weeks, exclude_assignment_id: ev.a.id } : null);
-  const check = useMemo(() => (ev ? checkMove(model, ev, { room, day, sp, ep, mask }) : null), [ev, model, room, day, sp, ep, mask]);
+  const finder = useFreeRooms(open && ev ? model.index.run.id : null, ev ? { day, start_period: sp, end_period: ep, weeks, exclude_assignment_id: ev.a.id, together: !scope.alone && !!ev.a.joint?.length } : null);
+  const check = useMemo(() => (ev ? checkMove(model, ev, { room, day, sp, ep, mask }, undefined, scope.alone) : null), [ev, model, room, day, sp, ep, mask, scope.alone]);
 
   // server-confirmed dry run (debounced) so the dialog shows the same reasons the commit will
   const reqId = useRef(0);
+  const checkKey = `${ev?.a.id}:${day}:${sp}:${ep}:${room}:${scope.scope}:${scope.scope === "all" ? "" : scope.week}:${!!scope.alone}`;
   useEffect(() => {
     if (!open || !ev) return;
     const id = ++reqId.current;
     const h = setTimeout(() => {
       calendarApi
-        .movePreview(model.index.run.id, ev.a.id, { day, start_period: sp, end_period: ep, room_ids: [room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week })
+        .movePreview(model.index.run.id, ev.a.id, { day, start_period: sp, end_period: ep, room_ids: [room], keep_rooms: true, scope: scope.scope, week: scope.scope === "all" ? null : scope.week, together: !scope.alone })
         .then((r) => {
           if (id !== reqId.current) return;
-          const it = r.items[0];
-          setServer(it ? { ok: it.ok, hard: it.hard, soft: it.soft } : null);
+          // the groups of a joint lecture are one move: every reason once
+          const once = (list: CheckIssue[]) => [...new Map(list.map((x) => [x.text.en, x])).values()];
+          setReply({ key: checkKey, result: r.items.length ? { ok: r.items.every((i) => i.ok), hard: once(r.items.flatMap((i) => i.hard)), soft: once(r.items.flatMap((i) => i.soft)) } : null });
         })
-        .catch(() => id === reqId.current && setServer(null));
+        .catch(() => id === reqId.current && setReply({ key: checkKey, result: null }));
     }, 250);
     return () => clearTimeout(h);
-  }, [open, ev, model.index.run.id, day, sp, ep, room, scope]);
+  }, [open, ev, model.index.run.id, day, sp, ep, room, scope, checkKey]);
 
   if (!ev) return null;
   const groups: { key: string; label: string; rooms: FreeRoom[] }[] = [
@@ -188,13 +256,23 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
     const g = r.status === "free" ? groups[0] : r.status === "too_small" ? groups[1] : r.status === "busy" ? groups[2] : groups[3];
     g.rooms.push(r);
   }
-  const base = server ?? check;
+  const answered = reply?.key === checkKey;
+  const server = answered ? reply.result : null;
   const target = finder.data?.rooms.find((r) => r.room_id === room);
-  const tooSmall = capacityIssue(ev.a.size, target, model.exam);
-  const shown = base && tooSmall && !base.hard.some((h) => h.code === "capacity" || h.code === "seats") ? { ...base, ok: false, hard: [...base.hard, tooSmall] } : base;
+  const size = scope.alone ? ev.a.size : (finder.data?.size ?? ev.a.size);
+  // the class keeps every room it has when one of them is chosen; another room takes the whole class
+  const own = (id: number) => ev.a.rooms.includes(id);
+  const leaves = ev.a.rooms.length > 1 && !own(room);
+  // without the server's answer the finder's seats decide, in one sentence: the live check's own note on the seats goes
+  // (FL-R18-ADM-003: the same fact stood there twice)
+  const tooSmall = server || own(room) ? null : capacityIssue(size, target, model.exam);
+  const shown = server ?? (check && tooSmall ? { ...check, ok: false, hard: [...check.hard, tooSmall], soft: check.soft.filter((s) => s.code !== "capacity") } : check);
+  const changed = !own(room) || day !== ev.day || sp !== ev.sp || ep !== ev.ep;
+  const checking = changed && !answered;
   const ok = !!shown && shown.hard.length === 0;
-  const changed = room !== ev.room || day !== ev.day || sp !== ev.sp;
-  const fromRoom = model.roomById.get(ev.room)?.name ?? "";
+  const fromRoom = roomNames(model, ev.a.rooms);
+  // the hour of an exam is the university's: its own words, for the administrator and for the planner
+  const examTime = !!shown?.hard.some((h) => h.code === EXAM_TIME);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -230,7 +308,7 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
                         >
                           <span className="w-14 shrink-0 font-semibold">{r.code}</span>
                           <span className="w-16 shrink-0 type-footnote text-label-2 tabular-nums">{t(model.exam ? "calendar.move.examSeats" : "calendar.move.seats", { n: r.capacity })}</span>
-                          <span className="min-w-0 flex-1 truncate type-footnote text-label-2">{r.room_id === ev.room ? t("calendar.move.current") : r.status === "free" && r.fit ? t("calendar.move.fit", { p: Math.round(r.fit * 100) }) : (r.reason?.[lang] ?? "")}</span>
+                          <span className="min-w-0 flex-1 truncate type-footnote text-label-2">{own(r.room_id) ? t("calendar.move.current") : r.status === "free" && r.fit ? t("calendar.move.fit", { p: Math.round(r.fit * 100) }) : (r.reason?.[lang] ?? "")}</span>
                           {room === r.room_id ? <Check className="size-3.5 shrink-0 text-tint-text" aria-hidden /> : null}
                         </BareButton>
                       ))}
@@ -256,24 +334,35 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
                 ))}
               </NativeSelect>
             </label>
+            <label className="flex flex-col gap-1 type-footnote font-semibold text-label-2">
+              {t("calendar.move.length")}
+              <NativeSelect size="sm" className="pointer-coarse:[--control-h-sm:var(--control-h-md)]" selectClassName="type-callout font-normal text-label-1" value={length} onChange={(e) => setLength(Number(e.target.value))} data-testid="move-length">
+                {Array.from({ length: Math.max(1, PERIODS_PER_DAY - sp + 1) }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>{t("calendar.move.periods", { n })}</option>
+                ))}
+              </NativeSelect>
+            </label>
             <ScopeRadio model={model} ev={ev} value={scope} onChange={setScope} day={day} />
+            <JointToggle model={model} ev={ev} value={scope} onChange={setScope} />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
           {shown ? <Issues hard={shown.hard} soft={shown.soft} lang={lang} /> : null}
           {server && server.ok && ok ? <p className="type-footnote text-status-feasible-fg" data-testid="move-server-ok">✓ {t("calendar.move.serverOk")}</p> : null}
+          {checking ? <p className="flex items-center gap-1.5 type-footnote text-label-2" role="status" data-testid="move-checking"><BusyGlyph className="size-3.5" />{t("calendar.move.checking")}</p> : null}
+          {leaves ? <p className="type-footnote text-label-2" data-testid="move-leaves-rooms">{t("calendar.move.leavesRooms", { rooms: fromRoom, room: model.roomById.get(room)?.name ?? "" })}</p> : null}
           {scope.scope === "from" && ok ? <p className="type-footnote text-label-2">{t("calendar.move.split", { room: fromRoom })}</p> : null}
         </div>
         {shown && shown.hard.length && changed ? (
           canForce ? (
             // an administrator may move despite the listed breaks, only with a written reason (listed in the run report)
             <div className="grid gap-1.5 rounded-xl bg-status-warning px-3 py-2" data-testid="move-force-panel">
-              <p className="type-callout font-medium text-status-warning-fg">{t("calendar.move.forceTitle")}</p>
+              <p className="type-callout font-medium text-status-warning-fg">{t(examTime ? "calendar.move.forceExamTitle" : "calendar.move.forceTitle")}</p>
               <label htmlFor={reasonId} className="type-footnote font-semibold text-label-1">{t("calendar.move.forceReason")}</label>
-              <Textarea id={reasonId} rows={2} value={forceReason} onChange={(e) => setForceReason(e.target.value)} placeholder={t("calendar.move.forcePlaceholder")} data-testid="move-force-reason" />
+              <Textarea id={reasonId} rows={2} value={forceReason} onChange={(e) => setForceReason(e.target.value)} placeholder={t(examTime ? "calendar.move.forceExamPlaceholder" : "calendar.move.forcePlaceholder")} data-testid="move-force-reason" />
             </div>
           ) : (
-            <p className="type-footnote text-label-2" data-testid="move-force-admin-only">{t("calendar.move.forceAdmin")}</p>
+            <p className="type-footnote text-label-2" data-testid="move-force-admin-only">{t(examTime ? "calendar.move.forceExamAdmin" : "calendar.move.forceAdmin")}</p>
           )
         ) : null}
         <DialogFooter>
@@ -290,12 +379,12 @@ export function MoveDialog({ model, ev, week, open, onOpenChange, onConfirm, can
                 if (done) onOpenChange(false);
               }}
             >
-              {busy ? t("calendar.move.moving") : t("calendar.move.force")}
+              {busy ? t("calendar.move.moving") : t(examTime ? "calendar.move.forceExam" : "calendar.move.force")}
             </Button>
           ) : null}
           <Button
             data-testid="move-confirm"
-            disabled={!ok || busy || !changed}
+            disabled={!ok || busy || !changed || checking}
             onClick={async () => {
               setBusy(true);
               const done = await onConfirm({ room, day, sp, ep }, scope);
@@ -325,46 +414,54 @@ export function MovePopover({ model, pending, week, onSave, onCancel }: { model:
   const { t, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const id = useId();
-  const [scope, setScope] = useState<ScopeValue>({ scope: "all", week });
+  const [scope, setScope] = useState<ScopeValue>(() => (pending ? initialScope(model, pending.ev, week) : { scope: "all", week }));
   const [touched, setTouched] = useState(false);
   const pkey = pending?.ev.key;
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
-    setScope({ scope: "all", week });
+    setScope(pending ? initialScope(model, pending.ev, week) : { scope: "all", week });
     setTouched(false);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [pkey, week]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pkey stands for pending
+  }, [pkey, week, model]);
+  // the weeks are chosen here: a holiday that takes all of them stops the move, one that takes a few is named (ADM-002)
+  const holiday = !pending || pending.extra.length || pending.target.day === pending.ev.day ? null : holidayIssue(model, scopeMask(model, pending.ev, scope), pending.target.day);
+  const stopped = holiday?.severity === "hard";
   // auto-save after 4 s when the planner does not interact (calendar.md §9.2)
   useEffect(() => {
-    if (!pending || touched) return;
+    if (!pending || touched || stopped) return;
     const h = setTimeout(() => onSave(scope), 4000);
     return () => clearTimeout(h);
-  }, [pending, touched, scope, onSave]);
+  }, [pending, touched, stopped, scope, onSave]);
   if (!pending) return null;
-  const from = model.roomById.get(pending.ev.room)?.name ?? "";
-  const to = model.roomById.get(pending.target.room);
+  const soft = [...pending.soft.filter((s) => s.code !== "holiday" || pending.extra.length > 0), ...(holiday && !stopped ? [holiday] : [])];
+  const from = roomNames(model, pending.ev.a.rooms);
+  const toRooms = keptRooms(pending.ev.a, pending.target.room);
+  const to = roomNames(model, toRooms);
+  const seats = toRooms.reduce((n, id) => n + roomCap(model, model.roomById.get(id)), 0);
   return (
     <FloatingPanel open anchor={pending.anchor} onClose={onCancel} labelledBy={id} width={330} testId="move-popover">
       <div className="flex flex-col gap-2.5" onPointerDown={() => setTouched(true)} onKeyDown={(e) => {
         setTouched(true);
         if (e.key === "Enter" && !(e.target instanceof HTMLSelectElement)) {
           e.preventDefault();
-          onSave(scope);
+          if (!stopped) onSave(scope);
         }
       }}>
         <p id={id} className="type-callout font-semibold">
-          {pending.extra.length ? t("calendar.drag.multi", { n: pending.extra.length + 1, ok: pending.extra.length + 1, bad: 0 }) : `${pending.ev.a.label} → ${to?.name ?? ""}`}
+          {pending.extra.length ? t("calendar.drag.multi", { n: pending.extra.length + 1, ok: pending.extra.length + 1, bad: 0 }) : `${pending.ev.a.label} → ${to}`}
         </p>
         <p className="type-footnote text-label-2 tabular-nums">
           <span className="line-through decoration-label-3">{from} {whenText(pending.ev.day, pending.ev.sp, pending.ev.ep)[lang]}</span>
           {" → "}
-          <span className="text-label-1">{to?.name} {whenText(pending.target.day, pending.target.sp, pending.target.ep)[lang]} · {roomCap(model, to)} {lang === "tr" ? "koltuk" : "seats"}</span>
+          <span className="text-label-1">{to} {whenText(pending.target.day, pending.target.sp, pending.target.ep)[lang]} · {seats} {lang === "tr" ? "koltuk" : "seats"}</span>
         </p>
-        <Issues hard={[]} soft={pending.soft} lang={lang} />
+        <Issues hard={holiday && stopped ? [holiday] : []} soft={soft} lang={lang} />
         {pending.extra.length === 0 ? <ScopeRadio model={model} ev={pending.ev} value={scope} onChange={(v) => { setTouched(true); setScope(v); }} day={pending.target.day} /> : null}
+        {pending.extra.length === 0 ? <JointToggle model={model} ev={pending.ev} value={scope} onChange={(v) => { setTouched(true); setScope(v); }} /> : null}
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="ghost" size="sm" onClick={onCancel}>{t("calendar.toast.undo")} <kbd className="ml-1 type-caption text-label-3">esc</kbd></Button>
-          <Button size="sm" data-testid="move-confirm" data-autofocus onClick={() => onSave(scope)}>{t("calendar.move.confirm")} <kbd className="ml-1 type-caption opacity-80">↵</kbd></Button>
+          <Button size="sm" data-testid="move-confirm" data-autofocus disabled={stopped} onClick={() => onSave(scope)}>{t("calendar.move.confirm")} <kbd className="ml-1 type-caption opacity-80">↵</kbd></Button>
         </div>
       </div>
     </FloatingPanel>

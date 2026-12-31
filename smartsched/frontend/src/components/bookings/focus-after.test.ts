@@ -45,6 +45,17 @@ describe("focusAfter", () => {
     expect(document.activeElement?.getAttribute("data-slot-key")).toBe("2026-02-19|3|7");
   });
 
+  it("a press while the panel is still closing keeps the focus with the person", () => {
+    const menu = document.createElement("button");
+    document.body.append(cell(), menu);
+    focusAfter([cellSelector(slot)]);
+    vi.advanceTimersByTime(100);
+    menu.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    menu.focus();
+    vi.advanceTimersByTime(3000);
+    expect(document.activeElement).toBe(menu);
+  });
+
   it("never takes the focus from a field focused without a key or pointer press (pod CI #161, loop-r1-laneE)", () => {
     const top = document.createElement("section");
     top.id = "org-form-top";
@@ -70,5 +81,30 @@ describe("focusAfter", () => {
     b.blur();
     vi.advanceTimersByTime(200);
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it("R15 NAI-006: the slot that became a link to the request takes the focus; the landmark never scrolls the page", () => {
+    const title = document.createElement("p");
+    title.dataset.focusFallback = "";
+    title.tabIndex = -1;
+    const scrolls: unknown[] = [];
+    title.focus = function (o?: FocusOptions) {
+      scrolls.push(o?.preventScroll);
+      HTMLElement.prototype.focus.call(this, o);
+    };
+    document.body.append(title, cell());
+    focusAfter([cellSelector(slot)]);
+    vi.advanceTimersByTime(330);
+    const link = document.createElement("a");
+    link.href = "/my-bookings?request=5";
+    link.dataset.slotKey = `${slot.date}|${slot.period_id}|${slot.room_id}`;
+    document.querySelector("button")!.replaceWith(link);
+    vi.advanceTimersByTime(100);
+    expect(document.activeElement).toBe(link);
+    expect(scrolls).toHaveLength(0);
+    link.remove();
+    vi.advanceTimersByTime(100);
+    expect(document.activeElement).toBe(title);
+    expect(scrolls).toEqual([true]);
   });
 });

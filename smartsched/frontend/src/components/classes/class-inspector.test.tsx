@@ -52,6 +52,13 @@ describe("ClassInspector", () => {
     expect(screen.getByTestId("inspector-room-seats")).toHaveTextContent("Capacity 156 · Exam capacity 74");
   });
 
+  // #329: an imported exam board has one row per room; the click is on one of them
+  it("an exam in several rooms shows all of its rooms and their seats", () => {
+    const cell = { ...a, size: 58, origin: "IMPORT" };
+    wrap(<ClassInspector {...base({ kind: "exams", assignment: cell, rooms: [4, 5], roomName: (id) => `A 10${id + 2}`, roomCap: (ids) => ids.length * 30 })} />);
+    expect(screen.getByTestId("inspector-room")).toHaveTextContent("A 106 + A 107 · 58 students · 60 seats (97%)");
+  });
+
   it("without room seats (the classes page) there is no capacity line", () => {
     wrap(<ClassInspector {...base()} />);
     expect(screen.queryByTestId("inspector-room-seats")).toBeNull();
@@ -106,6 +113,21 @@ describe("ClassInspector phone footer (round-2 T-R2-28, R2-M-15)", () => {
   });
 });
 
+describe("a class that clashes in one week only (FL-R19-ACA-002)", () => {
+  const text = { tr: "3. haftada A 102 dolu", en: "A 102 is taken in week 3" };
+  const row = ClassRow.parse({ id: 42, kind: "meeting", course_code: "MAT 101", req: {}, definitive: {}, placement: null, placement_status: "conflict", provenance: { kind: "planning_list" }, issues: [{ code: "room_overlap", severity: "hard", text }] });
+  it("the row of the other weeks does not carry that week's conflict; the clashing row and the class list do", () => {
+    const { unmount } = wrap(<ClassInspector {...base({ row })} />);
+    expect(screen.getByTestId("inspector-status")).toHaveTextContent("Placed");
+    unmount();
+    const clash = wrap(<ClassInspector {...base({ row, assignment: { ...a, reasons: ["room overlap: A102 with X"] } })} />);
+    expect(screen.getByTestId("inspector-status")).toHaveTextContent(text.en);
+    clash.unmount();
+    wrap(<ClassInspector {...base({ row, assignment: undefined, runId: null, surface: "classes" })} />);
+    expect(screen.getByTestId("inspector-status")).toHaveTextContent(text.en);
+  });
+});
+
 describe("ClassInspector notes (A-04)", () => {
   const row = ClassRow.parse({
     id: 42,
@@ -124,6 +146,14 @@ describe("ClassInspector notes (A-04)", () => {
     expect(notes).toHaveTextContent("JASP kürsü bilgisayarında kurulu olsun");
     expect(await screen.findByTestId("notes-unread")).toHaveTextContent("not read");
     expect(notes).toHaveTextContent("No rule was read from this note");
+  });
+
+  it("persona A-19: an import warning is said once, in the reader's language", () => {
+    const text = { tr: "Hafta değeri anlaşılamadı; bütün haftalar alındı", en: "Weeks value not understood; all weeks assumed" };
+    const warned = { ...row, req: { ...row.req, warnings: ["row 11: weeks value 0; assuming all"], warning_texts: [text] }, issues: [{ code: "parse", severity: "soft" as const, text, weeks: [] }] };
+    wrap(<ClassInspector {...base({ assignment: undefined, row: warned, runId: null, surface: "classes" })} />);
+    expect(screen.getAllByText(text.en)).toHaveLength(1);
+    expect(screen.queryByText(/assuming all/)).toBeNull();
   });
 
   it("no notes → no notes section", () => {

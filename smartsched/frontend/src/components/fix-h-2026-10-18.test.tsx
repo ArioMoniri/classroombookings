@@ -35,11 +35,7 @@ describe("HX12B-F10: 'Başlarken' comes after the page, desktop only", () => {
   });
 });
 
-describe("HX12B-F11: one control for the period in the book sheet", () => {
-  it("the select shows only when the chips cannot (a lone free period)", () => {
-    expect(read("bookings/book-sheet.tsx")).toContain("{dayChoices.length > 1 && run.length <= 1 ? (");
-  });
-});
+// HX12B-F11 (one control for the period) is tested on the sheet itself: bookings/book-sheet-r1.test.tsx
 
 describe("HX12B-F13 / PER-F15: chips are 44 px boxes on touch", () => {
   it("Chip carries pointer-coarse:min-h-11 for both sizes and its remove button", async () => {
@@ -49,22 +45,23 @@ describe("HX12B-F13 / PER-F15: chips are 44 px boxes on touch", () => {
     expect(screen.getByRole("button", { name: "Kaldır" })).toHaveClass("pointer-coarse:min-h-11");
   });
   it("the settings model radios and run fix radios: 20 px inputs, 44 px rows", () => {
-    expect(read("settings/settings-view.tsx")).toMatch(/pointer-coarse:min-h-11 \[&:not\(:last-child\)\]:hairline-b[\s\S]{0,200}size-5 shrink-0 accent/);
+    expect(read("settings/ai-settings.tsx")).toMatch(/pointer-coarse:min-h-11 \[&:not\(:last-child\)\]:hairline-b[\s\S]{0,200}size-5 shrink-0 accent/);
   });
 });
 
-describe("HX12B-F14: model names read as names; phones pick the settings group from a select", () => {
+describe("HX12B-F14: model names read as names; the settings page fits a phone", () => {
   it("modelLabel", async () => {
-    const { modelLabel } = await import("./settings/settings-view");
+    const { modelLabel } = await import("./settings/ai-settings");
     expect(modelLabel("claude-opus-5-5")).toBe("Claude Opus 5.5");
     expect(modelLabel("claude-sonnet-4-5-20250929")).toBe("Claude Sonnet 4.5");
     expect(modelLabel("claude-haiku-4")).toBe("Claude Haiku 4");
     expect(modelLabel("gpt-x")).toBe("gpt-x");
   });
-  it("a select below sm, the tab strip from sm up", () => {
+  it("IA lane C: two personal tabs fit every width, so the phone select and the scrolling strip are gone", () => {
     const src = read("settings/settings-view.tsx");
-    expect(src).toContain('data-testid="settings-section-select"');
-    expect(src).toContain('className="mb-5 max-w-full overflow-x-auto max-sm:hidden"');
+    expect(src).not.toContain("settings-section-select");
+    expect(src).not.toContain("overflow-x-auto");
+    expect(src.match(/<TabsTrigger /g)).toHaveLength(2);
   });
 });
 
@@ -84,17 +81,21 @@ describe("PER-F07: one place per setting", () => {
     const src = read("settings/settings-view.tsx");
     expect(src).not.toMatch(/value: "users"/);
     expect(src).not.toMatch(/value: "booking-rules"/);
-    expect(read("../app/(app)/settings/page.tsx")).toContain('redirect("/admin/booking-rules")');
+    // IA lane C: one redirect map for every former tab (settings-redirects.ts), applied by the page
+    expect(read("../app/(app)/settings/page.tsx")).toContain("settingsRedirect(first)");
+    expect(read("settings/settings-redirects.ts")).toContain('"booking-rules": "/admin/booking-rules"');
+    expect(read("settings/settings-redirects.ts")).toContain('users: "/admin/users"');
     expect(read("admin/wave1-sections.ts")).toContain('href: "/admin/booking-rules"');
   });
-  it("the sidebar: four headings, rare entries under 'Daha fazla'", async () => {
-    const { NAV_GROUPS } = await import("./shell/nav-config");
-    expect(NAV_GROUPS.map((g) => g.labelKey)).toEqual(["nav.plan", "nav.results", "nav.admin"]);
-    const rare = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.more).map((i) => i.href);
-    expect(rare).toEqual(["/programs/new", "/runs/compare", "/analytics/forecast", "/exams/invigilation", "/exams/advisor", "/admin/ops", "/admin/ai", "/admin/catalog"]);
-    // tour and helper anchors stay visible
-    for (const href of ["/onboarding", "/analytics/heatmap", "/admin/integrations", "/timetable", "/runs"]) expect(rare).not.toContain(href);
-    expect(read("shell/sidebar.tsx")).toContain("aria-expanded={showRare}");
+  it("the sidebar: the former 'Daha fazla' rows are children of a hub (ia-simplify §3.1 replaced the fold)", async () => {
+    const { NAV_HUBS } = await import("./shell/nav-config");
+    const children = NAV_HUBS.flatMap((h) => h.children ?? []).map((i) => i.href);
+    for (const href of ["/programs/new", "/runs/compare", "/analytics/forecast", "/exams/invigilation", "/exams/advisor", "/admin/ops", "/admin/ai", "/admin/catalog"]) expect(children).toContain(href);
+    // tour and helper anchors stay in the tree
+    const all = [...NAV_HUBS.map((h) => h.href), ...children];
+    for (const href of ["/onboarding", "/analytics/heatmap", "/admin/integrations", "/timetable", "/runs"]) expect(all).toContain(href);
+    expect(read("shell/sidebar.tsx")).not.toContain("showRare");
+    expect(read("shell/sidebar.tsx")).toContain("aria-expanded={open}");
   });
 });
 
@@ -103,7 +104,11 @@ describe("PER-F04 / PER-F05: the server's term check and Turkish warnings", () =
     const { serverTermMismatch } = await import("./import/term-hint");
     expect(serverTermMismatch(undefined)).toBeUndefined();
     expect(serverTermMismatch({ target_name: "Güz 2026-27", mismatch: false })).toBeNull();
-    expect(serverTermMismatch({ target_name: "Güz 2026-27", mismatch: true, suggested_term_id: 3, suggested_term_name: "Bahar 2026" })).toEqual({ target: "Güz 2026-27", likely: { id: 3, name: "Bahar 2026" } });
+    // FLT R4 #100: the result carries the file's season (the server's, else read from the suggested name) so the
+    // sentence can say "a Bahar term" when no term can be named
+    expect(serverTermMismatch({ target_name: "Güz 2026-27", mismatch: true, suggested_term_id: 3, suggested_term_name: "Bahar 2026" })).toEqual({ target: "Güz 2026-27", likely: { id: 3, name: "Bahar 2026" }, season: "spring" });
+    expect(serverTermMismatch({ target_name: "Güz 2026-27", mismatch: true, season: "summer" })).toEqual({ target: "Güz 2026-27", likely: null, season: "summer" });
+    expect(serverTermMismatch({ target_name: "Güz 2026-27", mismatch: true })).toEqual({ target: "Güz 2026-27", likely: null, season: null });
   });
   it("warnings read the importer's own sentence; groups list the kind and the rows", async () => {
     const { warningText, WarningGroups } = await import("./import/parse-warnings-table");
@@ -153,13 +158,14 @@ describe("video lane: the publish dialog's scope reduction reads in the UI's lan
   });
 });
 
-describe("video lane: booking a week without a published timetable is one clear second step", () => {
-  it("Turkish wording names what to press; the second step is announced and the one primary keeps focus", () => {
+describe("video lane → flow-loop R1 #8: booking a week without a published timetable is one press", () => {
+  it("the warning is information shown before the press; no second step, no 'Yine de rezerve et'", () => {
     expect(translate("tr", "wave1.grid.noTimetable")).toBe("Bu hafta için yayımlanmış ders programı yok: derslik boş görünse de o saatte ders olabilir.");
-    expect(translate("tr", "wave1.grid.noTimetableConfirm")).toBe("Yine de rezerve etmek istiyorsanız “Yine de rezerve et” düğmesine bir kez daha basın.");
     expect(translate("tr", "wave1.grid.noTimetableTitle")).toBe("Bu hafta ders programı yayımlanmamış");
+    expect(translate("tr", "wave1.grid.noTimetableRequest")).toContain("Talep yine de onaycıya gider.");
     const src = read("bookings/book-sheet.tsx");
-    expect(src).toMatch(/testId="book-no-timetable"[^>]*live=\{ackTimetable \? "assertive" : "polite"\}/);
-    expect(src).toContain("submitRef.current?.focus()");
+    expect(src).not.toContain("ackTimetable");
+    expect(src).not.toContain("bookAnyway");
+    expect(src).toContain('data-testid="book-no-timetable-note"');
   });
 });

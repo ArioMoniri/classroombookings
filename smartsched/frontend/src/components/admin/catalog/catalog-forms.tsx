@@ -9,6 +9,7 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
+import { useFieldRefusals } from "@/components/admin/field-refusals";
 import { Alert } from "@/components/ui/alert";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
@@ -66,20 +67,23 @@ export function CatalogForm({ tab, row, canEdit, onDone }: { tab: CatalogTab } &
 
 /* ------------------------------------------------------------------------------------------- the shell */
 
-function useSave(onDone: FormProps<unknown>["onDone"], name: () => string, isNew: boolean) {
+function useSave(onDone: FormProps<unknown>["onDone"], name: () => string, isNew: boolean, nameId = "") {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  /** the forms whose name the server checks (programmes, faculties) say a refused name under its field */
+  const refused = useFieldRefusals({ name: nameId });
   const m = useMutation({
     mutationFn: (fn: () => Promise<unknown>) => fn(),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["catalog"] });
+      // #122: announce the moment the save answers; the sheet closes once the list is re-read (focus returns to a fresh row)
       toast.success(t(isNew ? "catalog.created" : "catalog.saved", { name: name() }));
+      await qc.invalidateQueries({ queryKey: ["catalog"] });
       onDone("saved");
     },
-    onError: (e) => setError(catalogErrorText(e, t, locale)),
+    onError: (e) => setError(nameId && refused.take(e) ? null : catalogErrorText(e, t, locale)),
   });
-  return { m, error, setError };
+  return { m, error, setError, refused };
 }
 
 function FormShell({
@@ -154,15 +158,23 @@ function FormShell({
       </div>
       <SheetFooter className="mt-auto flex-row flex-wrap items-center justify-end gap-2">
         {row && canEdit ? (
-          <Button type="button" variant="ghost" className="mr-auto text-status-infeasible-fg pointer-coarse:h-11" onClick={() => setConfirm(true)} disabled={!usage.data} data-testid="catalog-delete">
-            {usage.data?.action === "archive" ? t("catalog.archive") : t("catalog.delete")}
-          </Button>
+          <span className="mr-auto flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <Button type="button" variant="ghost" className="text-status-infeasible-fg pointer-coarse:h-11" onClick={() => setConfirm(true)} disabled={!usage.data} data-testid="catalog-delete">
+              {usage.data?.action === "archive" ? t("catalog.archive") : t("catalog.delete")}
+            </Button>
+            {/* #121: why a delete is refused, readable before pressing anything ("1 şube") */}
+            {usage.data?.blocked ? (
+              <span className="type-footnote text-label-2" data-testid="catalog-delete-hint">
+                {t("catalog.blockedInline", { uses: usageLines(usage.data, t).join(" · ") })}
+              </span>
+            ) : null}
+          </span>
         ) : null}
         <Button type="button" variant="ghost" className="pointer-coarse:h-11" onClick={() => onDone("cancel")}>
           {canEdit ? t("catalog.cancel") : t("catalog.close")}
         </Button>
         {canEdit ? (
-          <Button type="submit" className="pointer-coarse:h-11" disabled={busy || (!!row && !dirty)} aria-busy={busy || undefined} data-testid="catalog-save">
+          <Button type="submit" className="pointer-coarse:h-11" disabled={busy || (!!row && !dirty)} busy={busy} data-testid="catalog-save">
             <BusyLabel busy={busy} label={t("busy.working")}>
               {t("catalog.save")}
             </BusyLabel>
@@ -239,7 +251,7 @@ function DeleteDialog({
             {mode === "blocked" ? t("catalog.close") : t("catalog.cancel")}
           </Button>
           {mode !== "blocked" ? (
-            <Button variant="destructive" className="pointer-coarse:h-11" onClick={() => del.mutate()} disabled={del.isPending} aria-busy={del.isPending || undefined} data-testid="catalog-delete-confirm">
+            <Button variant="destructive" className="pointer-coarse:h-11" onClick={() => del.mutate()} busy={del.isPending} data-testid="catalog-delete-confirm">
               <BusyLabel busy={del.isPending} label={t("busy.working")}>
                 {mode === "archive" ? t("catalog.archive") : t("catalog.delete")}
               </BusyLabel>
@@ -371,7 +383,7 @@ function ProgramForm({ row, canEdit, onDone }: FormProps<ProgramRow>) {
   const init = { name: row?.name ?? "", faculty_id: row?.faculty_id ?? null, is_evening: row?.is_evening ?? false };
   const [v, setV] = useState(init);
   const id = useId();
-  const { m, error, setError } = useSave(onDone, () => v.name.trim(), !row);
+  const { m, error, setError, refused } = useSave(onDone, () => v.name.trim(), !row, `${id}-name`);
   const body = { ...v, name: v.name.trim() };
   const diff = changedFields(init, body);
   return (
@@ -398,8 +410,8 @@ function ProgramForm({ row, canEdit, onDone }: FormProps<ProgramRow>) {
         </div>
       }
     >
-      <Field label={t("catalog.field.programName")} htmlFor={`${id}-name`}>
-        <Input id={`${id}-name`} required maxLength={255} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} data-testid="catalog-field-name" />
+      <Field label={t("catalog.field.programName")} htmlFor={`${id}-name`} error={refused.at.name}>
+        <Input {...refused.input("name")} required maxLength={255} value={v.name} onChange={(e) => (refused.clear(), setV({ ...v, name: e.target.value }))} data-testid="catalog-field-name" />
       </Field>
       <Field label={t("catalog.field.faculty")} htmlFor={`${id}-faculty`}>
         <SelectField id={`${id}-faculty`} value={v.faculty_id === null ? "" : String(v.faculty_id)} onChange={(e) => setV({ ...v, faculty_id: e.target.value ? Number(e.target.value) : null })}>
@@ -419,7 +431,7 @@ function FacultyForm({ row, canEdit, onDone }: FormProps<Faculty>) {
   const { t } = useI18n();
   const [name, setName] = useState(row?.name ?? "");
   const id = useId();
-  const { m, error, setError } = useSave(onDone, () => name.trim(), !row);
+  const { m, error, setError, refused } = useSave(onDone, () => name.trim(), !row, `${id}-name`);
   return (
     <FormShell
       tab="faculties"
@@ -436,8 +448,8 @@ function FacultyForm({ row, canEdit, onDone }: FormProps<Faculty>) {
         m.mutate(() => (row ? catalogAdminApi.updateFaculty(row.id, name.trim()) : catalogApi.createFaculty(name.trim())));
       }}
     >
-      <Field label={t("catalog.field.facultyName")} htmlFor={`${id}-name`}>
-        <Input id={`${id}-name`} required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} data-testid="catalog-field-name" />
+      <Field label={t("catalog.field.facultyName")} htmlFor={`${id}-name`} error={refused.at.name}>
+        <Input {...refused.input("name")} required maxLength={255} value={name} onChange={(e) => (refused.clear(), setName(e.target.value))} data-testid="catalog-field-name" />
       </Field>
     </FormShell>
   );

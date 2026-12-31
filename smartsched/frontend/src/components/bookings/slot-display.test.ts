@@ -122,7 +122,7 @@ describe("opening view", () => {
 describe("saving", () => {
   it("writes every key under booking.slot_display.* (null clears to the default)", () => {
     const extra = slotDisplayExtra(sd({ unit: "blocks" }));
-    expect(Object.keys(extra)).toHaveLength(14);
+    expect(Object.keys(extra)).toHaveLength(15);
     expect(extra["booking.slot_display.unit"]).toBe("blocks");
     expect(extra["booking.slot_display.default_view_desktop"]).toBe("");
     expect(extra["booking.slot_display.hide_weekend"]).toBe(false);

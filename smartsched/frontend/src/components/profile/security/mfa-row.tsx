@@ -9,6 +9,7 @@
 import { ChevronDown, ShieldCheck, ShieldOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { focusAfter } from "@/components/bookings/focus-after";
 import { OtpInput } from "@/components/auth/otp-input";
 import { BusyButton } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ export function SecurityRow({ title, status, action, testId, children }: { title
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0" data-testid={testId}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="type-headline text-label-1">{title}</h3>
+          <h3 tabIndex={-1} className="type-headline text-label-1 outline-hidden">{title}</h3>
           <div className="type-callout text-label-2">{status}</div>
         </div>
         {action ? <div className="flex shrink-0 flex-wrap gap-2 max-sm:[&>*]:w-full">{action}</div> : null}
@@ -123,6 +124,8 @@ export function MfaRow({ status, org, onChanged }: { status: MfaStatus; org?: st
       setOff(false);
       setOffCode("");
       toast.success(t("auth.setup.offDone"));
+      // "Yönet", which opened this, goes when nothing is left to manage: "Aç" is in its place (#304)
+      focusAfter(['[data-testid="mfa-turn-on"]', '[data-testid="mfa-manage"]']);
       onChanged();
     } catch (err) {
       if (err instanceof ReauthCancelled) return;

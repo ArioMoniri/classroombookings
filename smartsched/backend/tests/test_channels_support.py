@@ -20,6 +20,8 @@ from typing import Any
 import httpx
 import pytest
 
+from tests.transfer_support import ENTRY
+
 PUBLIC_IP = "52.95.110.1"
 # every fake credential is built at runtime: a literal shaped like a provider secret trips GitHub push protection
 BOT_TOKEN = "7712345678" + ":" + "AAH" + "k9-fake-telegram-key-" + "xyz012345"
@@ -144,6 +146,7 @@ async def enable(  # type: ignore[no-untyped-def]
     options: dict[str, Any] | None = None,
     content_mode: str = "link_only",
     sign: bool = True,
+    transfer: bool = True,
     **extra: Any,
 ) -> dict[str, Any]:
     body: dict[str, Any] = {"enabled": True, "content_mode": content_mode, **extra}
@@ -153,6 +156,8 @@ async def enable(  # type: ignore[no-untyped-def]
         body["options"] = options
     if sign:
         body["kvkk_signoff"] = {"signed": True, "legal_basis": LEGAL, "officer": OFFICER}
+    if transfer:
+        body["transfer"] = ENTRY
     r = await client.put(f"/api/v1/channels/admin/{kind}", json=body, headers=admin)
     assert r.status_code == 200, r.text
     return dict(r.json())

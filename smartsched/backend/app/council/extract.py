@@ -13,7 +13,7 @@ human reviewer), re-running it gives the same records. That makes review edits c
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from app.council import text as tx
@@ -257,29 +257,96 @@ def _staff(rendered: Rendered, grid: Grid, a: SheetAnalysis) -> list[Record]:
     return out
 
 
-_HOLIDAY = ("tatil", "holiday", "bayram", "ferien", "vacances", "vacaciones", "feriado", "break", "closed", "kapali")
+_HOLIDAY = (
+    *("tatil", "holiday", "bayram", "ferien", "vacances", "vacaciones", "feriado", "break", "closed", "kapali"),
+    # days off whose name does not say so
+    *("yilbasi", "yeni yil", "new year", "emek ve dayanisma", "labour day", "labor day", "demokrasi ve milli birlik"),
+    *("arife", "arefe", "idari izin"),
+)
 _EXAMW = ("sinav", "exam", "final", "butunleme", "prufung", "examen")
+#: a day that makes up for a holiday is a teaching day
+_MAKEUP = ("telafi", "make-up", "makeup")
+#: a row that says part of a day is off (folded): "öğleden sonra", "yarım gün", "3,5 gün", "13.00", an eve of a feast
+_HALF_DAY = re.compile(
+    r"\b(?:ogleden (?:sonra|once|itibaren)|yarim gun|half[- ]day|afternoon|ar[ie]fe\w*)|\d[.,]5 gun"
+    r"|\bsaat\s*\d|(?<![\d.:])(?!00:00|23:59|24:00)\d{1,2}:[0-5]\d|(?<![\d.])1[0-7]\.(?:00|30)(?![\d.])"
+)
+_DAYS = re.compile(r"(?<![\d.,])(\d{1,3}) gun\b|(?<![\d.,])(\d{1,3}) days?\b")
+
+
+def calendar_kind(label: str) -> str:
+    f = tx.fold(label)
+    if any(w in f for w in _HOLIDAY) and not any(w in f for w in _MAKEUP):
+        return "HOLIDAY"
+    return "EXAM" if any(w in f for w in _EXAMW) else "OTHER"
+
+
+def says_half_day(text: str) -> bool:
+    return bool(_HALF_DAY.search(tx.fold(text)))
+
+
+def _year_of(texts: Iterable[str], year_hint: int | None) -> Callable[[int], int | None]:
+    """The year of a date written without one: an academic year in the file's name or headings ("2026-2027") puts
+    August to December in its first year and the other months in its second."""
+    for t in texts:
+        years = sorted(set(tx.years_in(t)))
+        if len(years) == 2 and years[1] == years[0] + 1:
+            return lambda month: years[0] if month >= 8 else years[1]
+        if len(years) == 1:
+            return lambda month: years[0]
+    return lambda month: year_hint
+
+
+def _dates_in(grid: Grid, first: int, cols: Iterable[int] | None) -> list[int]:
+    """The columns of ``cols`` whose values are mostly dates."""
+    out = []
+    for c in cols or ():
+        values = [v for v in (grid.cell(r, c) for r in range(first, grid.n_rows)) if v]
+        if values and 2 * sum(tx.parse_date(v, 2000) is not None for v in values) >= len(values):
+            out.append(c)
+    return out
 
 
 def _calendar(rendered: Rendered, grid: Grid, a: SheetAnalysis, year_hint: int | None) -> list[Record]:
+    """Calendar rows. ``flags`` says what a person has to look at before a row closes a day: ``half_day``,
+    ``year_assumed`` (no year in the cell), ``several_dates`` (only the first was read), ``day_count`` (the row names
+    another number of days than its dates)."""
     m = a.mapping()
     out: list[Record] = []
     first = (max(a.header_rows) + 1) if a.header_rows else 0
+    # a person may have said that the sheet is a calendar: its days and its text are then read from the columns that
+    # hold them, whatever the headings made of them (#440)
+    starts = m.get("start_date") or m.get("date") or _dates_in(grid, first, m.get("start_time"))
+    starts = starts or _dates_in(grid, first, range(grid.n_cols))[:1]
+    ends = m.get("end_date") or _dates_in(grid, first, m.get("end_time"))
+    texts = m.get("label") or m.get("notes") or m.get("course_name")
+    if not texts:
+        texts = [c.index for c in a.columns if c.field is None and c.index not in {*starts, *ends}][:1]
+    above = " ".join(v for r in range(first) for v in dict.fromkeys(grid.cells[r]))
+    year_of = _year_of((above, grid.name, rendered.filename), year_hint)
     for r in range(first, grid.n_rows):
-        label = _get(grid, r, m.get("label") or m.get("notes"))
-        d1 = tx.parse_date(_get(grid, r, m.get("start_date") or m.get("date")), year_hint)
-        d2 = tx.parse_date(_get(grid, r, m.get("end_date")), year_hint) if m.get("end_date") else None
+        label = _get(grid, r, texts)
+        d1 = tx.date_range(_get(grid, r, starts), year_of)
         if d1 is None:
             continue
-        f = tx.fold(label)
-        kind = "HOLIDAY" if any(w in f for w in _HOLIDAY) else "EXAM" if any(w in f for w in _EXAMW) else "OTHER"
+        d2 = tx.date_range(_get(grid, r, ends), year_of) if ends else None
+        end = d2.end if d2 else d1.end
+        row = tx.fold(" | ".join(dict.fromkeys(grid.cells[r])))
+        said = {int(x or y) for x, y in _DAYS.findall(row)}
+        flags = {
+            "half_day": says_half_day(row),
+            "year_assumed": d1.assumed_year or bool(d2 and d2.assumed_year),
+            "several_dates": d1.several,
+            "day_count": bool(said) and (end - d1.start).days + 1 not in said,
+        }
         out.append(
             {
                 "type": "calendar",
                 "label": label or None,
-                "start_date": d1.isoformat(),
-                "end_date": (d2 or d1).isoformat(),
-                "kind": kind,
+                "start_date": d1.start.isoformat(),
+                "end_date": end.isoformat(),
+                "kind": calendar_kind(label),
+                "flags": [k for k, on in flags.items() if on],
                 "warnings": [],
                 "confidence": _conf(a, ("date", "start_date", "label")),
                 "source": _src(rendered.filename, grid.ref(r)),

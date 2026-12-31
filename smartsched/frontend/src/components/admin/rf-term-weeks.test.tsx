@@ -83,3 +83,27 @@ describe("Dönem haftaları (term week calendar)", () => {
     expect(screen.getByLabelText("Hafta numarası")).toHaveAttribute("aria-invalid", "true");
   });
 });
+
+// ADM-001: a week that becomes a holiday says first which bookings it covers; nothing is cancelled
+describe("a holiday week over bookings", () => {
+  const IMPACT = { count: 3, bookings: [{ id: 5, date: "2026-03-04", time_start: "09:30", time_end: "10:20", room_id: 1, room: "A 101", user_name: "T. K.", series_id: null, requested: false }, { id: 6, date: "2026-03-05", time_start: null, time_end: null, room_id: 2, room: "A 102", user_name: null, series_id: 2, requested: true }] };
+  const patched = () => calls.some((c) => c.key === "PATCH /api/v1/terms/2/weeks/3");
+  it("asks with the count and the list; Vazgeç saves nothing, Yine de kaydet saves", async () => {
+    routes["GET /api/v1/holidays/impact"] = () => res(200, IMPACT);
+    wrap();
+    fireEvent.change(await screen.findByLabelText("3. hafta türü"), { target: { value: "HOLIDAY" } });
+    let dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Bu tarihlerde 3 rezervasyon var");
+    expect(dialog).toHaveTextContent("rezervasyonlar iptal edilmez");
+    expect(within(dialog).getByTestId("covered-bookings")).toHaveTextContent("A 101");
+    expect(within(dialog).getByTestId("covered-bookings")).toHaveTextContent("1 rezervasyon daha");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(patched()).toBe(false);
+    expect(screen.getByLabelText("3. hafta türü")).toHaveDisplayValue("Ders");
+    fireEvent.change(screen.getByLabelText("3. hafta türü"), { target: { value: "HOLIDAY" } });
+    dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Yine de kaydet" }));
+    await waitFor(() => expect(patched()).toBe(true));
+  });
+});

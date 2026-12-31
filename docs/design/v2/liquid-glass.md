@@ -5,6 +5,10 @@ Owner: design-pro (liquid-glass v2) · Status: v2.0 (2026-10-08) · Supersedes: 
 [`motion.md`](motion.md), which **owns motion**. This file owns **material, colour, type, shape and
 fallbacks**. Research is in [`references.md`](references.md) (46 Mobbin screens and flows).
 
+> **Retuned 2026-12** by [`../v3/glisse-sprint-2026-12.md`](../v3/glisse-sprint-2026-12.md), which wins where they differ:
+> grain and sheen are gone, only `thick` and `chrome` blur (20 px), `regular` is solid content, the sidebar is a tint on
+> the scene, hairlines are `--line` wide, and the lit rim (§4 `--glass-edge`) follows glisse.
+
 Implementation:
 
 - `smartsched/frontend/src/app/globals.css`: every token and utility below, parsed by the contrast gate
@@ -55,7 +59,7 @@ Each material = `background: grain, sheen, tint` + `backdrop-filter` + `box-shad
 | `thin` | `rgba(255,255,255,.50)` | `rgba(34,35,41,.52)` | `blur(16px) saturate(170%)` | none | `#f6f7f9` / `#1a1b20` | secondary panels, filter bars on the scene | scene |
 | `regular` | `rgba(255,255,255,.64)` | `rgba(30,31,37,.66)` | `blur(24px) saturate(180%)` | `--ambient-1` | `#fafbfc` / `#1d1e23` | **cards** (Card default), DiffTable, TaskRows | scene |
 | `thick` | `rgba(255,255,255,.86)` | `rgba(30,31,36,.88)` | `blur(32px) saturate(180%)` | `--ambient-3` | `#ffffff` / `#222328` | popovers, menus, tooltips, dialogs, toasts, composer | scene + content |
-| `chrome` | `rgba(248,249,251,.86)` | `rgba(26,27,32,.88)` | `blur(40px) saturate(200%)` | `--ambient-2` | `#f7f8fa` / `#1b1c21` | sidebar, toolbars, sheets, top bar | scene + content |
+| `chrome` | `rgba(248,249,251,.86)` | `rgba(26,27,32,.88)` | `blur(20px) saturate(160%)` | `--ambient-2` | `#f7f8fa` / `#1b1c21` | sidebar, toolbars, sheets, top bar | scene + content |
 
 - **Grain**: an inline SVG `feTurbulence` tile, 160 px, alpha .045 light and .07 dark. It hides banding in
   the blur and gives the "material" feel. It is removed under reduced transparency.
@@ -225,7 +229,7 @@ hand-off).
 - CSS: `--spring-snappy | smooth | bouncy-subtle | sheet | glass-morph | ticker` (`linear()` mirrors of
   `@/lib/motion` springs) with `--spring-*-ms`, plus `--dur-*` and `--ease-out / --ease-in`. `--ease-spring`
   and `--ease-snappy` (v2.0 names) are aliases of glass-morph and snappy.
-- Popovers, menus, select and tooltip: transitions.dev *Panel reveal* mapped to Base UI `data-starting-style`.
+- Popovers, menus, select and tooltip: they grow from their trigger (`.gl-pop`, `ui/glisse/transitions.css`, motion.md §3.23).
   `--spring-glass-morph`, translate 6 px + scale .97 → 1, exit 120 ms `--ease-in`, **no blur on the popup** (G6).
 - Dialog: transitions.dev *Modal open/close*, scale .96 → 1 on glass-morph, exit 120 ms.
 - Sheet: translate 40 px on `--spring-sheet` (270 ms), exit 120 ms.

@@ -12,8 +12,10 @@ import { useRuns, useTerms } from "@/lib/api/hooks";
 import type { CopyItem, CopyResult } from "@/lib/api/studio-schemas";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { runName } from "@/lib/run-name";
 import { formatDate } from "@/lib/time";
 import { fallbackSentence, plainRuleText } from "./rule-helpers";
+import { renumber } from "./studio-history";
 import { useStudio } from "./studio-context";
 
 const BUCKETS: { key: "will_match" | "needs_review" | "cannot_match"; label: MessageKey }[] = [
@@ -36,7 +38,7 @@ export function CopyDialog({ open, onOpenChange, initialRunId }: { open: boolean
 function CopyBody({ onClose, initialRunId }: { onClose: () => void; initialRunId?: number | null }) {
   const onOpenChange = (v: boolean) => !v && onClose();
   const { t, locale } = useI18n();
-  const { termId, meta, sentence, store, refresh } = useStudio();
+  const { termId, meta, sentence, store, refresh, record } = useStudio();
   const runs = useRuns({ term_id: termId });
   const terms = useTerms();
   const [source, setSource] = useState<string>(initialRunId ? `run:${initialRunId}` : "");
@@ -47,7 +49,7 @@ function CopyBody({ onClose, initialRunId }: { onClose: () => void; initialRunId
   const options = useMemo(() => {
     const rs = (runs.data ?? []).filter((r) => r.status === "FEASIBLE" || r.status === "OPTIMAL" || r.status === "TIMEOUT" || r.status === "FEASIBLE_PARTIAL").slice(0, 8);
     return [
-      ...rs.map((r) => ({ value: `run:${r.id}`, label: [t("studio.copy.fromRun", { id: r.id, term: r.term_code, date: formatDate(r.created_at, locale) }), r.label?.trim()].filter(Boolean).join(" · ") })),
+      ...rs.map((r) => ({ value: `run:${r.id}`, label: [t("studio.copy.fromRun", { id: r.id, term: r.term_code, date: formatDate(r.created_at, locale) }), runName(r.label, t)].filter(Boolean).join(" · ") })),
       ...(terms.data ?? []).filter((x) => x.id !== termId).map((x) => ({ value: `term:${x.id}`, label: t("studio.copy.fromTerm", { term: x.name }) })),
     ];
   }, [runs.data, terms.data, termId, t, locale]);
@@ -79,14 +81,10 @@ function CopyBody({ onClose, initialRunId }: { onClose: () => void; initialRunId
     try {
       const r = await api.studio.copy({ to_term_id: termId, from_run_id: type === "run" ? Number(id) : null, from_term_id: type === "term" ? Number(id) : null, constraint_ids: [...checked], dry_run: false });
       await refresh(["rules", "classes", "summary"]);
-      store.getState().record({
-        label: t("studio.copy.copied", { n: r.created.length }),
-        undo: async () => {
-          await Promise.all(r.created.map((cid) => api.constraints.remove(cid)));
-          await refresh(["rules", "classes", "summary"]);
-        },
+      record(t("studio.copy.copied", { n: r.created.length }), [{ type: "dropRules", ids: r.created }], null, {
         redo: async () => {
-          await api.studio.copy({ to_term_id: termId, from_run_id: type === "run" ? Number(id) : null, from_term_id: type === "term" ? Number(id) : null, constraint_ids: [...checked], dry_run: false });
+          const again = await api.studio.copy({ to_term_id: termId, from_run_id: type === "run" ? Number(id) : null, from_term_id: type === "term" ? Number(id) : null, constraint_ids: [...checked], dry_run: false });
+          renumber(store, r.created, again.created);
           await refresh(["rules", "classes", "summary"]);
         },
       });

@@ -14,21 +14,32 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert } from "@/components/ui/alert";
 import { serverMessage } from "@/lib/api/error-text";
-import { diffTotals, importDiff, importPreviewApi, largeArchives, type ImportDiffRow, type OnConflict } from "@/lib/api/rf-admin";
+import { diffTotals, importDiff, importPreviewApi, largeArchives, type ImportDiff, type ImportDiffRow, type OnConflict } from "@/lib/api/rf-admin";
 import type { ImportJob } from "@/lib/api/schemas";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { ParseWarningsTable, TruncatedWarnings } from "./parse-warnings-table";
 import type { TermMismatch } from "./term-hint";
 
-const ENTITIES = ["exam_requests", "meeting_requests", "sections", "rooms", "programs", "courses", "instructors", "constraints", "weeks", "blocks", "faculties"] as const;
+const ENTITIES = ["exam_requests", "meeting_requests", "sections", "rooms", "programs", "courses", "instructors", "constraints", "weeks", "blocks", "faculties", "buildings", "terms", "schedule_runs", "assignments", "section_instructors", "holidays", "imported_snapshots"] as const;
 const FIELDS = [
   "enrolment", "capacity", "exam_capacity", "archived", "name", "full_name", "title", "email", "label", "kind", "start_date", "date", "duration", "duration_min",
   "instructor_id", "room_id", "tags", "hardness", "params", "nl_text", "code", "weekly_hours", "class_year", "program_id", "course_id", "section_id", "period",
   "start_period", "building_id", "floor", "is_bookable", "enabled", "weight", "faculty_id", "is_evening", "t_hours", "u_hours", "l_hours", "credits", "ects",
   "status", "notes", "day", "week", "group",
 ] as const;
+
+/** One line per record type; the types without a name of their own share one "Other records" line, at the end. */
+export function entityLines(counts: ImportDiff["counts"]): [string, ImportDiff["counts"][string]][] {
+  const named = Object.entries(counts).filter(([e]) => entityLabelKey(e) !== "rf.preview.entity.other");
+  const rest = Object.entries(counts).filter(([e]) => entityLabelKey(e) === "rf.preview.entity.other");
+  if (!rest.length) return named;
+  const sum = { ...rest[0]![1] };
+  for (const [, c] of rest.slice(1)) for (const k of Object.keys(c) as (keyof typeof sum)[]) sum[k] = (sum[k] ?? 0) + (c[k] ?? 0);
+  return [...named, ["other", sum]];
+}
 
 export function entityLabelKey(entity: string): MessageKey {
   return (ENTITIES as readonly string[]).includes(entity) ? (`rf.preview.entity.${entity}` as MessageKey) : "rf.preview.entity.other";
@@ -44,6 +55,8 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
   const { t, n, locale } = useI18n();
   const diff = importDiff(job);
   const [choice, setChoice] = useState<OnConflict>(diff?.on_conflict === "take" ? "take" : "keep");
+  /** conflicts answered on their own, against the import's keep / take */
+  const [answers, setAnswers] = useState<Record<string, OnConflict>>({});
   const [advanced, setAdvanced] = useState(false);
   const [showRows, setShowRows] = useState(false);
   const [showWarnings, setShowWarnings] = useState(false);
@@ -69,6 +82,11 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
   const canChoose = CONFLICT_KINDS.has(job.kind) && (diff?.conflicts_total ?? 0) > 0;
   const original: OnConflict = diff?.on_conflict === "take" ? "take" : "keep";
 
+  const answer = (c: { choice?: string | null }): OnConflict => (canChoose ? ((c.choice && answers[c.choice]) || choice) : "keep");
+  // records whose every edit stays / with a value from the file; conflicts past the listed rows follow the general choice
+  const differ = conflicts.filter((r) => r.conflicts.length && r.conflicts.some((c) => answer(c) === "take") !== (choice === "take")).length;
+  const takenRows = canChoose ? (choice === "take" ? (totals?.conflict ?? 0) - differ : differ) : 0;
+
   const bigArchives = diff && !applied ? largeArchives(diff) : [];
   const apply = async () => {
     setConfirmArchive(false);
@@ -76,11 +94,11 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
     setError(null);
     try {
       // null: the preview's own choice; only a changed choice is sent
-      const out = await importPreviewApi.apply(job.id, canChoose && choice !== original ? choice : null);
+      const out = await importPreviewApi.apply(job.id, canChoose && choice !== original ? choice : null, canChoose ? answers : {});
       onApplied(out);
     } catch (e) {
       setError(serverMessage(e, locale) ?? t("glass.import.failed"));
-      requestAnimationFrame(() => errorRef.current?.focus());
+      focusWhenDrawn(() => errorRef.current);
     } finally {
       setBusy(false);
     }
@@ -100,8 +118,10 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
         <p className="type-callout text-label-2">{applied ? t("rf.preview.applied") : t("rf.preview.lead")}</p>
       </CardHeader>
       <CardContent className="space-y-5">
+        {/* FLT R4 #100: the likely term carries the file's season and year; with a season but no term to name, the
+            sentence says "bir Bahar dönemine" rather than the wrong term */}
         {termWarning && !applied ? (
-          <Alert tone="warning" data-testid="import-term-mismatch" title={termWarning.likely ? t("rf.preview.termMismatch", { file: termWarning.likely.name, target: termWarning.target }) : t("rf.preview.termMismatchUnknown", { target: termWarning.target })}>
+          <Alert tone="warning" data-testid="import-term-mismatch" title={termWarning.likely ? t("rf.preview.termMismatch", { file: termWarning.likely.name, target: termWarning.target }) : termWarning.season ? t("rf.preview.termMismatchSeason", { season: t(`rf.preview.season.${termWarning.season}`), target: termWarning.target }) : t("rf.preview.termMismatchUnknown", { target: termWarning.target })}>
             <p>{t("rf.preview.termMismatchHint")}</p>
             <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3">
               <input type="checkbox" checked={termOk} onChange={(e) => setTermOk(e.target.checked)} className="size-4 accent-(--tint)" data-testid="import-term-confirm" />
@@ -120,11 +140,12 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
               ) : null}
               {sentence("rf.preview.created", totals.create)}
               {sentence("rf.preview.updated", totals.update)}
-              {sentence(choice === "take" && canChoose ? "rf.preview.taken" : "rf.preview.kept", totals.conflict)}
+              {sentence("rf.preview.kept", totals.conflict - takenRows)}
+              {sentence("rf.preview.taken", takenRows)}
               {sentence("rf.preview.unchanged", totals.unchanged)}
             </ul>
             <ul className="divide-y divide-hairline rounded-xl edge-hairline">
-              {Object.entries(diff.counts).map(([entity, c]) => (
+              {entityLines(diff.counts).map(([entity, c]) => (
                 <li key={entity} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-3 py-2 type-callout" data-testid={`import-preview-entity-${entity}`}>
                   <span className="font-medium text-label-1">{t(entityLabelKey(entity))}</span>
                   <span className="text-label-2 tabular-nums">
@@ -157,8 +178,26 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
                       <span className="type-callout font-medium text-label-1">
                         {t(entityLabelKey(r.entity))} · <span className="font-mono type-footnote text-label-2">{r.key ?? r.id}</span>
                       </span>
-                      <span className={cn("inline-flex h-6 items-center rounded-full px-2 type-caption font-medium", choice === "take" && canChoose ? "bg-status-warning text-status-warning-fg" : "bg-tint-soft text-tint-text")}>
-                        {choice === "take" && canChoose ? t("rf.preview.takenTag") : t("rf.preview.keptTag")}
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className={cn("inline-flex h-6 items-center rounded-full px-2 type-caption font-medium", answer(c) === "take" ? "bg-status-warning text-status-warning-fg" : "bg-tint-soft text-tint-text")} aria-live="polite">
+                          {answer(c) === "take" ? t("rf.preview.takenTag") : t("rf.preview.keptTag")}
+                        </span>
+                        {canChoose && !applied && c.choice ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="pointer-coarse:min-h-11"
+                            aria-label={`${t(answer(c) === "take" ? "rf.preview.keepOne" : "rf.preview.takeOne")}: ${r.key ?? r.id}, ${t(fieldLabelKey(c.field))}`}
+                            onClick={() => {
+                              const key = c.choice as string;
+                              const next = answer(c) === "take" ? "keep" : "take";
+                              setAnswers(({ [key]: _, ...rest }) => (next === choice ? rest : { ...rest, [key]: next }));
+                            }}
+                            data-testid={`import-conflict-switch-${ri}-${ci}`}
+                          >
+                            {t(answer(c) === "take" ? "rf.preview.keepOne" : "rf.preview.takeOne")}
+                          </Button>
+                        ) : null}
                       </span>
                     </div>
                     <p className="mt-1 type-footnote text-label-2">{t(fieldLabelKey(c.field))}</p>
@@ -232,7 +271,7 @@ export function ImportPreview({ job, onApplied, onCancel, termWarning = null }: 
                   ] as const
                 ).map(([v, label, hint]) => (
                   <label key={v} className="flex min-h-11 cursor-pointer items-start gap-3 py-1">
-                    <input type="radio" name={`${advId}-oc`} value={v} checked={choice === v} onChange={() => setChoice(v)} className="mt-1 size-4 accent-(--tint)" aria-labelledby={`${advId}-${v}-l`} aria-describedby={`${advId}-${v}`} />
+                    <input type="radio" name={`${advId}-oc`} value={v} checked={choice === v} onChange={() => { setChoice(v); setAnswers({}); }} className="mt-1 size-4 accent-(--tint)" aria-labelledby={`${advId}-${v}-l`} aria-describedby={`${advId}-${v}`} />
                     <span>
                       <span id={`${advId}-${v}-l`} className="block type-callout font-medium text-label-1">{t(label)}</span>
                       <span id={`${advId}-${v}`} className="block type-footnote text-label-2">{t(hint)}</span>

@@ -93,7 +93,11 @@ describe("CRBS upgrade", () => {
     state.dry.mockRejectedValue(new HttpError(422, "422", { detail: { message: "CRBS DSN refused", issues: ["host db:3306 is not in 'crbs_dsn_allowed_hosts' ()"], setting: "crbs_dsn_allowed_hosts" } }));
     wrap(<CrbsUpgrade onStep={() => undefined} onBack={() => undefined} />);
     await userEvent.click(screen.getByRole("tab", { name: "Live database" }));
+    // FL-R17-ADM-004: it holds a password, so it is not readable while typed unless the person asks
+    expect(screen.getByTestId("crbs-upgrade-dsn")).toHaveAttribute("type", "password");
     await userEvent.type(screen.getByTestId("crbs-upgrade-dsn"), "mysql://u:p@db:3306/crbs");
+    await userEvent.click(screen.getByRole("button", { name: "Show the connection string" }));
+    expect(screen.getByTestId("crbs-upgrade-dsn")).toHaveAttribute("type", "text");
     await userEvent.click(screen.getByTestId("crbs-upgrade-dry-run"));
     expect(await screen.findByTestId("crbs-upgrade-error")).toHaveTextContent(/refused this database address.*crbs_dsn_allowed_hosts/);
   });
@@ -114,14 +118,14 @@ describe("room master", () => {
     wrap(<RoomMasterImport term={{ id: 1, code: "2026-BAHAR", start_date: "2026-02-02" }} onStep={() => undefined} onBack={() => undefined} />);
     const csv = new File(["code;capacity;exam_capacity;tags\nA 101;60;30;PC\nZ 999;10;;\n"], "room_master.csv", { type: "text/csv" });
     await userEvent.upload(screen.getByTestId("file-input"), csv);
-    expect(await screen.findByTestId("room-master-counts")).toHaveTextContent("1 rooms change · 0 unchanged · 1 not matched · 0 lines with errors");
+    expect(await screen.findByTestId("room-master-counts")).toHaveTextContent("1 room changes · 0 unchanged · 1 not matched · 0 lines with errors");
     expect(screen.getByTestId("rm-row-changed")).toHaveTextContent(/Capacity:\s*58\s*→\s*60/);
     expect(screen.getByTestId("rm-row-changed")).toHaveTextContent(/Tags:\s*–\s*→\s*PC/);
     expect(state.upload).not.toHaveBeenCalled();
     await userEvent.click(screen.getByTestId("room-master-apply"));
     await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));
     expect(state.upload.mock.calls[0]![0]).toBe("room-master");
-    expect(await screen.findByTestId("room-master-result")).toHaveTextContent("2 rows read · 1 rooms updated · 1 created");
+    expect(await screen.findByTestId("room-master-result")).toHaveTextContent("2 rows read · 1 room updated · 1 created");
   });
 
   it("HB-23d UX-03: a room master handed over by the helper is already here: diff shown, focus on apply, sent by token", async () => {
@@ -131,7 +135,7 @@ describe("room master", () => {
       [csv],
     );
     wrap(<RoomMasterImport term={{ id: 1, code: "2026-BAHAR", start_date: "2026-02-02" }} onStep={() => undefined} onBack={() => undefined} />);
-    expect(await screen.findByTestId("room-master-counts")).toHaveTextContent("1 rooms change");
+    expect(await screen.findByTestId("room-master-counts")).toHaveTextContent("1 room changes");
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("room-master-apply")));
     await userEvent.click(screen.getByTestId("room-master-apply"));
     await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));

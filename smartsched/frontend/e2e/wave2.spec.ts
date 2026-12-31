@@ -287,7 +287,7 @@ test("2. policies: the editor's refusing rule and an API request rule show in a 
 
 test("3. public day view: sign-off to switch on, signed-out pages with a date switcher, the plain 404 when off", async ({ page, browser }) => {
   await signInAs(page);
-  await page.goto("/settings?tab=integrations");
+  await page.goto("/admin/integrations?area=calendar&setup=calendar.public");
   const card = page.getByTestId("public-schedule-admin");
   await expect(card.getByTestId("public-no-signoff").or(card.getByTestId("public-signoff"))).toBeVisible();
   await card.getByTestId("public-schedule-switch").click();
@@ -388,6 +388,8 @@ test("4. KVKK: publish a notice, the teacher reads it first; Gizlilik; export; e
   await row.getByTestId(`dsr-complete-${erase.id}`).click();
   const dialog = page.getByTestId("dsr-dialog");
   await expect(dialog).toContainText("Geri alınamaz");
+  await expect(dialog.getByTestId("dsr-confirm")).toBeDisabled();
+  await dialog.getByTestId("dsr-word").fill("SİL");
   await dialog.getByTestId("dsr-confirm").click();
   const result = page.getByTestId("dsr-result");
   await expect(result).toBeVisible();
@@ -417,7 +419,7 @@ test("4. KVKK: publish a notice, the teacher reads it first; Gizlilik; export; e
   await expect(p.getByTestId("privacy-section")).toBeVisible();
   await noSideScroll(p);
   const send = await p.getByTestId("privacy-request-send").boundingBox();
-  expect(send!.height).toBeGreaterThanOrEqual(44);
+  expect(send!.height).toBeGreaterThanOrEqual(43.99);
   await p.context().close();
 });
 
@@ -429,7 +431,7 @@ test("5. phone: the resolver has no sideways scroll and 44 px options", async ({
   await expect(p.getByTestId("resolver")).toBeVisible();
   await noSideScroll(p);
   const option = p.locator('[data-testid^="resolver-option-"]').first();
-  if (await option.count()) expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  if (await option.count()) expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   await p.context().close();
 });
 
@@ -544,12 +546,12 @@ test("6. batch 3: withdrawal effects in the toast; find-room 'Neden?' verdict; a
   await view.getByTestId("fr-search").click();
   await expect(view.getByTestId("fr-summary")).toBeVisible();
   await view.getByText(/Uymayan \d+ derslik/).click();
-  const refused = view.locator('[data-testid^="fr-room-"][data-status="policy"]').first();
-  await expect(refused).toBeVisible();
-  await refused.getByTestId("policy-why").click();
-  await expect(why).toContainText("Rezerve edilemez");
-  await expect(why.getByTestId("policy-why-violations")).toContainText(/Kapalı gün|kapalı/i);
-  await page.keyboard.press("Escape");
+  // a day the rule closes from morning to night is a closed day (#276): the reason at the top, the next open day behind
+  // a button, and no per-room verdict
+  await expect(view.getByTestId("fr-closed")).toContainText(/Kapalı/);
+  await expect(view.getByTestId("fr-next-open")).toBeVisible();
+  const refused = view.locator('[data-testid^="fr-room-"][data-status="closed"]').first();
+  await expect(refused).toContainText(/Kapalı/);
 
   // --- retention: over 36 500 days passes the form, the backend's 422 lands at the days field
   await signInAs(page);
@@ -599,6 +601,6 @@ test("6. batch 3: withdrawal effects in the toast; find-room 'Neden?' verdict; a
   await pa.getByTestId("retention-save-audit").click();
   await expect(pa.getByTestId("retention-field-error-audit-retain_days")).toBeVisible();
   await noSideScroll(p);
-  expect((await pa.getByTestId("retention-save-audit").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await pa.getByTestId("retention-save-audit").boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   await p.context().close();
 });

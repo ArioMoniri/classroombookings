@@ -3,11 +3,12 @@
  * A glass panel anchored to a point (drop location, drag-create block). Motion pattern §1 "materialise":
  * the glass element scales 0.96 → 1 and fades (glassMorph); its *content* clears a 6 px blur (never a filter
  * on the backdrop-filter element, G6). Transform origin points at the anchor. Esc and an outside press close
- * it; focus moves in on open and returns to the opener on close.
+ * it, and browser / phone Back does too; focus moves in on open and returns to the opener on close.
  */
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useBackCloses } from "@/components/ui/use-back-closes";
 import { springs, tween, useReduce } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -66,6 +67,8 @@ export function FloatingPanel({ open, anchor, onClose, labelledBy, width = 340, 
       if (back instanceof HTMLElement) back.focus({ preventScroll: true });
     };
   }, [open, onClose]);
+
+  useBackCloses(open, onClose);
 
   if (typeof document === "undefined") return null;
   return createPortal(

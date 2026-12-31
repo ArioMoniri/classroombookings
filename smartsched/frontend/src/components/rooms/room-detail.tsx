@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { SettleStack, Settling, SettlingCard } from "@/components/common/settle-stack";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,7 +23,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { spanText } from "@/components/timetable/model/check";
-import { dateOf } from "@/components/timetable/model/dates";
+import { dateOf, todayIso } from "@/components/timetable/model/dates";
 import { lastDaytimePeriod } from "@/components/timetable/model/periods";
 import { heatStep } from "@/components/timetable/model/heat";
 import { chipVars } from "@/components/timetable/event-chip";
@@ -30,16 +31,19 @@ import { useCalendarData } from "@/components/timetable/use-calendar-data";
 import "@/components/timetable/calendar.css";
 import { calendarApi, calKeys, useHeat } from "@/lib/api/calendar";
 import { HttpError } from "@/lib/api/client";
+import { useBookingContext } from "@/lib/api/crbs";
 import { useRoom } from "@/lib/api/hooks";
 import { useI18n } from "@/lib/i18n/provider";
+import { usePermissions } from "@/lib/permissions";
 import { PERIODS, PERIODS_PER_DAY, dayName } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { RoomVisual, floorText, nowLine, tagWords } from "./room-card";
 import { freeRuns, heldAt, roomWeek, rowSegments, weekClasses, weekShare, type FreeRun, type RoomCell } from "./room-occupancy";
-import { defaultWeek, useRunNow } from "./use-room-week";
+import { defaultWeek, roomPanels, useRunNow } from "./use-room-week";
 import { BareButton } from "@/components/shell/bare-button";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
 import { RoomClassesList, RoomDayView, initialDay } from "./room-day-view";
+import { RoomBookAction, RoomFreeTimes, roomWeekDay, useRoomFree } from "./room-free-times";
 
 
 export function RoomDetail({ id }: { id: number }) {
@@ -48,12 +52,15 @@ export function RoomDetail({ id }: { id: number }) {
   const params = useSearchParams();
   const qc = useQueryClient();
   const room = useRoom(id);
-  const cal = useCalendarData(Number(params.get("run") ?? "") || null);
+  // #119: the week grid and heat come from the planning run; a room.view-only reader gets the room card alone, no 403
+  const { can, loading: permsLoading } = usePermissions();
+  const cal = useCalendarData(Number(params.get("run") ?? "") || null, { enabled: can("planning.view") });
   const now = useRunNow(cal.model);
   const week = defaultWeek(cal.model, now, Number(params.get("week") ?? "") || null);
   const weekList = cal.model?.weeks ?? [];
   const weekIdx = week !== null ? weekList.indexOf(week) : -1;
   const heat = useHeat(cal.runId, { scale: "term", roomId: id });
+  const panels = roomPanels(cal, heat);
   const [minLen, setMinLen] = useState(2);
   const [evening, setEvening] = useState(false);
   const [picked, setPicked] = useState<FreeRun | null>(null);
@@ -76,6 +83,10 @@ export function RoomDetail({ id }: { id: number }) {
   const day = pickedDay !== null && days.includes(pickedDay) ? pickedDay : initialDay(days, now?.day ?? (((new Date().getDay() + 6) % 7) + 1));
 
   const r = room.data;
+  // without a run of their own to read, the free times come from the booking grid (round 16: a teacher saw none)
+  const fromGrid = !permsLoading && (!panels.timetable || panels.noRun);
+  const free = useRoomFree(id, params.get("date") ?? todayIso(), { enabled: fromGrid && !!r, mayBook: can("book_single.create") || can("book_recur.create"), bookable: !!r?.is_bookable });
+  const freeCard = fromGrid && free.bookable && free.mayBook && !free.restricted;
   if (room.isError) {
     return (
       <div className="flex flex-col items-start gap-3">
@@ -111,22 +122,50 @@ export function RoomDetail({ id }: { id: number }) {
           </p>
           {nowCell !== undefined ? <p className={cn("type-callout", nowCell ? "text-label-1" : "text-status-feasible-fg")}>{nowLine(nowCell, t)}</p> : null}
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" render={<Link href={calHref} />} nativeButton={false} data-testid="room-open-calendar">
-            <CalendarDays aria-hidden />{t("roomsV2.openWeek")}
-          </Button>
-          {bookingsOn ? (
-            <Button size="sm" onClick={() => document.getElementById("free-finder")?.focus()} data-testid="room-book">{t("roomsV2.book")}</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* FLT R3 #57: /timetable is a planning page; a room.view-only reader (403 on the run index) gets no dead link */}
+          {panels.timetable ? (
+            <Button variant="outline" size="sm" render={<Link href={calHref} />} nativeButton={false} data-testid="room-open-calendar">
+              <CalendarDays aria-hidden />{t("roomsV2.openWeek")}
+            </Button>
+          ) : !permsLoading && r.is_bookable ? (
+            // the grid lists bookable rooms only: a closed room has no week there, so no dead link
+            <RoomWeekLink id={id} date={params.get("date")} />
+          ) : null}
+          {permsLoading ? null : fromGrid ? (
+            <RoomBookAction free={free} />
+          ) : bookingsOn ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                // the first free time is picked, so the booking step shows under it
+                if (!picked && runs[0]) setPicked(runs[0]);
+                document.getElementById("free-finder")?.focus();
+              }}
+              data-testid="room-book"
+            >
+              {t("roomsV2.book")}
+            </Button>
           ) : null}
         </div>
       </div>
 
-      {cal.noRun ? <p className="type-callout text-label-2">{t("roomsV2.noRun")}</p> : null}
+      {panels.noRun ? <p className="type-callout text-label-2">{t("roomsV2.noRun")}</p> : null}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-4">
+      {/* the second column is made of the same run as the week: shown before it, it is empty and then pushed down */}
+      <SettleStack below="xl" capMs={10_000} className={cn("grid gap-4", (r.photo_url || panels.timetable || freeCard) && "xl:grid-cols-[minmax(0,1fr)_340px]")}>
+        <SettleStack className="flex min-w-0 flex-col gap-4">
+          {/* until the permissions are here it is not known whether the week stands on this page */}
+          <Settling when={permsLoading} />
           {r.photo_url ? <RoomVisual room={r} variant="hero" className="max-h-[360px]" /> : null}
+          {/* round 16: without the run's week the free times are the page's content, so they take the wide column */}
+          {fromGrid ? <RoomFreeTimes free={free} phone={phone} /> : null}
 
+          {/* a room.view-only user has no run access: the timetable panels stay out quietly (roomPanels) */}
+          {panels.timetable && cal.loading ? (
+            <SettlingCard title={t("roomsV2.weekly")} rows={8} data-testid="room-week-loading" />
+          ) : panels.timetable ? (
+            <>
           <Card className="gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="type-headline">{t("roomsV2.weekly")}</h2>
@@ -145,7 +184,7 @@ export function RoomDetail({ id }: { id: number }) {
               ) : (
                 <WeekGrid grid={grid} days={days} picked={picked} onPick={bookingsOn ? setPicked : undefined} now={now && now.week === week ? now : null} />
               )
-            ) : cal.loading ? <Skeleton className="h-48 rounded-xl" /> : null}
+            ) : null}
             <Legend />
           </Card>
 
@@ -173,7 +212,7 @@ export function RoomDetail({ id }: { id: number }) {
                         <td className="py-1.5 pr-2 pl-4">{dayName(e.day, locale, "short")}</td>
                         <td className="px-2 tabular-nums">{spanText(e.sp, e.ep)}</td>
                         <td className="px-2">
-                          <Link href={`/timetable?lens=week&subject=room:${id}&week=${week}&day=${e.day}&sel=${e.a.id}${cal.runId ? `&run=${cal.runId}` : ""}`} className="flex items-center gap-2 font-semibold hover:underline">
+                          <Link href={`/timetable?lens=week&subject=room:${id}&week=${week}&day=${e.day}&sel=${e.a.id}${cal.runId ? `&run=${cal.runId}` : ""}`} className="flex items-center gap-2 font-semibold hover:underline pointer-coarse:min-h-11">
                             <span aria-hidden className="h-3.5 w-[3px] rounded-full" style={{ background: `var(--fac-${e.a.slot}-bar)` }} />
                             {e.a.label}
                           </Link>
@@ -187,10 +226,13 @@ export function RoomDetail({ id }: { id: number }) {
               </div>
             )}
           </Card>
-        </div>
+            </>
+          ) : null}
+        </SettleStack>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card className="gap-3 p-4">
+        <SettleStack className="flex min-w-0 flex-col gap-4">
+          {permsLoading || fromGrid ? null : (
+          <Card data-settling={cal.loading || undefined} className="gap-3 p-4">
             <h2 id="free-finder" tabIndex={-1} className="type-headline outline-hidden">{t("roomsV2.freeFinder")}</h2>
             <SegmentedControl
               size="sm"
@@ -230,8 +272,10 @@ export function RoomDetail({ id }: { id: number }) {
               ) : (
                 <p className="type-callout text-label-2">{t("roomsV2.noFree", { w: week ?? "" })}</p>
               )
+            ) : cal.loading ? (
+              <Skeleton className="h-40 rounded-xl" />
             ) : null}
-            {!bookingsOn ? <p className="type-footnote text-label-2">{t("roomsV2.bookingsOff")}</p> : picked ? null : <p className="type-footnote text-label-2">{t("roomsV2.pickSlot")}</p>}
+            {cal.loading ? null : !bookingsOn ? <p className="type-footnote text-label-2">{t("roomsV2.bookingsOff")}</p> : picked ? null : <p className="type-footnote text-label-2">{t("roomsV2.pickSlot")}</p>}
             {picked && cal.model && week !== null ? (
               <BookingForm
                 roomId={id}
@@ -247,11 +291,14 @@ export function RoomDetail({ id }: { id: number }) {
               />
             ) : null}
           </Card>
+          )}
 
-          <Card className="gap-3 p-4">
-            <h2 className="type-headline">{t("roomsV2.termHeat")}</h2>
-            <TermStrip cells={heat.data?.cells ?? []} week={week} onWeek={setWeek} />
-          </Card>
+          {panels.heat ? (
+            <Card data-settling={heat.isLoading || undefined} className="gap-3 p-4">
+              <h2 className="type-headline">{t("roomsV2.termHeat")}</h2>
+              <TermStrip cells={heat.data?.cells ?? []} week={week} onWeek={setWeek} />
+            </Card>
+          ) : null}
 
           <Card variant="plain" className="gap-2 p-4">
             <h2 className="type-headline">{t("roomsV2.facts")}</h2>
@@ -263,8 +310,8 @@ export function RoomDetail({ id }: { id: number }) {
               {r.notes ? <><dt className="text-label-2">{t("roomsV2.notes")}</dt><dd>{r.notes}</dd></> : null}
             </dl>
           </Card>
-        </div>
-      </div>
+        </SettleStack>
+      </SettleStack>
     </div>
   );
 }
@@ -276,12 +323,13 @@ function cellClass(c: RoomCell): string {
   return "";
 }
 
-/** 7 × 18 occupancy grid: one merged mark per class/block/booking span, free cells pickable for booking. */
-function WeekGrid({ grid, days, picked, onPick, now }: { grid: RoomCell[][]; days: number[]; picked: FreeRun | null; onPick?: (f: FreeRun) => void; now: { day: number; period: number | null } | null }) {
+/** 7 × 18 occupancy grid: one merged mark per class/block/booking span, free cells pickable for booking. On touch every
+ * cell is 44 × 44 px (R20 ADM-004); the grid scrolls inside its card, as it already did below 720 px. */
+export function WeekGrid({ grid, days, picked, onPick, now }: { grid: RoomCell[][]; days: number[]; picked: FreeRun | null; onPick?: (f: FreeRun) => void; now: { day: number; period: number | null } | null }) {
   const { t, locale } = useI18n();
   return (
     <div className="overflow-x-auto" data-testid="room-week-grid">
-      <div role="grid" aria-label={t("roomsV2.weekly")} className="grid min-w-[720px] gap-[2px] type-caption" style={{ gridTemplateColumns: `44px repeat(${PERIODS_PER_DAY}, minmax(30px, 1fr))` }}>
+      <div role="grid" aria-label={t("roomsV2.weekly")} className="grid min-w-[720px] gap-[2px] type-caption pointer-coarse:[--cell-min:44px]" style={{ gridTemplateColumns: `44px repeat(${PERIODS_PER_DAY}, minmax(var(--cell-min,30px), 1fr))` }}>
         <div role="row" className="contents">
           <span role="columnheader" style={{ gridRow: 1, gridColumn: 1 }} />
           {PERIODS.map((p) => (
@@ -313,11 +361,11 @@ function WeekGrid({ grid, days, picked, onPick, now }: { grid: RoomCell[][]; day
                     const ep = p < PERIODS_PER_DAY && row[p].kind === "free" ? p + 1 : p;
                     onPick({ day, sp: p, ep, length: ep - p + 1 });
                   }}
-                  className={cn("h-7 rounded-[4px] bg-fill-3 hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)", isPicked && "bg-tint-soft edge-tint", isNow && "border-b-2 border-(--now)")}
+                  className={cn("h-7 pointer-coarse:h-11 rounded-xs bg-fill-3 hover:bg-fill-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)", isPicked && "bg-tint-soft edge-tint", isNow && "border-b-2 border-(--now)")}
                   style={{ gridRow, gridColumn: p + 1 }}
                 />
               ) : (
-                <span key={p} role="gridcell" aria-label={label} className={cn("h-7 rounded-[4px] bg-fill-3", isNow && "border-b-2 border-(--now)")} style={{ gridRow, gridColumn: p + 1 }} />
+                <span key={p} role="gridcell" aria-label={label} className={cn("h-7 pointer-coarse:h-11 rounded-xs bg-fill-3", isNow && "border-b-2 border-(--now)")} style={{ gridRow, gridColumn: p + 1 }} />
               );
             }
             const { cell: c, sp, ep } = seg;
@@ -329,7 +377,7 @@ function WeekGrid({ grid, days, picked, onPick, now }: { grid: RoomCell[][]; day
                 aria-label={label}
                 title={label}
                 data-conflict={c.kind === "class" && c.conflict ? "true" : undefined}
-                className={cn("!relative h-7 min-w-0 overflow-hidden rounded-[4px] font-semibold whitespace-nowrap", cellClass(c), c.kind === "class" ? "justify-center" : "flex items-center px-1.5")}
+                className={cn("!relative h-7 pointer-coarse:h-11 min-w-0 overflow-hidden rounded-xs font-semibold whitespace-nowrap", cellClass(c), c.kind === "class" ? "justify-center" : "flex items-center px-1.5")}
                 style={{ gridRow, gridColumn: `${sp + 1} / ${ep + 2}`, ...(c.kind === "class" ? chipVars(c.fac) : {}) }}
               >
                 <span className="truncate">{c.label}</span>
@@ -359,33 +407,61 @@ function Legend() {
   );
 }
 
-/** Term occupancy for this room: one row per week (7 day cells), the row picks the week. */
-function TermStrip({ cells, week, onWeek }: { cells: { week: number | null; day: number; occupancy: number; in_term: boolean }[]; week: number | null; onWeek: (w: number) => void }) {
+/**
+ * #145: without timetable access the room's week is on the booking grid (room view), on the day the reader came with or
+ * today. The grid refuses a day outside every term, so in a break the link goes to the first week of the next term, after
+ * the last term to its last week, and with no term at all one sentence stands in its place.
+ */
+function RoomWeekLink({ id, date }: { id: number; date: string | null }) {
+  const { t } = useI18n();
+  const ctx = useBookingContext();
+  if (ctx.isPending) return null;
+  const day = date ?? todayIso();
+  const sessions = ctx.data?.sessions;
+  const query: Record<string, string> = { display: "room", room: String(id), ...(date ? { date } : {}) };
+  if (sessions) {
+    const at = roomWeekDay(sessions, day);
+    if (!at) return <p className="max-w-xs type-footnote text-label-2" data-testid="room-no-week">{t("roomsV2.noWeek")}</p>;
+    if (at.term) Object.assign(query, { date: at.date, term: String(at.term) });
+  }
+  return (
+    <Button variant="outline" size="sm" render={<Link href={`/bookings?${new URLSearchParams(query).toString()}`} />} nativeButton={false} data-testid="room-open-grid">
+      <CalendarDays aria-hidden />{t("reserve.room.week")}
+    </Button>
+  );
+}
+
+/** Term occupancy for this room: one row per week (7 day cells and the week's share in figures), the row picks the week. */
+export function TermStrip({ cells, week, onWeek }: { cells: { week: number | null; day: number; occupancy: number; in_term: boolean }[]; week: number | null; onWeek: (w: number) => void }) {
   const { t, locale } = useI18n();
   const weeks = [...new Set(cells.map((c) => c.week).filter((w): w is number => w !== null))].sort((a, b) => a - b);
   if (!weeks.length) return <Skeleton className="h-40 rounded-xl" />;
   const at = new Map(cells.map((c) => [`${c.week}:${c.day}`, c]));
   return (
     <div className="flex flex-col gap-[3px]" data-testid="room-term-heat">
-      <div className="grid grid-cols-[32px_repeat(7,1fr)] gap-[3px] text-center text-2xs pointer-coarse:type-caption text-label-3" aria-hidden>
+      <div className="grid grid-cols-[32px_repeat(7,1fr)_36px] gap-[3px] text-center text-2xs pointer-coarse:type-caption text-label-3" aria-hidden>
         <span />
         {[1, 2, 3, 4, 5, 6, 7].map((d) => <span key={d}>{dayName(d, locale, "short").slice(0, 2)}</span>)}
+        <span />
       </div>
       {weeks.map((w) => {
         const row = [1, 2, 3, 4, 5, 6, 7].map((d) => at.get(`${w}:${d}`));
         const mean = row.slice(0, 5).reduce((s, c) => s + (c?.occupancy ?? 0), 0) / 5;
+        const share = t("roomsV2.occupancyShort", { p: Math.round(mean * 100) });
         return (
           <BareButton
             key={w}
             onClick={() => onWeek(w)}
-            aria-label={`${t("roomsV2.heatWeek", { w })} · ${t("roomsV2.occupancyShort", { p: Math.round(mean * 100) })}`}
+            aria-label={`${t("roomsV2.heatWeek", { w })} · ${share}`}
             aria-current={w === week ? "true" : undefined}
-            className={cn("grid grid-cols-[32px_repeat(7,1fr)] items-center gap-[3px] rounded-md p-0.5 text-left pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)", w === week ? "bg-tint-soft" : "hover:bg-fill-3")}
+            className={cn("grid grid-cols-[32px_repeat(7,1fr)_36px] items-center gap-[3px] rounded-md p-0.5 text-left pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)", w === week ? "bg-tint-soft" : "hover:bg-fill-3")}
           >
             <span className="type-caption font-semibold text-label-2 tabular-nums">H{w}</span>
             {row.map((c, i) => (
               <span key={i} title={c ? t("roomsV2.heatCell", { w, day: dayName(i + 1, locale), p: Math.round(c.occupancy * 100) }) : undefined} className="cal-heat h-3.5 rounded-[3px]" data-step={c ? heatStep(c.occupancy) : 0} data-out={c && !c.in_term ? "true" : undefined} />
             ))}
+            {/* #198: the share in figures, for those who cannot tell the shades apart or have no hover */}
+            <span className="text-right type-caption text-label-2 tabular-nums">{share}</span>
           </BareButton>
         );
       })}

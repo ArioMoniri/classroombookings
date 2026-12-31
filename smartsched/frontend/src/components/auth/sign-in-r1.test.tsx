@@ -118,12 +118,13 @@ describe("local sign-in form (T-R1-09)", () => {
 
   it("lands on the first page the permissions allow", () => {
     expect(homeFor(["planning.view", "book_single.create"])).toBe("/dashboard");
-    expect(homeFor(["book_single.create", "room.view"])).toBe("/bookings");
+    expect(homeFor(["book_single.create", "room.view"])).toBe("/reserve");
     expect(homeFor(["approvals.decide", "room.view"])).toBe("/approvals");
     // F-11 S04: a user administrator without planning or booking rights
     expect(homeFor(["setup.users", "setup.roles", "room.view"])).toBe("/admin/users");
     expect(homeFor(["setup.roles"])).toBe("/admin/roles");
-    expect(homeFor(["setup.settings"])).toBe("/admin/settings");
+    expect(homeFor(["setup.settings"])).toBe("/admin/settings"); // not /admin/planning, whose primary guard is planning.admin
+    expect(homeFor(["setup.rooms_acl"])).toBe("/admin/access"); // the first section that takes it (no primary match)
     expect(homeFor(["room.view"])).toBe("/bookings");
     expect(homeFor([])).toBe("/profile");
     expect(homeFor(undefined)).toBe("/dashboard");

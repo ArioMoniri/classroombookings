@@ -15,7 +15,7 @@ export default {
   async setup({ page }) {
     await cancelMine(page, [NOTE, "Tutorial, both groups"]);
     const rooms = (await api(page, "/room-admin/rooms")).data ?? [];
-    const group = rooms.find((r) => r.code.startsWith("C"))?.room_group_id;
+    const group = rooms.find((r) => r.room_group_id && r.code.startsWith("C"))?.room_group_id;
     const date = await nextTeachingDay(page);
     const grid = await dayGrid(page, date, group);
     const [slot] = freeRun(grid, 1, { maxPeriod: 4 });

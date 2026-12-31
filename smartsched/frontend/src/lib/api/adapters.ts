@@ -187,6 +187,7 @@ export function importJob(v: unknown): unknown {
       ...(typeof summary.dry_run === "boolean" ? { dry_run: summary.dry_run } : {}),
       ...(num(summary.applied_job_id) !== null ? { applied_job_id: num(summary.applied_job_id) } : {}),
       ...(num(summary.preview_of) !== null ? { preview_of: num(summary.preview_of) } : {}),
+      ...(str(summary.undone_at) ? { undone_at: str(summary.undone_at) } : {}),
       ...(isRec(summary.diff) ? { diff: summary.diff } : {}),
       ...(isRec(summary.extra) && isRec(summary.extra.rebuilt_import_values)
         ? { rebuilt_import_values: { from_audit: num(summary.extra.rebuilt_import_values.from_audit, 0) ?? 0, edited_unknown: num(summary.extra.rebuilt_import_values.edited_unknown, 0) ?? 0 } }
@@ -385,6 +386,8 @@ export function settings(v: unknown): unknown {
   const model = str(v.anthropic_model) ?? DEFAULT_MODELS[0];
   return {
     anthropic_api_key_masked: masked,
+    // the last real test of exactly this key (#253); a key that was never tested says nothing
+    anthropic_api_key_test: isRec(key) && key.set && (key.status === "ok" || key.status === "failed") ? { ok: key.status === "ok", detail: str(key.detail) ?? "" } : null,
     anthropic_model: model,
     available_models: strs(v.available_models).length ? strs(v.available_models) : [...new Set([...DEFAULT_MODELS, model])],
     solver_default_time_limit: num(v.solver_default_time_limit, 120),

@@ -5,7 +5,9 @@ every export must give >= 99 % of the xlsx meetings, compared on their natural k
 
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 from collections import Counter
 from datetime import date
 from pathlib import Path
@@ -158,7 +160,7 @@ def intake_v1_doc() -> dict:
                 "start": "13.30",
                 "end": "16:00",
                 "rooms": "A 204",
-                "instructors": "Dr.Öğr.Üyesi Elçim Elgün Kırımlı",
+                "instructors": "Dr.Öğr.Üyesi Kutsoy Sevmen Tokpınar",
                 "weeks": "1-14",
             }
         ],
@@ -346,9 +348,9 @@ RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20260601T000000Z
 EXDATE;TZID=Europe/Istanbul:20260420T133000
 SUMMARY:MAT 112 §1 Kalkülüs II
 LOCATION:A 204 / A 205
-ORGANIZER;CN=Elçim Kırımlı:mailto:elcim@uni.edu.tr
+ORGANIZER;CN=Kutsoy Tokpınar:mailto:kutsoy@uni.edu.tr
 ATTENDEE;CN=Öğrenci:mailto:ogr@uni.edu.tr
-DESCRIPTION:Sorular: elcim@uni.edu.tr"""
+DESCRIPTION:Sorular: kutsoy@uni.edu.tr"""
     utc = "UID:u2\r\nDTSTART:20260303T053000Z\r\nDTEND:20260303T071000Z\r\nSUMMARY:FZT 2002\r\nLOCATION:B 101"
     data = _ics(weekly, utc)
     found, warnings = instances(data, formats.REGISTRY["ics"].limits)
@@ -360,7 +362,7 @@ DESCRIPTION:Sorular: elcim@uni.edu.tr"""
     assert first["room_code"] == "A204" and recs[1]["room_code"] == "A205" and first["course_codes"] == ["MAT112"]
     assert first["section"] == "1" and first["day"] == 1 and first["date"] == "2026-03-02"
     blob = json.dumps(recs, ensure_ascii=False)
-    assert "elcim@" not in blob and "Kırımlı" not in blob and "ogr@" not in blob  # no ORGANIZER / ATTENDEE
+    assert "kutsoy@" not in blob and "Tokpınar" not in blob and "ogr@" not in blob  # no ORGANIZER / ATTENDEE
     fzt = next(r for r in recs if r["course_codes"] == ["FZT2002"])
     assert (fzt["start"], fzt["end"]) == ("08:30", "10:10")  # UTC -> Europe/Istanbul
     # a window (the term) clips the expansion
@@ -405,3 +407,82 @@ def test_the_cp1254_export_transcodes_to_the_workbooks_own_values(tmp_path: Path
     # a comma decimal that is no number Excel would write back stays text (a "11,40" time, a "1,2,3" list)
     assert formats.typed("11,40", decimal=",") == "11,40" and formats.typed("1,2,3", decimal=",") == "1,2,3"
     assert formats.typed("0,5", decimal=",") == 0.5 and formats.typed("0,5") == "0,5"  # only in a comma-decimal file
+
+
+# --------------------------------------------------------------------------- marks a board loses outside .xlsx (L804)
+
+STYLES = (
+    '<office:automatic-styles xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+    'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">'
+    '<style:style style:name="ce1"><style:table-cell-properties fo:background-color="#ffff00"/></style:style>'
+    '<style:style style:name="ce2"><style:table-cell-properties fo:background-color="transparent"/></style:style>'
+    "</office:automatic-styles>"
+)
+
+
+def _board_ods(attrs: str = "", inner: str = "") -> bytes:
+    note = f"<table:table-cell{attrs}>{inner}<text:p>MAT 112</text:p></table:table-cell>"
+    heads = _ods_row(_ods_cell(), _ods_cell("Pazartesi")) + _ods_row(
+        _ods_cell("Saat"), _ods_cell("A 101", attrs='table:style-name="ce1"')
+    )
+    body = '<table:table table:name="S">' + heads + _ods_row(_ods_cell("09:00-09:50"), note) + "</table:table>"
+    whole = exports.ODS_CONTENT_HEAD.replace("<office:body>", STYLES + "<office:body>")
+    data = exports.ods_from_content(body)
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(out, "w") as dst:
+        for info in src.infolist():
+            raw = src.read(info)
+            if info.filename == "content.xml":
+                raw = raw.decode().replace(exports.ODS_CONTENT_HEAD, whole).encode()
+            dst.writestr(info, raw)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("attrs", "inner", "lost"),
+    [
+        ("", "", set()),  # the coloured room header alone does not matter
+        (' table:style-name="ce2"', "", set()),
+        (' table:style-name="ce1"', "", {"fills"}),
+        ("", "<office:annotation><text:p>not</text:p></office:annotation>", {"comments"}),
+    ],
+)
+def test_ods_knows_which_marks_it_did_not_keep(attrs, inner, lost):
+    r = render_file(_board_ods(attrs, inner), "board.ods")
+    assert r.lost == lost and r.grids[0].cells[2][1] == "MAT 112"
+
+
+def test_xls_knows_which_marks_it_did_not_keep():
+    from types import SimpleNamespace as NS
+
+    from app.council.formats_sheets import _xls_lost
+
+    fill, plain = (NS(background=NS(fill_pattern=p, pattern_colour_index=13)) for p in (1, 0))
+
+    def sheet(xf: int, notes: dict) -> NS:
+        return NS(
+            cell_note_map=notes, row_types=lambda r: [1, 1], cell_xf_index=lambda r, c: xf if (r, c) == (2, 1) else 1
+        )
+
+    book = NS(formatting_info=True, xf_list=[fill, plain], colour_map={13: (255, 255, 0)})
+    assert _xls_lost(book, sheet(1, {}), 3, 2) == set()
+    assert _xls_lost(book, sheet(0, {(2, 1): "x"}), 3, 2) == {"fills", "comments"}
+    assert _xls_lost(book, sheet(1, {(0, 0): "title"}), 3, 2) == set()
+    white = NS(formatting_info=True, xf_list=[fill, plain], colour_map={13: (255, 255, 255)})
+    assert _xls_lost(white, sheet(0, {}), 3, 2) == set()
+
+
+def test_only_a_board_says_which_marks_are_missing():
+    from types import SimpleNamespace as NS
+
+    from app.council import i18n
+    from app.council.orchestrator import BOARD_CSV, BOARD_LOST, board_marks
+
+    board, table = [NS(kind="timetable_grid")], [NS(kind="request_list")]
+    assert board_marks(NS(format="csv", lost=set()), board) == BOARD_CSV
+    assert board_marks(NS(format="csv", lost=set()), table) is None
+    assert board_marks(NS(format="ods", lost=set()), board) is None
+    assert board_marks(NS(format="xlsx", lost=set()), board) is None
+    assert board_marks(NS(format="xls", lost={"fills"}), board) == BOARD_LOST[("fills",)]
+    for text in (BOARD_CSV, *BOARD_LOST.values()):
+        assert "çizelge" in i18n.localize(text, "tr").casefold(), text

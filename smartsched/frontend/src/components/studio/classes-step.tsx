@@ -1,32 +1,38 @@
 "use client";
 
-import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlertTriangle, Search, SlidersHorizontal, X } from "lucide-react";
+import { AlertTriangle, MoreHorizontal, Search, SlidersHorizontal, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { NativeSelect } from "@/components/common/native-select";
 import { StatusBadge } from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { AdaptiveContent, AdaptivePopover, AdaptiveTrigger } from "./adaptive-popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import type { ClassRow, MeetingPatch, Pin } from "@/lib/api/studio-schemas";
+import { useRoomNeeds, type RoomNeed } from "@/lib/api/wave1";
 import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { springs, tween, useReduce } from "@/lib/motion";
 import { dayName } from "@/lib/time";
+import { singleKeysBlocked } from "@/lib/single-keys";
 import { cn } from "@/lib/utils";
 import { coarseHitArea } from "@/components/ui/hit-area";
-import { ChangedMark, DayTimeCell, ModeCell, PinCell, RoomsCell, StudentsCell } from "./class-cells";
+import { ChangedMark, DayTimeCell, ModeCell, PinCell, RoomsCell, StudentsCell, WeeksCell, dayTimeLabel } from "./class-cells";
+import { downloadClasses } from "./classes-csv";
+import { formatPattern } from "@/components/bookings/date-format";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { BulkEdit } from "./bulk-edit";
 import { isPlacementPin } from "./studio-reducer";
 import { EMPTY_FILTERS, QUICK_FILTERS, activeFilterCount, filterClasses, filterOptions, quickCounts, type ClassFilters, type QuickFilter } from "./class-filters";
 import { ConfirmDialog } from "./confirm-dialog";
+import { focusSoon } from "./focus-after";
 import { plainRuleText } from "./rule-helpers";
 import { useStudio } from "./studio-context";
 import { useClassEdit } from "./use-class-edit";
@@ -59,11 +65,46 @@ export function useIsNarrow(): boolean {
   return useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW_QUERY).matches, () => false);
 }
 
+const NO_NEEDS: RoomNeed[] = [];
+/** Columns of one kind only. An exam's date, time and seats come from the exam list and are not edited here (a changed one can go back to it): the cell
+ *  editors write course meetings, whose ids are other rows. */
+const COURSE_ONLY = new Set(["year", "dayTime", "weeks", "students", "mode", "rooms", "changed"]);
+const EXAM_ONLY = new Set(["examDate", "examTime", "examStudents", "roomsNeeded", "venue"]);
+
+/**
+ * A column's header or cell as elements. Called as a plain function, not through `flexRender`: that renders the function
+ * as a component, and the columns below are new functions whenever a row, a pin or the selection changes, so every cell
+ * was unmounted and mounted again and the focused control with it (#74).
+ */
+function drawn<P extends object>(def: string | ((props: P) => ReactNode) | undefined, props: P): ReactNode {
+  return typeof def === "function" ? def(props) : def;
+}
+
+/** "⋯" of one class: the actions that have no cell of their own. */
+function RowMenu({ row, onMakeRule, onRevert }: { row: ClassRow; onMakeRule: () => void; onRevert: () => void }) {
+  const { t } = useI18n();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<IconButton size="sm" label={t("studio.classes.more", { name: `${row.course_code} §${row.section_label ?? ""}` })} className="pointer-coarse:size-11" data-testid="row-more" />}>
+        <MoreHorizontal aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={onMakeRule} data-testid="row-make-rule">
+          {t("studio.classes.makeRuleRow")}
+        </DropdownMenuItem>
+        {row.changed_fields.length ? <DropdownMenuItem onClick={onRevert}>{t("studio.classes.revertRow")}</DropdownMenuItem> : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) => void }) {
   const { t, n, locale } = useI18n();
   const params = useSearchParams();
-  const { classes, classesLoading, classesError, rowState, dispatch, store, local, rooms, sentence, rules, meta, refresh, kind } = useStudio();
+  const { classes, classesLoading, classesError, rowState, dispatch, local, rooms, sentence, rules, meta, refresh, kind, termWeeks, record } = useStudio();
+  const exam = kind === "EXAM";
   const edits = useClassEdit();
+  const needs = useRoomNeeds(!exam).data ?? NO_NEEDS;
   const reduce = useReduce();
   const narrow = useIsNarrow();
   const ruleParam = params.get("rule");
@@ -73,7 +114,8 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [confirmRevertAll, setConfirmRevertAll] = useState(false);
   const [pinOpen, setPinOpen] = useState<number | null>(null);
-  const [setStudents, setSetStudents] = useState("");
+  const [changeOpen, setChangeOpen] = useState(false);
+  const [pasted, setPasted] = useState<string | null>(null);
   const lastClicked = useRef<number | null>(null);
   const search = useRef<HTMLInputElement>(null);
 
@@ -90,6 +132,9 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
   const pinByEvent = useMemo(() => new Map(local.pins.map((p) => [p.event_id, p])), [local.pins]);
   const placedByEvent = useMemo(() => new Map(local.pins.filter(isPlacementPin).map((p) => [p.event_id, p])), [local.pins]);
   const unlockedIds = useMemo(() => new Set(local.pins.filter((p) => p.unlock && !isPlacementPin(p)).map((p) => p.event_id)), [local.pins]);
+  // in the order of the list: a pasted column fills it from the top
+  const sel = [...shown.filter((r) => selected.has(r.id)), ...(shown.length < rows.length ? rows.filter((r) => selected.has(r.id) && !shown.includes(r)) : [])];
+  const bulkContext = useMemo(() => ({ termWeeks: termWeeks.map((w) => w.index), buildings: [...new Set(rooms.map((r) => r.building_code).filter(Boolean))].sort() }), [termWeeks, rooms]);
   const changedRows = rows.filter((r) => r.changed_fields.length > 0);
   const inPlan = rows.filter((r) => r.schedulable && !rowState.excluded.has(r.id)).length;
   const ruleFilter = filters.ruleId !== null ? rules?.rules.find((r) => r.id === filters.ruleId) : undefined;
@@ -99,13 +144,13 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
     const was = ids.filter((i) => !rowState.excluded.has(i));
     if (!was.length) return;
     dispatch({ type: "exclude", ids: was });
-    store.getState().record({ label, undo: () => dispatch({ type: "include", ids: was }), redo: () => dispatch({ type: "exclude", ids: was }) });
+    record(label, [{ type: "include", ids: was }], [{ type: "exclude", ids: was }]);
   };
   const include = (ids: number[], label: string) => {
     const was = ids.filter((i) => rowState.excluded.has(i));
     if (!was.length) return;
     dispatch({ type: "include", ids: was });
-    store.getState().record({ label, undo: () => dispatch({ type: "exclude", ids: was }), redo: () => dispatch({ type: "include", ids: was }) });
+    record(label, [{ type: "exclude", ids: was }], [{ type: "include", ids: was }]);
   };
   const toggleIn = (r: ClassRow) => (rowState.excluded.has(r.id) ? include([r.id], t("studio.history.putBack")) : exclude([r.id], t("studio.history.leftOut")));
   const onlyThese = () => {
@@ -113,19 +158,27 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
     const before = local.excluded;
     const next = rows.filter((r) => !keep.has(r.id)).map((r) => r.id);
     dispatch({ type: "setExcluded", ids: next });
-    store.getState().record({ label: t("studio.history.onlyThese"), undo: () => dispatch({ type: "setExcluded", ids: before }), redo: () => dispatch({ type: "setExcluded", ids: next }) });
+    record(t("studio.history.onlyThese"), [{ type: "setExcluded", ids: before }], [{ type: "setExcluded", ids: next }]);
   };
   const pin = (p: Pin) => {
     const prev = pinByEvent.get(p.event_id);
     dispatch({ type: "setPin", pin: p });
-    store.getState().record({ label: t("studio.history.pinned"), undo: () => (prev ? dispatch({ type: "setPin", pin: prev }) : dispatch({ type: "unpin", eventId: p.event_id })), redo: () => dispatch({ type: "setPin", pin: p }) });
+    record(t("studio.history.pinned"), [prev ? { type: "setPin", pin: prev } : { type: "unpin", eventId: p.event_id }], [{ type: "setPin", pin: p }]);
     setPinOpen(null);
+  };
+  /** the selected classes in one room, as one undo step; a pinned time stays */
+  const pinAll = (roomId: number) => {
+    const prev = sel.map((r) => ({ id: r.id, pin: pinByEvent.get(r.id) }));
+    const next: Pin[] = prev.map(({ id, pin: p }) => ({ event_id: id, day: p?.day ?? null, start_period: p?.start_period ?? null, room_ids: [roomId] }));
+    const redo = next.map((p) => ({ type: "setPin" as const, pin: p }));
+    redo.forEach(dispatch);
+    record(t("studio.classes.change.done", { n: next.length }), prev.map(({ id, pin: p }) => (p ? { type: "setPin" as const, pin: p } : { type: "unpin" as const, eventId: id })), redo);
   };
   const unpin = (id: number) => {
     const prev = pinByEvent.get(id);
     if (!prev) return;
     dispatch({ type: "unpin", eventId: id });
-    store.getState().record({ label: t("studio.pin.removed"), undo: () => dispatch({ type: "setPin", pin: prev }), redo: () => dispatch({ type: "unpin", eventId: id }) });
+    record(t("studio.pin.removed"), [{ type: "setPin", pin: prev }], [{ type: "unpin", eventId: id }]);
     setPinOpen(null);
   };
   const save = (r: ClassRow, patch: MeetingPatch) => void edits.edit([r], patch);
@@ -144,7 +197,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
     lastClicked.current = id;
   };
 
-  const columns = useMemo<ColumnDef<ClassRow>[]>(
+  const every = useMemo<ColumnDef<ClassRow>[]>(
     () => [
       {
         id: "select",
@@ -211,14 +264,33 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
         ),
         size: 220,
       },
+      { id: "examDate", header: () => t("studio.classes.col.date"), cell: ({ row }) => <span className="whitespace-nowrap">{row.original.date ? formatPattern(row.original.date, "d MMM yyyy EEE", locale) : "—"}</span>, size: 140 },
+      { id: "examTime", header: () => t("studio.classes.col.time"), cell: ({ row }) => <span className={cn("whitespace-nowrap tabular-nums", row.original.start_period === null && "text-status-warning-fg")}>{row.original.time_label ?? t("studio.classes.noTime")}</span>, size: 120 },
+      { id: "examStudents", header: () => t("studio.classes.col.students"), cell: ({ row }) => <ChangedMark row={row.original} group="students" onRevert={(f) => void edits.revert(row.original, f)}><span className="tabular-nums">{row.original.enrolment === null ? "—" : n(row.original.enrolment)}</span></ChangedMark>, size: 84 },
+      { id: "roomsNeeded", header: () => t("studio.classes.col.roomsNeeded"), cell: ({ row }) => <ChangedMark row={row.original} group="roomsNeeded" onRevert={(f) => void edits.revert(row.original, f)}><span className="tabular-nums">{row.original.needs_room ? (row.original.requested_room_count ?? "—") : t("studio.classes.noRoomNeeded")}</span></ChangedMark>, size: 110 },
+      {
+        id: "venue",
+        header: () => t("studio.classes.col.venue"),
+        cell: ({ row }) => {
+          const r = row.original;
+          const text = r.requested_venue_text || r.requested_room_codes.join(", ") || (r.requested_building ? t("studio.slot.block", { b: r.requested_building }) : "—");
+          return (
+            <div className="truncate text-xs" title={text}>
+              {text}
+            </div>
+          );
+        },
+        size: 200,
+      },
       {
         id: "weeks",
         header: () => t("studio.classes.col.weeks"),
-        cell: ({ row }) => {
-          const w = row.original.weeks;
-          return <span className="tabular-nums text-xs">{w.length ? (w.every((x, i) => i === 0 || x === w[i - 1] + 1) ? `${w[0]}–${w[w.length - 1]}` : w.join(",")) : "—"}</span>;
-        },
-        size: 72,
+        cell: ({ row }) => (
+          <ChangedMark row={row.original} group="weeks" onRevert={(f) => void edits.revert(row.original, f)}>
+            <WeeksCell row={row.original} termWeeks={bulkContext.termWeeks} onSave={(p) => save(row.original, p)} />
+          </ChangedMark>
+        ),
+        size: 84,
       },
       {
         id: "students",
@@ -245,7 +317,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
         header: () => t("studio.classes.col.rooms"),
         cell: ({ row }) => (
           <ChangedMark row={row.original} group="rooms" onRevert={(f) => void edits.revert(row.original, f)}>
-            <RoomsCell row={row.original} onSave={(p) => save(row.original, p)} />
+            <RoomsCell row={row.original} needs={needs} onSave={(p) => save(row.original, p)} />
           </ChangedMark>
         ),
         size: 180,
@@ -253,7 +325,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
       {
         id: "pin",
         header: () => t("studio.classes.col.pin"),
-        cell: ({ row }) => <PinCell row={row.original} pin={placedByEvent.get(row.original.id)} unlocked={unlockedIds.has(row.original.id)} roomCode={sentence.roomCode} rooms={rooms} onPin={pin} onUnpin={() => unpin(row.original.id)} open={pinOpen === row.original.id ? true : undefined} onOpenChange={(o) => setPinOpen(o ? row.original.id : null)} />,
+        cell: ({ row }) => <PinCell row={row.original} pin={placedByEvent.get(row.original.id)} unlocked={unlockedIds.has(row.original.id)} roomCode={sentence.roomCode} rooms={rooms} onPin={pin} onUnpin={() => unpin(row.original.id)} open={pinOpen === row.original.id} onOpenChange={(o) => setPinOpen(o ? row.original.id : null)} />,
         size: 110,
       },
       {
@@ -271,10 +343,17 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
         cell: ({ row }) => (row.original.changed_fields.length ? <span className="inline-block size-2 rounded-full bg-status-warning-fg" title={t("studio.classes.col.changed")} aria-label={t("studio.classes.col.changed")} role="img" /> : null),
         size: 28,
       },
+      {
+        id: "more",
+        header: () => <span className="sr-only">{t("common.actions")}</span>,
+        cell: ({ row }) => <RowMenu row={row.original} onMakeRule={() => onMakeRule([row.original.id])} onRevert={() => void edits.revert(row.original)} />,
+        size: 48,
+      },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shown, selected, rowState, edits.warnings, pinByEvent, placedByEvent, unlockedIds, pinOpen, rooms, sentence, t, locale],
+    [shown, selected, rowState, edits.warnings, pinByEvent, placedByEvent, unlockedIds, pinOpen, rooms, needs, bulkContext, sentence, t, locale],
   );
+  const columns = useMemo(() => every.filter((c) => !(exam ? COURSE_ONLY : EXAM_ONLY).has(c.id ?? "")), [every, exam]);
 
   const table = useReactTable({ data: shown, columns, getCoreRowModel: getCoreRowModel(), getRowId: (r) => String(r.id) });
   const scroller = useRef<HTMLDivElement>(null);
@@ -323,7 +402,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
     const onKey = (e: globalThis.KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
-      if (e.key === "/") {
+      if (e.key === "/" && !singleKeysBlocked(e)) {
         e.preventDefault();
         search.current?.focus();
       }
@@ -332,7 +411,21 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const sel = rows.filter((r) => selected.has(r.id));
+  // Ctrl/⌘+V on the list with classes selected: the column lands in the "Change…" panel for a look first
+  const hasSelection = selected.size > 0 && !exam;
+  useEffect(() => {
+    if (!hasSelection) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const el = document.activeElement;
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      if (!text.trim() || (el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      e.preventDefault();
+      setPasted(text);
+      setChangeOpen(true);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [hasSelection]);
 
   const filterControls = (
     <>
@@ -424,7 +517,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
         ) : null}
       </div>
 
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label={t("studio.classes.quickTitle")}>
+      <div className="-mx-1 -mt-1 flex gap-1.5 overflow-x-auto p-1" role="group" aria-label={t("studio.classes.quickTitle")}>
         {QUICK_FILTERS.map((q) => (
           <BareButton key={q} aria-pressed={filters.quick === q} onClick={() => set({ quick: filters.quick === q ? null : q })} className={cn("shrink-0 rounded-full border px-2.5 py-1 text-xs pointer-coarse:min-h-11", filters.quick === q ? "border-primary bg-tint-soft font-medium text-tint-text" : "hover:bg-fill-2")} data-testid={`quick-${q}`}>
             {t(QUICK_KEY[q])} <span className="tabular-nums text-label-2">{n(counts[q])}</span>
@@ -495,7 +588,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
                       <p className="truncate text-xs">{r.course_name}</p>
                       <p className="truncate text-xs text-label-2">{r.program_name}</p>
                       <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                        <DayTimeCell row={r} onSave={(p) => save(r, p)} />
+                        {exam ? <span>{[r.date ? formatPattern(r.date, "d MMM EEE", locale) : null, dayTimeLabel(r, locale, t("studio.classes.noTime")).split(" · ")[1]].filter(Boolean).join(" · ")}</span> : <DayTimeCell row={r} onSave={(p) => save(r, p)} />}
                         <span>· {t("studio.classes.studentsN", { n: r.enrolment ?? "—" })}</span>
                         <PinCell row={r} pin={placedByEvent.get(r.id)} unlocked={unlockedIds.has(r.id)} roomCode={sentence.roomCode} rooms={rooms} onPin={pin} onUnpin={() => unpin(r.id)} />
                       </p>
@@ -504,6 +597,9 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
                     <label className="flex shrink-0 items-start pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:-my-1 pointer-coarse:-mr-2">
                       <Switch checked={!out} onCheckedChange={() => toggleIn(r)} aria-label={t("studio.classes.inPlanLabel", { name: `${r.course_code} §${r.section_label ?? ""}` })} data-testid="in-plan" className={cn("relative mt-1 pointer-coarse:mt-0", coarseHitArea)} />
                     </label>
+                    <span className="shrink-0 pointer-coarse:-my-1 pointer-coarse:-mr-2">
+                      <RowMenu row={r} onMakeRule={() => onMakeRule([r.id])} onRevert={() => void edits.revert(r)} />
+                    </span>
                   </div>
                 </li>
               );
@@ -523,7 +619,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
                 <tr key={hg.id}>
                   {hg.headers.map((h, i) => (
                     <th key={h.id} scope="col" className={cn("border-b bg-background px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-label-2", i < 3 && "xl:sticky xl:z-[3]", i === 0 && "xl:left-0", i === 1 && "xl:left-9", i === 2 && "xl:left-[100px]")}>
-                      {flexRender(h.column.columnDef.header, h.getContext())}
+                      {drawn(h.column.columnDef.header, h.getContext())}
                     </th>
                   ))}
                 </tr>
@@ -557,7 +653,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
                   >
                     {row.getVisibleCells().map((cell, i) => (
                       <td key={cell.id} className={cn("h-11 border-b px-2 py-1 align-middle", i < 3 && "xl:sticky xl:z-[1] xl:bg-background", i === 0 && "xl:left-0", i === 1 && "xl:left-9", i === 2 && "xl:left-[100px]")}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {drawn(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     ))}
                   </tr>
@@ -597,20 +693,13 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
           <Button size="sm" variant="outline" onClick={() => include([...selected], t("studio.history.putBack"))}>
             {t("studio.classes.putBack")}
           </Button>
-          <AdaptivePopover>
-            <AdaptiveTrigger render={<Button size="sm" variant="outline" />}>{t("studio.classes.setStudents")}</AdaptiveTrigger>
-            <AdaptiveContent title={t("studio.classes.setStudents")} className="w-56">
-              <label className="grid gap-1 text-sm">
-                <span>{t("studio.classes.col.students")}</span>
-                <Input type="number" min={0} value={setStudents} onChange={(e) => setSetStudents(e.target.value)} />
-              </label>
-              <Button size="sm" disabled={!setStudents} onClick={() => void edits.edit(sel, { enrolment: Number(setStudents) }, t("studio.classes.setStudents"))}>
-                {t("common.apply")}
-              </Button>
-            </AdaptiveContent>
-          </AdaptivePopover>
+{/* the panel edits course meetings; exams keep what the exam list says */}
+          {exam ? null : <BulkEdit rows={sel} rooms={rooms} needs={needs} context={bulkContext} open={changeOpen} onOpenChange={(o) => { setChangeOpen(o); if (!o) setPasted(null); }} pasted={pasted} onApply={(items) => edits.editMany(items, t("studio.classes.change.done", { n: items.length }))} onPin={pinAll} />}
           <Button size="sm" variant="outline" onClick={() => onMakeRule([...selected])} data-testid="bulk-make-rule">
             {t("studio.classes.makeRule")}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => downloadClasses(sel, { kind, needs, isLeftOut: (id) => rowState.excluded.has(id), locale, t })} data-testid="bulk-export">
+            {t("studio.classes.export")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
             {t("studio.classes.clearSelection")}
@@ -636,7 +725,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
       <Sheet open={changesOpen} onOpenChange={setChangesOpen}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl" data-testid="changes-sheet">
           <SheetHeader>
-            <SheetTitle>{t("studio.classes.reviewChanges")}</SheetTitle>
+            <SheetTitle id="changes-title" tabIndex={-1} className="rounded-sm outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)">{t("studio.classes.reviewChanges")}</SheetTitle>
             <SheetDescription>{t("studio.classes.changesHelp")}</SheetDescription>
           </SheetHeader>
           <div className="px-4 pb-4">
@@ -661,7 +750,22 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
                       <td className="py-1.5 text-xs text-label-2 line-through">{fmt(c.imported)}</td>
                       <td className="py-1.5 text-xs">{fmt(c.current)}</td>
                       <td className="py-1.5 text-right">
-                        <Button size="xs" variant="outline" onClick={() => void edits.revert(r, [c.field])}>
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          onClick={(e) => {
+                            // the line leaves once the server has put the value back: the next line's button takes the focus, else the title
+                            const line = e.currentTarget.closest("tr");
+                            const next = (line?.nextElementSibling ?? line?.previousElementSibling)?.querySelector("button") ?? null;
+                            // the sheet takes the focus itself when the button goes: that is no place the user chose
+                            const sheet = e.currentTarget.closest('[data-testid="changes-sheet"]');
+                            void edits.revert(r, [c.field]).then(() => {
+                              const now = document.activeElement;
+                              if (now === sheet || now === document.body || line?.contains(now)) focusSoon(next, "changes-title", sheet);
+                            });
+                          }}
+                          data-testid="change-revert"
+                        >
                           {t("studio.classes.revert")}
                         </Button>
                       </td>
@@ -671,7 +775,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
               </tbody>
             </table>
             {changedRows.length ? (
-              <Button className="mt-3" variant="destructive" size="sm" onClick={() => setConfirmRevertAll(true)}>
+              <Button id="changes-revert-all" className="mt-3" variant="destructive" size="sm" onClick={() => setConfirmRevertAll(true)}>
                 {t("studio.classes.revertAll")}
               </Button>
             ) : (
@@ -680,7 +784,7 @@ export function ClassesStep({ onMakeRule }: { onMakeRule: (eventIds: number[]) =
           </div>
         </SheetContent>
       </Sheet>
-      <ConfirmDialog open={confirmRevertAll} onOpenChange={setConfirmRevertAll} title={t("studio.classes.revertAll")} description={t("studio.classes.revertAllConfirm", { n: changedRows.length })} confirmLabel={t("studio.classes.revertAll")} destructive onConfirm={() => void edits.revertAll(changedRows)} />
+      <ConfirmDialog open={confirmRevertAll} onOpenChange={setConfirmRevertAll} title={t("studio.classes.revertAll")} description={t("studio.classes.revertAllConfirm", { n: changedRows.length })} confirmLabel={t("studio.classes.revertAll")} destructive onConfirm={() => void edits.revertAll(changedRows).then(() => focusSoon(null, "changes-title", document.querySelector('[data-testid="changes-sheet"]')))} />
     </div>
   );
 }

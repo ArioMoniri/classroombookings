@@ -23,6 +23,7 @@ import { HttpError } from "@/lib/api/client";
 import { usePermissions } from "@/lib/api/shell-extra";
 import { pairLang } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
+import { serverDate } from "@/lib/server-time";
 
 type Feature = "intake" | "vision";
 
@@ -40,7 +41,7 @@ export function AiStatusPill({ policy }: { policy: AiPolicy | undefined }) {
 
 function SignoffLine({ signoff }: { signoff: AiSignoff }) {
   const { t, locale } = useI18n();
-  const when = new Date(signoff.at);
+  const when = serverDate(signoff.at);
   const date = Number.isNaN(when.getTime()) ? signoff.at : when.toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "long", timeStyle: "short" });
   const who = signoff.by_label || t("settings.aiPolicy.someone");
   const features = signoff.features.map((f) => t(f === "vision" ? "settings.aiPolicy.vision" : "settings.aiPolicy.intake")).join(", ");
@@ -103,7 +104,7 @@ export function AiPolicyCard() {
   };
 
   return (
-    <Card data-testid="ai-policy">
+    <Card data-settling={q.isLoading || undefined} data-testid="ai-policy">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>{t("settings.aiPolicy.title")}</CardTitle>

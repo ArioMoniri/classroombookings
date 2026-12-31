@@ -25,8 +25,8 @@ const MEASURES = [
   { key: "errors", label: "charts.ops.mErrors" },
   { key: "p95", label: "charts.ops.mP95" },
 ] as const;
-const MINI_DESKTOP = 104;
-const MINI_PHONE = 96;
+/** title + plot; at least 104 px, so the value axis has room for three labels (R20 ADM-006) */
+const MINI = 104;
 
 export function RequestsChart() {
   const { t, locale } = useI18n();
@@ -71,8 +71,8 @@ export function RequestsChart() {
         columns={columns}
         rows={rows}
         series={1}
-        height={MINI_DESKTOP * 3}
-        phoneHeight={MINI_PHONE * 3}
+        height={MINI * 3}
+        phoneHeight={MINI * 3}
         headingLevel={2}
       >
         {(ctx) => <Multiples ctx={ctx} rows={rows} />}

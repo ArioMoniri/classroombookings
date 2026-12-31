@@ -28,7 +28,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { usePermissions } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
-import { isBoardRun, knownPhase, linkedExamRuns, planStatusKey, planTone, progressView } from "./invigilation-model";
+import { isBoardRun, knownPhase, linkedExamRuns, planIsEmpty, planStatusKey, planTone, progressView } from "./invigilation-model";
 import { useUiStore } from "@/stores/ui";
 import { PlanDetailView } from "./plan-detail";
 import { PlanFormDialog } from "./plan-form";
@@ -37,11 +37,11 @@ import { PoolView } from "./pool-view";
 const STAFFABLE = new Set(["OPTIMAL", "FEASIBLE", "FEASIBLE_PARTIAL"]);
 const int = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : null);
 
-/** the default exam run: the one of the newest plan, else the active term's published exam run, else its newest
+/** the default exam run: the one of the newest plan (never a board: a plan on one staffs nothing, #194), else the active term's published exam run, else its newest
  *  solved one (an imported board, whose rows carry no exam link, only when nothing else exists; T-R1-42) */
 export function pickExamRun(runs: readonly ScheduleRun[], termId: number | undefined, newestPlanRun?: number | null): ScheduleRun | undefined {
   const exams = runs.filter((r) => r.kind === "EXAM" && STAFFABLE.has(r.status));
-  const planned = exams.find((r) => r.id === newestPlanRun);
+  const planned = exams.find((r) => r.id === newestPlanRun && !isBoardRun(r));
   if (planned) return planned;
   const inTerm = exams.filter((r) => r.term_id === termId);
   return inTerm.find((r) => r.is_active) ?? inTerm.find((r) => !isBoardRun(r)) ?? inTerm[0] ?? exams.find((r) => r.is_active) ?? exams.find((r) => !isBoardRun(r)) ?? exams[0];
@@ -61,12 +61,14 @@ export function InvigilationView() {
   const exams = useMemo(() => (runs.data ?? []).filter((r) => r.kind === "EXAM" && STAFFABLE.has(r.status)), [runs.data]);
   const allPlans = useAllPlans();
   const urlRun = int(params.get("run"));
-  const run = exams.find((r) => r.id === urlRun) ?? pickExamRun(runs.data ?? [], term?.id, allPlans.data?.[0]?.exam_run_id);
+  const run = exams.find((r) => r.id === urlRun) ?? pickExamRun(runs.data ?? [], term?.id, allPlans.data?.find((p) => !planIsEmpty(p))?.exam_run_id);
   const tab = params.get("tab") === "pool" ? "pool" : "plans";
   const plans = usePlans(run?.id ?? null);
   const urlPlan = int(params.get("plan"));
   const planId = urlPlan ?? plans.data?.find((p) => p.is_active)?.id ?? plans.data?.[0]?.id ?? null;
   const [form, setForm] = useState<"new" | "rerun" | null>(null);
+  // the plan just started or opened from inside the panel: its title takes the focus, since the pressed button is gone
+  const [arrived, setArrived] = useState<number | null>(null);
 
   const href = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -77,6 +79,10 @@ export function InvigilationView() {
     return `${pathname}?${next.toString()}`;
   };
   const go = (patch: Record<string, string | null>) => router.replace(href(patch), { scroll: false });
+  const openPlan = (id: number) => {
+    setArrived(id);
+    go({ plan: String(id), person: null });
+  };
   const panelLoading = runs.isLoading || (tab === "plans" && !!run && plans.isLoading);
 
   return (
@@ -116,14 +122,14 @@ export function InvigilationView() {
       </section>
 
       {runs.isError ? <Alert tone="error">{errorText(runs.error, lang)}</Alert> : null}
-      {/* F-MB-1 (CLS 0.12 at 390): the board-run notice comes with the panel, so it never lands above the placeholder */}
-      {!panelLoading && run && tab === "plans" && isBoardRun(run) ? (
-        <BoardRunNotice run={run} exams={exams} canEdit={canEdit} termName={term?.id === run.term_id ? term.name : (run.term_code ?? "")} onSwitch={(id) => go({ run: String(id), plan: null, person: null })} />
-      ) : null}
+      {/* The four states below carry keys (perf round 1, 2026-12-23: CLS 0.157 at 390): without them React reused the
+          placeholder's <div> for the panel, so Chrome saw one element move 236 px (the notice's height) and the panel
+          start below the placeholder's top. The board-run notice is the panel's first row (F-MB-1: it comes with the
+          panel), so the panel's top edge is the placeholder's top edge and nothing visible moves when the data lands. */}
       {panelLoading ? (
         // mobile-b phase 2 (CLS 0.39–0.56): one placeholder of the panel's height until the runs and the plans are in,
         // instead of "Plan yok" flashing and the list and the detail pushing each other down
-        <div className="grid min-h-[60dvh] min-w-0 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]" aria-busy="true" data-testid="invig-loading">
+        <div key="loading" className="grid min-h-[60dvh] min-w-0 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]" aria-busy="true" data-testid="invig-loading">
           <div className="flex flex-col gap-2">
             <Skeleton className="h-6 w-32" />
             <Skeleton className="h-24 w-full" />
@@ -131,17 +137,22 @@ export function InvigilationView() {
           <Skeleton className="h-80 w-full rounded-2xl" />
         </div>
       ) : !runs.isLoading && exams.length === 0 ? (
-        <div className="rounded-xl bg-fill-3 px-4 py-5" data-testid="invig-no-runs">
+        <div key="no-runs" className="rounded-xl bg-fill-3 px-4 py-5" data-testid="invig-no-runs">
           <p className="type-headline">{t("invigilation.noExamRunsTitle")}</p>
           <p className="mt-1 type-callout text-label-2">{t("invigilation.noExamRunsBody")}</p>
         </div>
       ) : tab === "pool" ? (
         // E2EB-F13 (CLS 0.12 at 390): the panels keep the placeholder's 60dvh, so nothing below them moves when they land
-        <div id="invig-panel-pool" role="tabpanel" aria-label={t("invigilation.tab.pool")} className="min-h-[60dvh]">
+        <div key="pool" id="invig-panel-pool" role="tabpanel" aria-label={t("invigilation.tab.pool")} className="min-h-[60dvh]">
           <PoolView termId={run?.term_id ?? term?.id ?? null} canEdit={canEdit} />
         </div>
       ) : (
-        <div id="invig-panel-plans" role="tabpanel" aria-label={t("invigilation.tab.plans")} className="grid min-h-[60dvh] min-w-0 content-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <div key="plans" id="invig-panel-plans" role="tabpanel" aria-label={t("invigilation.tab.plans")} className="grid min-h-[60dvh] min-w-0 content-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          {run && isBoardRun(run) ? (
+            <div className="min-w-0 lg:col-span-2">
+              <BoardRunNotice run={run} exams={exams} canEdit={canEdit} termName={term?.id === run.term_id ? term.name : (run.term_code ?? "")} onSwitch={(id) => go({ run: String(id), plan: null, person: null })} />
+            </div>
+          ) : null}
           <aside aria-label={t("invigilation.planList")} className="flex min-w-0 flex-col gap-2">
             <h2 className="type-headline">{t("invigilation.planList")}</h2>
             {plans.isLoading ? (
@@ -163,12 +174,12 @@ export function InvigilationView() {
           </aside>
           <div className="min-w-0">
             {planId !== null && run ? (
-              <PlanDetailView key={planId} planId={planId} canEdit={canEdit} onOpenPlan={(id) => go({ plan: String(id), person: null })} onRerun={() => setForm("rerun")} />
+              <PlanDetailView key={planId} planId={planId} canEdit={canEdit} focusTitle={arrived === planId} onOpenPlan={openPlan} onRerun={() => setForm("rerun")} />
             ) : null}
           </div>
         </div>
       )}
-      {run ? <PlanFormDialog open={form !== null} mode={form ?? "new"} onOpenChange={(o) => !o && setForm(null)} examRunId={run.id} parent={planId !== null ? (plans.data?.find((p) => p.id === planId) ?? null) : null} onStarted={(id) => go({ plan: String(id), person: null })} /> : null}
+      {run ? <PlanFormDialog open={form !== null} mode={form ?? "new"} onOpenChange={(o) => !o && setForm(null)} examRunId={run.id} parent={planId !== null ? (plans.data?.find((p) => p.id === planId) ?? null) : null} noSeats={isBoardRun(run)} onStarted={openPlan} /> : null}
     </div>
   );
 }
@@ -199,7 +210,7 @@ function BoardRunNotice({ run, exams, canEdit, termName, onSwitch }: { run: Sche
           <ul className="flex flex-col gap-1.5" data-testid="invig-linked-runs">
             {linked.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="min-w-0 type-callout text-label-1">{`${r.term_code ?? ""} · ${runText(r)}`}</span>
+                <span className="min-w-0 type-callout text-label-1 [overflow-wrap:anywhere]">{`${r.term_code ?? ""} · ${runText(r)}`}</span>
                 <Button size="sm" variant="secondary" onClick={() => onSwitch(r.id)} aria-label={t("invigBoard.switchName", { run: `${r.term_code ?? ""} ${runText(r)}`.trim() })} data-testid="invig-switch-run" data-run-id={r.id}>
                   {t("invigBoard.switch")}
                 </Button>
@@ -254,7 +265,7 @@ function PlanItem({ p, active, href, lang }: { p: PlanBrief; active: boolean; hr
           {c.required !== null && c.filled !== null ? <span className="tnum">{t("invigilation.filledOf", { filled: n(c.filled), required: n(c.required) })}</span> : null}
           {p.parent_plan_id ? <span>{t("invigilation.childOf", { id: p.parent_plan_id })}</span> : null}
         </span>
-        {p.headline ? <span className="line-clamp-2 type-caption text-label-3">{pairOf(p.headline, lang)}</span> : null}
+        {p.headline && !planIsEmpty(p) ? <span className="line-clamp-2 type-caption text-label-3">{pairOf(p.headline, lang)}</span> : null}
       </Link>
     </li>
   );

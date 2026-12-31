@@ -67,6 +67,26 @@ describe("palette groups", () => {
     expect(helperApi.search).toHaveBeenCalledWith("periods", undefined, expect.anything());
   });
 
+  it("#266: a person's own class and waiting request are found, and open on the class's term", async () => {
+    vi.spyOn(helperApi, "search").mockResolvedValue({
+      ...periods,
+      pages: [],
+      where: [],
+      data: {
+        my_classes: [{ kind: "my_class", id: 9, term_id: 4, label: "PSY 277", sub: { tr: "Deneysel Psikoloji · Bahar 2027", en: "Deneysel Psikoloji · Bahar 2027" }, feature_id: "my_requests" }],
+        my_requests: [{ kind: "my_request", id: 31, term_id: null, label: "A 206", sub: { tr: "Talebiniz onay bekliyor", en: "Your request is waiting for approval" }, feature_id: "my_bookings" }],
+      },
+    });
+    renderPalette("PSY 277");
+    const hit = await screen.findByTestId("palette-own-my_class-9");
+    expect(screen.getByTestId("palette-group-own")).toHaveTextContent("Derslerim ve taleplerim");
+    expect(hit).toHaveTextContent("Bahar 2027");
+    fireEvent.click(hit);
+    expect(push).toHaveBeenCalledWith("/moderation/me?term=4");
+    fireEvent.click(screen.getByTestId("palette-own-my_request-31"));
+    expect(push).toHaveBeenLastCalledWith("/my-bookings");
+  });
+
   it("puts the ask row first when the query reads as a question", async () => {
     vi.spyOn(helperApi, "search").mockResolvedValue({ ...periods, q: "tatil nasıl eklenir?", question: true });
     renderPalette("tatil nasıl eklenir?");
@@ -110,7 +130,7 @@ describe("palette groups", () => {
   it("offers a shortcut only for an action the person may run", async () => {
     vi.spyOn(helperApi, "search").mockResolvedValue({ ...periods, pages: [], where: [], q: "yarın 10 a 204" });
     const { unmount } = renderPalette("yarın 10 a 204");
-    expect(await screen.findByTestId("palette-shortcut-create_booking")).toHaveTextContent("Salon ayır: A 204 · yarın · 10:00");
+    expect(await screen.findByTestId("palette-shortcut-create_booking")).toHaveTextContent("Derslik ayır: A 204 · yarın · 10:00");
     fireEvent.click(screen.getByTestId("palette-shortcut-create_booking"));
     await waitFor(() => expect(useHelperStore.getState().pendingAction).toEqual({ action: "create_booking", args: { room: "A 204", date: expect.any(String) }, hints: { time: "10:00" } }));
     unmount();
@@ -133,14 +153,14 @@ describe("HX-18 m7: the palette's empty state", () => {
     renderHelper(<HelperPaletteEmpty query="tatli" loading={false} />);
     const none = screen.getByTestId("palette-none");
     expect(none).toHaveTextContent("“tatli” için sonuç yok.");
-    await waitFor(() => expect(none).toHaveTextContent("Yardımcı şu an kapalı."));
+    await waitFor(() => expect(none).toHaveTextContent("Yazımı kontrol edin"));
   });
 
   it("with AI on, only the no-hits line", async () => {
     const st = vi.spyOn(helperApi, "status").mockResolvedValue(status());
     renderHelper(<HelperPaletteEmpty query="tatli" loading={false} />);
     await waitFor(() => expect(st).toHaveBeenCalled());
-    expect(screen.getByTestId("palette-none")).not.toHaveTextContent("Yardımcı şu an kapalı.");
+    expect(screen.getByTestId("palette-none")).not.toHaveTextContent("Yazımı kontrol edin");
   });
 
   it("while searching, the searching line", () => {
@@ -157,3 +177,8 @@ describe("HX-18 m7: the palette's empty state", () => {
   });
 });
 
+
+it("FL-R19-ACA-006 (#380): a shortcut's day is day first in English", async () => {
+  const { dayLabel } = await import("./shortcut-label");
+  expect(dayLabel("2027-02-04", "en", (k) => k, new Date(2026, 11, 30))).toBe("Thursday 4 February");
+});

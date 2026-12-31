@@ -25,9 +25,10 @@ import { dayName, formatDate, periodRangeLabel } from "@/lib/time";
 import { BuildingBars, PeriodArea } from "./dashboard-charts";
 import { latestPlan, shownWeek } from "./dashboard-model";
 import { UtilisationHeatmap } from "./utilisation-heatmap";
+import { serverDate } from "@/lib/server-time";
 
 function relative(iso: string, locale: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
+  const diff = Date.now() - serverDate(iso).getTime();
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   const mins = Math.round(diff / 60_000);
   if (Math.abs(mins) < 60) return rtf.format(-mins, "minute");
@@ -81,6 +82,18 @@ export function HeroStatus({ plan }: { plan: ScheduleRun | undefined }) {
   );
 }
 
+/** "▲ 3 · önceki yayına (#12) göre": the change against the run that was published before this one. */
+export function SincePrevious({ delta, format, runId, better }: { delta: number; format: (abs: number) => string; runId: number; better?: "less" }) {
+  const { t } = useI18n();
+  const text = delta === 0 ? t("glass.dashboard.sameAsPrevious", { id: runId }) : t(delta > 0 ? "glass.dashboard.moreThanPrevious" : "glass.dashboard.lessThanPrevious", { d: format(Math.abs(delta)), id: runId });
+  return (
+    <span className={cn("block type-footnote tabular-nums", better && delta !== 0 ? (delta < 0 ? "text-status-feasible-fg" : "text-status-infeasible-fg") : "text-label-2")} data-testid="since-previous">
+      {delta !== 0 ? <span aria-hidden>{delta > 0 ? "▲ " : "▼ "}</span> : null}
+      {text}
+    </span>
+  );
+}
+
 /**
  * The four quiet numbers under the hero. Without data (F-MB-1, fix-b-2026-10-18) the same rows render with the labels
  * and a line-high placeholder per number and hint, so the hero does not grow by 110 px at 390 when the summary lands.
@@ -92,37 +105,41 @@ export function QuietNumbers({ d }: { d?: DashboardSummary }) {
     { label: t("glass.dashboard.toReview"), value: d?.requests_needs_review, href: "/requests?status=NEEDS_REVIEW", hint: d ? t("glass.dashboard.ofRequests", { n: n(d.requests_total) }) : true },
     { label: t("dashboard.sections"), value: d?.sections_total, href: "/requests" },
     { label: t("glass.dashboard.bookable"), value: d?.rooms_bookable, href: "/rooms", hint: d ? t("glass.dashboard.ofRooms", { n: n(d.rooms_total) }) : true },
-    { label: t("glass.dashboard.conflicts"), value: d?.conflicts, href: "/timetable" },
+    { label: t("glass.dashboard.conflicts"), value: d?.conflicts, href: "/timetable", since: d?.since_previous ? { delta: d.since_previous.conflicts, runId: d.since_previous.run_id } : null },
   ];
   return (
     // container-relative: the KPI labels collided at 1024 with viewport breakpoints (review §3 Dashboard 1024)
-    <dl className="mt-6 grid gap-x-6 gap-y-4 pt-5 hairline-t [grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr))]" aria-busy={d ? undefined : true}>
-      {items.map((i) => (
-        <div key={i.label} className="min-w-0">
-          <dt className="type-footnote text-label-2">{i.label}</dt>
-          <dd>
-            {i.value === undefined ? (
-              <div className="type-kpi">
-                <Skeleton className="h-[1lh] w-14 rounded-md" data-testid="quiet-number-loading" />
-              </div>
-            ) : (
-              <Link href={i.href} className={cn("relative rounded-md type-kpi text-label-1 hover:text-tint-text focus-visible:outline-2 focus-visible:outline-(--focus)", coarseHitArea)}>
-                {/* round-2 T-R2-26 (R2-S-14): a plain number - the odometer's digit strips reached main.innerText
-                    ('0 1 2 3 4 5 6 7 8 9'), like the run report's before T-R1-48 */}
-                <span className="tabular-nums">{fmt(i.value)}</span>
-              </Link>
-            )}
-            {i.hint === true ? (
-              <div className="type-footnote">
-                <Skeleton className="h-[1lh] w-20" data-testid="quiet-hint-loading" />
-              </div>
-            ) : i.hint ? (
-              <span className="block type-footnote text-label-2">{i.hint}</span>
-            ) : null}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    // four numbers: one row, or two and two, never three and one (auto-fit left the fourth alone on its row)
+    <div className="@container/kpi mt-6 pt-5 hairline-t">
+      <dl className="grid gap-x-6 gap-y-4 @min-[16rem]/kpi:grid-cols-2 @min-[34rem]/kpi:grid-cols-4" aria-busy={d ? undefined : true}>
+        {items.map((i) => (
+          <div key={i.label} className="min-w-0">
+            <dt className="type-footnote text-label-2">{i.label}</dt>
+            <dd>
+              {i.value === undefined ? (
+                <div className="type-kpi">
+                  <Skeleton className="h-[1lh] w-14 rounded-md" data-testid="quiet-number-loading" />
+                </div>
+              ) : (
+                <Link href={i.href} className={cn("relative rounded-md type-kpi text-label-1 hover:text-tint-text focus-visible:outline-2 focus-visible:outline-(--focus)", coarseHitArea)}>
+                  {/* round-2 T-R2-26 (R2-S-14): a plain number - the odometer's digit strips reached main.innerText
+                      ('0 1 2 3 4 5 6 7 8 9'), like the run report's before T-R1-48 */}
+                  <span className="tabular-nums">{fmt(i.value)}</span>
+                </Link>
+              )}
+              {i.hint === true ? (
+                <div className="type-footnote">
+                  <Skeleton className="h-[1lh] w-20" data-testid="quiet-hint-loading" />
+                </div>
+              ) : i.hint ? (
+                <span className="block type-footnote text-label-2">{i.hint}</span>
+              ) : null}
+              {i.since ? <SincePrevious delta={i.since.delta} runId={i.since.runId} format={fmt} better="less" /> : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -182,7 +199,7 @@ export function DashboardView() {
       />
 
       {/* One hero insight (A2): this week's room use and what still needs a room. */}
-      <GlassPanel material="regular" radius="2xl" className="p-5 sm:p-6" render={<section aria-labelledby="hero-title" data-testid="dashboard-hero" />}>
+      <GlassPanel material="regular" radius="lg" className="p-5 sm:p-6" render={<section aria-labelledby="hero-title" data-testid="dashboard-hero" />}>
         <div className="@container/hero grid gap-6 @min-[52rem]/dash:grid-cols-[minmax(0,1fr)_minmax(300px,440px)]">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -206,11 +223,17 @@ export function DashboardView() {
               {d ? (
                 <span className="tnum tabular-nums">{`${pctParts.prefix ?? ""}${new Intl.NumberFormat(locale).format(pct)}${pctParts.suffix ?? ""}`}</span>
               ) : (
-                <Skeleton className="inline-block h-[1lh] w-[3.5ch] align-baseline" data-testid="hero-number-loading" />
+                // perf round 1 (2026-12-23): an empty flex item sits on the baseline with its whole height above it and
+                // made the title line 7–8 px taller than the digits; an invisible digit gives the skeleton a text baseline
+                <Skeleton className="inline-block w-[3.5ch] rounded-md" data-testid="hero-number-loading">
+                  <span className="invisible">0</span>
+                </Skeleton>
               )}
             </h2>
-            {/* mobile-b phase 2 (CLS 0.11): the status sentence is two title-3 lines on a phone; the skeleton is too */}
-            <div className="mt-2">{runs.data ? <HeroStatus plan={plan} /> : <Skeleton className="h-[2lh] w-80 max-w-full type-title-3 sm:h-[1lh]" data-testid="dashboard-plan-loading" />}</div>
+            {d?.since_previous ? <SincePrevious delta={Math.round(d.since_previous.utilisation * 100)} runId={d.since_previous.run_id} format={(v) => t("glass.dashboard.points", { n: n(v) })} /> : null}
+            {/* mobile-b phase 2 (CLS 0.11) reserved two title-3 lines on a phone; perf round 1 (2026-12-23) measured the
+                settled sentence at one line (22 px) at 390, so the two-line skeleton itself shifted the hero by 21 px */}
+            <div className="mt-2">{runs.data ? <HeroStatus plan={plan} /> : <Skeleton className="h-[1lh] w-80 max-w-full type-title-3" data-testid="dashboard-plan-loading" />}</div>
             <QuietNumbers d={d} />
           </div>
           <div className="min-w-0">

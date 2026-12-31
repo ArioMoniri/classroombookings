@@ -136,7 +136,7 @@ async def test_cal_06_google_publish_inserts_a_move_patches_a_removal_deletes_di
     week5 = next(e for e in psy if e["start"]["dateTime"] == "2026-03-02T13:30:00")
     assert week5["start"]["timeZone"] == "Europe/Istanbul" and week5["location"] == p.room.display_name
     assert week5["extendedProperties"]["private"]["smartsched"] == "1"
-    assert "Ezgi" not in str(fake.events)  # no instructor names
+    assert "Füsun" not in str(fake.events)  # no instructor names
     assert not fake.calls("GET", "calendarList")  # never reads the user's other calendars
     # the planner moves week 5 and publishes: one PATCH, no new event
     fake.requests.clear()
@@ -237,7 +237,7 @@ async def test_cal_06_microsoft_owned_calendar_and_transaction_ids(env, monkeypa
     # a booking goes into the same owned calendar (my_bookings)
     await env.book(mehmet, "A101", date(2026, 2, 17), "P1")
     await worker.wait_idle()
-    assert any(k[0] == conn.calendar_id and v.get("subject") == "A 101 – P1" for k, v in fake.events.items())
+    assert any(k[0] == conn.calendar_id and v.get("subject") == "A 101 – 1. ders" for k, v in fake.events.items())
     n_events = len(fake.events)
     # the same job again (links lost): transactionId makes Graph return the existing events
     async with dbmod.get_session_factory()() as s:

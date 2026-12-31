@@ -8,8 +8,8 @@ row is ``FAILED``. Failures are recorded on the row (redacted) and never raised 
 At send time the channel is checked again: a row queued before the administrator switched the channel off or the
 KVKK sign-off was withdrawn is ``SKIPPED``, an address that was unlinked meanwhile took its rows with it.
 
-Until ``app/workers/integrations.py`` lists :func:`drain_due` / :func:`next_due` among its drainers (the hook diff in
-the hand-off), :func:`kick` runs this drain itself and re-arms its own timer for retries.
+``app/workers/integrations.py`` lists :func:`drain_due` / :func:`next_due` among its drainers (retries, start-up);
+:func:`kick` also runs this drain right after the commit.
 """
 
 from __future__ import annotations
@@ -48,8 +48,10 @@ async def queue(
     user_channel_id: int | None = None,
     target_id: int | None = None,
     link_code_id: int | None = None,
+    not_before: datetime | None = None,
 ) -> tuple[ChannelDelivery, bool]:
-    """Insert one row unless the same (occurrence, recipient, target) is queued already: (row, created)."""
+    """Insert one row unless the same (occurrence, recipient, target) is queued already: (row, created).
+    ``not_before``: hold it until then (the recipient's quiet hours)."""
     key = dedupe_key[:255]
     existing = (
         await session.execute(select(ChannelDelivery).where(ChannelDelivery.dedupe_key == key))
@@ -66,7 +68,7 @@ async def queue(
         target_id=target_id,
         link_code_id=link_code_id,
         status=PENDING,
-        next_attempt_at=utcnow(),
+        next_attempt_at=not_before or utcnow(),
     )
     try:
         async with session.begin_nested():
@@ -79,7 +81,7 @@ async def queue(
 
 
 # --------------------------------------------------------------------------------------------------
-# scheduling (own drain until the integrations worker lists this module)
+# scheduling (the drain right after a commit)
 # --------------------------------------------------------------------------------------------------
 
 _timer: asyncio.TimerHandle | None = None
@@ -112,22 +114,9 @@ def _schedule(delay: float = 0.0) -> None:
 
 def kick(session: AsyncSession) -> None:
     """Drain after the caller's transaction commits (no-op without a running loop, e.g. in sync tests)."""
-    from sqlalchemy import event
+    from app.workers import integrations as worker
 
-    sync = session.sync_session
-    if sync.info.get(KEY):
-        return
-    sync.info[KEY] = True
-
-    def after_commit(s: Any) -> None:
-        s.info.pop(KEY, None)
-        _schedule()
-
-    def after_rollback(s: Any) -> None:
-        s.info.pop(KEY, None)
-
-    event.listen(sync, "after_commit", after_commit, once=True)
-    event.listen(sync, "after_soft_rollback", after_rollback, once=True)
+    worker.after_commit(session, KEY, _schedule)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -177,6 +166,25 @@ async def next_due() -> datetime | None:
     async with get_session_factory()() as s:
         q = select(func.min(ChannelDelivery.next_attempt_at)).where(ChannelDelivery.status == PENDING)
         return (await s.execute(q)).scalar_one_or_none()
+
+
+async def sent_this_month(session: AsyncSession, now: datetime | None = None) -> dict[str, int]:
+    """Messages the providers accepted since the first of the month (Europe/Istanbul), per channel an administrator
+    configures. Read from the rows that are still there: rows of a removed address or an erased person no longer
+    count, so the provider's own invoice stays the reference."""
+    from app.services.ai_usage import period_bounds
+
+    start, _end = period_bounds(now)["month"]
+    q = (
+        select(ChannelDelivery.kind, func.count(ChannelDelivery.id))
+        .where(ChannelDelivery.status == SENT, ChannelDelivery.sent_at >= start)
+        .group_by(ChannelDelivery.kind)
+    )
+    out = {str(kind): int(n) for kind, n in (await session.execute(q)).all()}
+    sender = await config.sender_for(session, "whatsapp")
+    if sender is not None and sender.kind != "whatsapp":  # the Web bridge sends the WhatsApp messages
+        out[sender.kind] = out.pop("whatsapp", 0)
+    return out
 
 
 def _final(row: ChannelDelivery, error: str) -> None:

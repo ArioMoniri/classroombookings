@@ -139,7 +139,7 @@ async def test_reminder_goes_once_inside_the_lead_time(env, monkeypatch):  # noq
     await worker.wait_idle()
     (row,) = await _rows("booking_reminder")
     assert row.to_email == "hatice.ozturk@uni.edu.tr" and row.status == "SENT" and row.booking_id == bid
-    assert row.subject.startswith("Yarın: A 102 · P1 ")
+    assert row.subject.startswith("Yarın: A 102 · 1. ders ")
     (msg,) = _sent("hatice.ozturk@uni.edu.tr")
     text = _plain(msg)
     assert text.startswith("Merhaba Hatice Öztürk, rezervasyonunuz: A 102, ") and "19 Şubat 2026" in text
@@ -214,13 +214,13 @@ async def test_series_created_goes_to_the_owner_once(env, monkeypatch):  # noqa:
     await worker.wait_idle()
     (row,) = await _rows("series_created")
     assert row.to_email == "hatice.ozturk@uni.edu.tr" and row.status == "SENT"
-    assert row.subject == "Yinelenen rezervasyon: A 102 · her Perşembe P1"
+    assert row.subject == "Yinelenen rezervasyon: A 102 · her Perşembe 1. ders"
     first_id = min(r.json()["created"], key=lambda b: b["date"])["id"]
     assert row.link == f"/bookings/mine?series={sid}&booking={first_id}"  # the sheet of the first date opens
     assert await _rows("booking_created") == []  # no longer the single-booking mail
     (msg,) = _sent("hatice.ozturk@uni.edu.tr")
     text = _plain(msg)
-    assert "sizin için A 102 dersliğinde her Perşembe P1 rezervasyon oluşturdu" in text
+    assert "sizin için A 102 dersliğinde her Perşembe 1. ders rezervasyon oluşturdu" in text
     assert text.count("A 102, ") == 4  # 19 Feb, 26 Feb, 5 Mar, 12 Mar
     assert msg["References"] == f"<series-{sid}@uni.edu.tr>"
     assert len(await _bell(tid, "series.created")) == 1
@@ -234,7 +234,7 @@ async def test_series_created_by_the_owner_and_opt_out(env, monkeypatch):  # noq
     await worker.wait_idle()
     (row,) = await _rows("series_created")
     assert row.user_id == pid and "Yinelenen rezervasyonunuz oluşturuldu" not in row.body
-    assert row.body.startswith("A 102 dersliğinde her Perşembe P1 yinelenen rezervasyonunuz oluşturuldu")
+    assert row.body.startswith("A 102 dersliğinde her Perşembe 1. ders yinelenen rezervasyonunuz oluşturuldu")
     tid, teacher = await env.user("hatice.ozturk@uni.edu.tr")
     await _opt_out(env, teacher, "series.created")
     body = {
@@ -284,11 +284,11 @@ async def test_series_changed_reaches_the_approver_who_approved_it(env, monkeypa
     await _smtp(env, monkeypatch)
     c = env.client
     assert (await c.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)).status_code == 200
-    gid, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+    gid, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )
     roles = (await c.get("/api/v1/roles", headers=env.admin)).json()
@@ -304,7 +304,7 @@ async def test_series_changed_reaches_the_approver_who_approved_it(env, monkeypa
     r = await c.post("/api/v1/bookings/recurring", json=body, headers=ayse)
     assert r.status_code in (201, 202), r.text
     (req,) = (await c.get(f"{APPR}/mine", headers=ayse)).json()
-    r = await c.post(f"{APPR}/{req['id']}/decide", json={"decision": "approve"}, headers=gozde)
+    r = await c.post(f"{APPR}/{req['id']}/decide", json={"decision": "approve"}, headers=cantan)
     assert r.status_code == 200, r.text
     mine = (await c.get("/api/v1/bookings/mine", headers=ayse)).json()
     first = min((b for b in mine if b["series_id"]), key=lambda b: b["date"])
@@ -315,9 +315,9 @@ async def test_series_changed_reaches_the_approver_who_approved_it(env, monkeypa
     await worker.wait_idle()
     rows = await _rows("series_changed")
     assert {x.user_id for x in rows} == {aid, gid}
-    to_gozde = next(x for x in rows if x.user_id == gid)
-    assert to_gozde.link and to_gozde.link.startswith("/bookings?series=")
-    (msg,) = _sent("gozde.ayrancigil@uni.edu.tr", "değişti")
+    to_cantan = next(x for x in rows if x.user_id == gid)
+    assert to_cantan.link and to_cantan.link.startswith("/bookings?series=")
+    (msg,) = _sent("cantan.kuzudizen@uni.edu.tr", "değişti")
     assert "onayladığınız seri #" in _plain(msg) and "Laboratuvar" in _plain(msg)
 
 
@@ -331,10 +331,10 @@ async def test_approval_submitted_receipt_once_and_opt_out(env, monkeypatch):  #
     c = env.client
     assert (await c.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)).status_code == 200
     await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )
     aid, ayse = await env.user("ayse.yilmaz@uni.edu.tr", firstname="Ayşe", lastname="Yılmaz")
@@ -344,10 +344,10 @@ async def test_approval_submitted_receipt_once_and_opt_out(env, monkeypatch):  #
     await worker.wait_idle()
     (row,) = await _rows("approval_submitted")
     assert row.to_email == "ayse.yilmaz@uni.edu.tr" and row.status == "SENT"
-    assert row.subject.startswith("Talebiniz alındı: A 102, 19.02.2026 P1 ")
+    assert row.subject.startswith("Talebiniz alındı: A 102, 19.02.2026 1. ders ")
     assert row.link == f"/bookings/mine?request={req['id']}"
     (msg,) = _sent("ayse.yilmaz@uni.edu.tr")
-    assert _plain(msg).startswith("Talebiniz onaycılara gönderildi: A 102, 19.02.2026 P1")
+    assert _plain(msg).startswith("Talebiniz onaycılara gönderildi: A 102, 19.02.2026 1. ders")
     assert msg["References"] == f"<request-{req['id']}@uni.edu.tr>"
     assert len(await _rows("approval_requested")) == 1  # the approver's notice is unchanged
     # the decision moves nothing back to "submitted"; a second request after the opt-out sends no receipt
@@ -385,7 +385,7 @@ async def test_calendar_consent_mail_on_grant_and_withdraw(env, monkeypatch):  #
     assert len(_sent("hatice.ozturk@uni.edu.tr")) == 2
     # a legal notice (emails.md §8): the "kapatılamaz" footer, no preferences link
     assert "Bu e-posta yasal bir bildirimdir (KVKK); kapatılamaz." in _plain(_sent("hatice.ozturk@uni.edu.tr")[0])
-    assert "profile?tab=notifications" not in _plain(_sent("hatice.ozturk@uni.edu.tr")[0])
+    assert "profile#notifications" not in _plain(_sent("hatice.ozturk@uni.edu.tr")[0])
     # another purpose sends nothing; it is mandatory: no opt-out, and it goes with every e-mail switched off
     assert (await c.post("/api/v1/me/consents/photo", headers=teacher)).status_code == 200
     oid, ozge = await env.user("ozge.ince@uni.edu.tr")

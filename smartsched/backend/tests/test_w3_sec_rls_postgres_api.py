@@ -37,6 +37,9 @@ SUITES = (
     "tests.test_p19_t2_teacher_preferences",
     "tests.test_crbs_bookings",
     "tests.test_wave2_conflicts",
+    # 0051: calendar connections and channel addresses
+    "tests.test_calendar_connectors",
+    "tests.test_channels_dispatch",
 )
 
 

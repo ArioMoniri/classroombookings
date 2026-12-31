@@ -20,24 +20,23 @@ import { freeSlotsByRoom } from "@/components/bookings/reserve-model";
 import { applySlotDisplay, BLOCK_MINUTES, DEFAULT_SLOT_DISPLAY, DESKTOP_VIEWS, duration, LENGTH_MAX, PHONE_VIEWS, periodVisible, SHORT_MINUTES, slotLabel, type DesktopView, type PhoneView, type SlotDisplay } from "@/components/bookings/slot-display";
 import { useBookingFormat } from "@/components/bookings/use-booking-format";
 import { useIsPhone } from "@/components/bookings/use-is-phone";
-import { useSaveSlotDisplay, useSlotDisplay } from "@/components/bookings/use-slot-display";
+import { useOrgSlotDisplay, useSaveSlotDisplay } from "@/components/bookings/use-slot-display";
 import { BareButton, Button } from "@/components/ui/button";
 import { BusyButton } from "@/components/ui/busy-label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { useBookingContext, useBookingDates, useBookingGrid, type Grid, type GridPeriod, type GridSlot } from "@/lib/api/crbs";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { HttpError } from "@/lib/api/client";
-import { nextWeekday } from "@/components/quick-reserve/quick-reserve-model";
+import { scheduleDay } from "@/components/quick-reserve/quick-reserve-model";
 
 type Surface = "grid" | "list" | "quick";
 
-/** The next school day's periods of the default schedule (GET /bookings/grid, unfiltered: the form lists them all;
- *  a Saturday or Sunday has no periods, so the weekend looks ahead to Monday). */
 /** The control a `booking.slot_display.<name>` 422 names (its data-testid), for the focus after a refused save. */
 const FIELD_TESTID: Record<string, string> = {
   unit: "sd-unit",
@@ -74,25 +73,30 @@ function focusField(name: string | null): void {
   target.focus();
 }
 
-function useSchedulePeriods(): { periods: GridPeriod[]; date: string | null; loading: boolean } {
+/** The next school day's periods of the default schedule (GET /bookings/grid, unfiltered: the form lists them all;
+ *  a Saturday or Sunday has no periods, so the weekend looks to a weekday of the same term). */
+function useSchedulePeriods(): { periods: GridPeriod[]; date: string | null; loading: boolean; retry: (() => void) | null } {
   const ctx = useBookingContext();
-  const today = useBookingDates({}, ctx.isSuccess).data?.today;
-  const day = today ? nextWeekday(today) : undefined;
-  const grid = useBookingGrid({ display: "day", date: day, term_id: ctx.data?.current_term_id ?? undefined }, ctx.isSuccess && !!day);
-  return { periods: grid.data?.periods ?? [], date: grid.data?.date ?? null, loading: ctx.isLoading || grid.isLoading };
+  const termId = ctx.data?.current_term_id ?? undefined;
+  const dates = useBookingDates({ term_id: termId }, ctx.isSuccess && termId != null);
+  const today = dates.data?.today;
+  const day = today ? scheduleDay(today, ctx.data?.sessions.find((s) => s.id === termId)) : undefined;
+  const grid = useBookingGrid({ display: "day", date: day, term_id: termId }, ctx.isSuccess && !!day);
+  const failed = [ctx, dates, grid].find((q) => q.isError);
+  return { periods: grid.data?.periods ?? [], date: grid.data?.date ?? null, loading: ctx.isLoading || dates.isLoading || grid.isLoading, retry: failed ? () => void failed.refetch() : null };
 }
 
 export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => void; className?: string }) {
   const { t, locale } = useI18n();
   const fmt = useBookingFormat();
-  const saved = useSlotDisplay();
+  const saved = useOrgSlotDisplay();
   const save = useSaveSlotDisplay();
-  const { periods, date, loading } = useSchedulePeriods();
+  const { periods, date, loading, retry } = useSchedulePeriods();
   const [draft, setDraft] = useState<SlotDisplay | null>(null);
   const v = draft ?? saved.display;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved.display);
   const set = <K extends keyof SlotDisplay>(k: K, value: SlotDisplay[K]) => setDraft((p) => ({ ...(p ?? saved.display), [k]: value }));
-  const ids = { first: useId(), last: useId(), desktop: useId(), phone: useId(), min: useId(), max: useId(), block: useId(), short: useId(), weekend: useId() };
+  const ids = { first: useId(), last: useId(), desktop: useId(), phone: useId(), min: useId(), max: useId(), block: useId(), short: useId(), weekend: useId(), own: useId() };
   const labelFormat = useMemo(() => ({ time: fmt.time, ordinal: (n: number) => t("slotDisplay.ordinal", { n }) }), [fmt, t]);
   const sample = periods[2] ?? periods[0];
   const short = periods.filter((p) => duration(p) < SHORT_MINUTES);
@@ -134,14 +138,18 @@ export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => vo
 
   return (
     <div className={cn("grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]", className)} data-testid="slot-display-settings">
-      <Card>
+      {/* its values, one line and the preview card come with the periods: what stands below the settings waits for them */}
+      <Card data-settling={loading || !saved.ready || undefined}>
         <CardHeader>
           <CardTitle>{t("slotDisplay.title")}</CardTitle>
           <CardDescription>
-            {t("slotDisplay.description")}{" "}
-            <Link href="/admin/schedules" className="font-medium underline">
-              {t("slotDisplay.schedulesLink")}
-            </Link>
+            {/* one sentence with a link in it: a paragraph, so the link counts as running text (MOBILE M-02) */}
+            <p>
+              {t("slotDisplay.description")}{" "}
+              <Link href="/admin/schedules" className="font-medium underline">
+                {t("slotDisplay.schedulesLink")}
+              </Link>
+            </p>
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
@@ -249,9 +257,19 @@ export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => vo
               <p className={cn("type-footnote", noneVisible ? "text-status-infeasible-fg" : "text-label-2")} data-testid="sd-visible-summary">
                 {t("slotDisplay.visible.summary", { n: visibleCount, total: periods.length })}
               </p>
+            ) : retry ? (
+              // a failed request is not "no periods defined"
+              <div role="alert" className="flex flex-wrap items-center gap-2 type-footnote text-label-2" data-testid="sd-periods-failed">
+                {t("slotDisplay.loadFailed")}
+                <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={retry}>
+                  {t("quickReserve.error.retry")}
+                </Button>
+              </div>
             ) : !loading ? (
               <p className="type-footnote text-label-2">{t("slotDisplay.empty")}</p>
-            ) : null}
+            ) : (
+              <Skeleton className="h-[1lh] w-48 type-footnote" />
+            )}
           </Group>
 
           <Group legend={t("slotDisplay.defaultView.legend")}>
@@ -276,6 +294,7 @@ export function SlotDisplaySettings({ onSaved, className }: { onSaved?: () => vo
                 </NativeSelect>
               </Row>
             </div>
+            <SwitchRow id={ids.own} checked={v.user_override} onChange={(x) => set("user_override", x)} label={t("slotDisplay.own.allow")} testId="sd-user-override" />
           </Group>
 
           <Group legend={t("slotDisplay.length.legend")} hint={t("slotDisplay.length.hint")}>

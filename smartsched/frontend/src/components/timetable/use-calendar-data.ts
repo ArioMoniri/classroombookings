@@ -39,8 +39,8 @@ export function defaultRun(runs: readonly ScheduleRun[], term: Term | undefined)
 }
 
 /** The shell's working term (session pick → remembered → current by date), unless a deep-linked run says otherwise. */
-export function useTermContext(runTermId?: number | null): { term: Term | undefined; termId: number | null; terms: Term[] } {
-  const active = useActiveTerm();
+export function useTermContext(runTermId?: number | null, opts: { enabled?: boolean } = {}): { term: Term | undefined; termId: number | null; terms: Term[] } {
+  const active = useActiveTerm({ enabled: opts.enabled });
   // the query cache is restored on the client before hydration; render the term only after it (no SSR mismatch)
   const hydrated = useHydrated();
   const found = (runTermId ? active.terms.find((t) => t.id === runTermId) : undefined) ?? active.term;
@@ -68,7 +68,9 @@ export const isForbidden = (e: unknown): boolean => e instanceof HttpError && e.
  * The page state from the queries. A 403 is "no access", never "no timetable" (a Teacher used to see the
  * planner empty state with Generate / Import); any other /runs failure is an error with retry.
  */
-export function calendarFlags(q: { hydrated: boolean; runsPending: boolean; runsError: unknown; requestedError: unknown; indexError: unknown; indexPending: boolean; runId: number | null }): { loading: boolean; error: boolean; noRun: boolean; forbidden: boolean } {
+export function calendarFlags(q: { hydrated: boolean; runsPending: boolean; runsError: unknown; requestedError: unknown; indexError: unknown; indexPending: boolean; runId: number | null; enabled?: boolean }): { loading: boolean; error: boolean; noRun: boolean; forbidden: boolean } {
+  // #119: a reader without planning.view never asks (/terms, /runs answer 403 for them): the same "no access" state, no request
+  if (q.enabled === false) return { forbidden: true, loading: false, error: false, noRun: false };
   const forbidden = [q.runsError, q.requestedError, q.indexError].some(isForbidden);
   const runsFailed = Boolean(q.runsError);
   return {
@@ -86,17 +88,23 @@ export function pickRun(p: { requested: number | null; remembered: number | unde
   return defaultRun(p.runs, p.term)?.id ?? null;
 }
 
-export function useCalendarData(requestedRun: number | null): CalendarData {
-  const requested = useRun(requestedRun);
+export interface CalendarDataOptions {
+  /** `false` while the person may not read planning data (no planning.view): no /terms, /runs or index request, `forbidden` (#119) */
+  enabled?: boolean;
+}
+
+export function useCalendarData(requestedRun: number | null, opts: CalendarDataOptions = {}): CalendarData {
+  const enabled = opts.enabled ?? true;
+  const requested = useRun(enabled ? requestedRun : null);
   // server render and the client's first render must agree (the query cache is restored before hydration)
   const hydrated = useHydrated();
-  const { term, termId } = useTermContext(requested.data?.term_id ?? null);
-  const runsQ = useRuns(termId !== null ? { term_id: termId } : undefined);
+  const { term, termId } = useTermContext(requested.data?.term_id ?? null, { enabled });
+  const runsQ = useRuns(termId !== null ? { term_id: termId } : undefined, { enabled });
   const runs = useMemo(() => usableRuns(runsQ.data, termId), [runsQ.data, termId]);
   // the default run waits for hydration: the restored cache must not pick a run the server could not
   // the remembered run is per user in localStorage: read it only after hydration (the server cannot know it)
   const [rememberedRun, rememberRun] = useRememberedRun(termId ?? undefined);
-  const picked = hydrated ? pickRun({ requested: requestedRun, remembered: rememberedRun, runs, term }) : requestedRun;
+  const picked = !enabled ? null : hydrated ? pickRun({ requested: requestedRun, remembered: rememberedRun, runs, term }) : requestedRun;
   const run = picked !== null ? ((runsQ.data ?? []).find((r) => r.id === picked) ?? runs.find((r) => r.id === picked)) : undefined;
   const runId = picked;
   useEffect(() => {
@@ -104,7 +112,7 @@ export function useCalendarData(requestedRun: number | null): CalendarData {
   }, [hydrated, runId, run, termId, rememberRun]);
   const index = useCalendarIndex(runId);
   const model = useMemo(() => (index.data ? modelFor(index.data) : null), [index.data]);
-  const flags = calendarFlags({ hydrated, runsPending: runsQ.isPending, runsError: runsQ.error, requestedError: requested.error, indexError: index.error, indexPending: index.isPending, runId });
+  const flags = calendarFlags({ hydrated, runsPending: runsQ.isPending, runsError: runsQ.error, requestedError: requested.error, indexError: index.error, indexPending: index.isPending, runId, enabled });
   return {
     term,
     runs,

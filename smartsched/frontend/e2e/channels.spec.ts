@@ -19,13 +19,15 @@ pinLanguage("tr");
 let admin: Admin;
 const KINDS = ["webpush", "telegram", "whatsapp_web", "sms", "teams"] as const;
 const SIGNOFF = { signed: true, legal_basis: "e2e: Kurula bildirilen standart sözleşme", officer: "e2e KVKK sorumlusu" };
+/** a complete entry of the transfer register (W3E-04), test values */
+const TRANSFER = { kvkk_mechanism: "adequacy", region: "e2e", zdr: false, retention: "e2e" };
 
 test.beforeAll(async () => {
   admin = await adminApi();
 });
 
 test.afterAll(async () => {
-  for (const k of KINDS) await admin.send("PUT", `/channels/admin/${k}`, { enabled: false, kvkk_signoff: { signed: false } });
+  for (const k of KINDS) await admin.send("PUT", `/channels/admin/${k}`, { enabled: false, kvkk_signoff: { signed: false }, transfer: {} });
   await admin.send("PUT", "/channels/admin/telegram", { secrets: { bot_token: null } });
   await admin.send("PUT", "/channels/admin/sms", { secrets: { account_sid: null, auth_token: null } });
   await admin.send("PUT", "/channels/admin/whatsapp_web", { risk_ack: false });
@@ -33,7 +35,7 @@ test.afterAll(async () => {
 });
 
 async function openChannels(page: Page) {
-  await page.goto("/settings?tab=channels");
+  await page.goto("/admin/email#channels");
   await expect(page.getByTestId("channels-admin")).toBeVisible();
 }
 
@@ -75,6 +77,14 @@ test("admin: Web Push needs keys, a contact and the KVKK sign-off before it send
   await page.getByTestId("kvkk-basis-webpush").fill(SIGNOFF.legal_basis);
   await page.getByTestId("kvkk-officer-webpush").fill(SIGNOFF.officer);
   await page.getByTestId("kvkk-sign-webpush").click();
+  // the sign-off alone is not enough: the register entry is still open
+  await expect(page.getByTestId("channel-missing-webpush")).toContainText(/aktarım kaydı/);
+  await expand(page, "webpush");
+  const entry = page.getByTestId("channel-transfer-webpush");
+  await entry.getByTestId("ai-transfer-mech-webpush").selectOption(TRANSFER.kvkk_mechanism);
+  await entry.getByTestId("ai-transfer-zdr-webpush").selectOption("true");
+  await entry.getByLabel("Verinin işlendiği bölge").fill(TRANSFER.region);
+  await page.getByTestId("channel-transfer-save-webpush").click();
   await expect(page.getByTestId("channel-webpush")).toContainText(/Gönderiyor|Sending/);
 });
 
@@ -117,7 +127,7 @@ test("admin: the delivery log renders", async ({ page }) => {
 });
 
 test("profile: Telegram deep link and the waiting state (no bot needed)", async ({ page }) => {
-  await admin.send("PUT", "/channels/admin/telegram", { secrets: { bot_token: ["e2e", "bot", randomUUID().slice(0, 8)].join("_") }, options: { bot_username: "SmartSchedE2eBot", update_mode: "webhook" }, kvkk_signoff: SIGNOFF, enabled: true });
+  await admin.send("PUT", "/channels/admin/telegram", { secrets: { bot_token: ["e2e", "bot", randomUUID().slice(0, 8)].join("_") }, options: { bot_username: "SmartSchedE2eBot", update_mode: "webhook" }, kvkk_signoff: SIGNOFF, transfer: TRANSFER, enabled: true });
   await login(page);
   await page.goto("/profile");
   await page.getByTestId("channel-link-telegram").click();
@@ -128,7 +138,7 @@ test("profile: Telegram deep link and the waiting state (no bot needed)", async 
 });
 
 test("profile: SMS phone → code → a wrong code is refused", async ({ page }) => {
-  const r = await admin.send("PUT", "/channels/admin/sms", { options: { provider: "twilio", from_number: "+905321112233" }, secrets: { account_sid: ["e2e", "sid", randomUUID().slice(0, 8)].join("-"), auth_token: ["e2e", "tok", randomUUID().slice(0, 8)].join("-") }, kvkk_signoff: SIGNOFF, enabled: true });
+  const r = await admin.send("PUT", "/channels/admin/sms", { options: { provider: "twilio", from_number: "+905321112233" }, secrets: { account_sid: ["e2e", "sid", randomUUID().slice(0, 8)].join("-"), auth_token: ["e2e", "tok", randomUUID().slice(0, 8)].join("-") }, kvkk_signoff: SIGNOFF, transfer: TRANSFER, enabled: true });
   expect(r.status, JSON.stringify(r.body)).toBeLessThan(400);
   await login(page);
   await page.goto("/profile");

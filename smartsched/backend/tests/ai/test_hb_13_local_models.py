@@ -32,6 +32,7 @@ from pypdf import PdfWriter
 from sqlalchemy import select
 
 from tests.ai.conftest import empty_params, empty_selector, enable_intake, proposal, tool
+from tests.transfer_support import allow_transfer
 
 LOCAL = "http://127.0.0.1:11434/v1"
 
@@ -274,7 +275,7 @@ async def test_a_tool_call_to_a_model_without_tools_is_refused_at_call_time(sess
     assert gw_routes["features"]["chat"]["model"] == "llava:7b"  # stored before the route check existed
     bodies, transport = _recorder(lambda b: _completion("never"))
     pipeline.TEST_TRANSPORT[0] = transport
-    await gw.put_json(session, "ai.provider.openai_compatible.transfer", {"kvkk_mechanism": "domestic"})
+    await allow_transfer(session, "openai_compatible")
     await session.commit()
     client = await get_client(session, feature="chat")
     with ai_scope("chat"), pytest.raises(AIGuardError) as exc:

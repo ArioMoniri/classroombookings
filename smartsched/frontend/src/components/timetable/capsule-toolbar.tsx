@@ -109,6 +109,10 @@ export function SubjectPicker({ model, subject, onSubject, condensed, size = "sm
             );
           })}
         </div>
+        {/* #323: a search without a match says so (it left an empty box) */}
+        <p role="status" className={cn("type-footnote text-label-2", !filtered.length && "px-2 py-2")} data-testid="subject-none">
+          {filtered.length ? null : t("calendar.subject.none", { query: q.trim() })}
+        </p>
       </PopoverContent>
     </Popover>
   );
@@ -146,6 +150,8 @@ export interface CapsuleToolbarProps {
   onCompare: (id: number | null) => void;
   /** "week": the visible week only; "term": every week of the run (admin persona M-32) */
   onExport: (scope: "week" | "term") => void;
+  /** FLT R4 #101: the export that is being fetched; its menu item and the ⋯ trigger read busy meanwhile */
+  exporting?: "week" | "term" | null;
   onShortcuts: () => void;
   onSearch: () => void;
   condensed: boolean;
@@ -230,7 +236,7 @@ export function CapsuleToolbar(p: CapsuleToolbarProps) {
           {p.canRedo ? <IconButton size="sm" label={t("calendar.toast.redo")} onClick={p.onRedo}><Redo2 aria-hidden /></IconButton> : null}
           {p.readOnly ? <span className="shrink-0 px-2 type-footnote text-label-2">{t("calendar.readOnly")}</span> : null}
           <DropdownMenu>
-            <DropdownMenuTrigger render={<IconButton size="sm" label={t("calendar.more")} />}><Ellipsis aria-hidden /></DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<IconButton size="sm" label={t("calendar.more")} aria-busy={p.exporting ? true : undefined} />}><Ellipsis aria-hidden /></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
               <DropdownMenuGroup className="@min-[80rem]/tb:hidden">
                 <DropdownMenuItem onClick={p.onToday}>{t("calendar.nav.today")}</DropdownMenuItem>
@@ -242,7 +248,7 @@ export function CapsuleToolbar(p: CapsuleToolbarProps) {
                 <DropdownMenuRadioGroup value={p.compare === null ? "" : String(p.compare)} onValueChange={(v) => p.onCompare(v ? Number(v) : null)}>
                   <DropdownMenuRadioItem value="">{t("calendar.sidebar.compareNone")}</DropdownMenuRadioItem>
                   {p.runs.filter((r) => r.id !== p.model.index.run.id).slice(0, 8).map((r) => (
-                    <DropdownMenuRadioItem key={r.id} value={String(r.id)}>Run #{r.id} · {r.kind === "EXAM" ? t("classes.kind.exams") : t("classes.kind.meetings")}</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem key={r.id} value={String(r.id)}>{t("glass.shell.runShort", { id: r.id })} · {r.kind === "EXAM" ? t("classes.kind.exams") : t("classes.kind.meetings")}</DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
               </DropdownMenuGroup>
@@ -256,8 +262,9 @@ export function CapsuleToolbar(p: CapsuleToolbarProps) {
                 </DropdownMenuRadioGroup>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => p.onExport("week")} data-testid="export-week">{t("calendar.exportWeek")}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => p.onExport("term")} data-testid="export-term">{t("calendar.exportTerm")}</DropdownMenuItem>
+              {/* FLT R4 #101: a running export shows its busy label here and is not restarted */}
+              <DropdownMenuItem onClick={() => p.onExport("week")} disabled={p.exporting === "week"} aria-busy={p.exporting === "week" ? true : undefined} data-testid="export-week">{p.exporting === "week" ? t("calendar.exporting") : t("calendar.exportWeek")}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => p.onExport("term")} disabled={p.exporting === "term"} aria-busy={p.exporting === "term" ? true : undefined} data-testid="export-term">{p.exporting === "term" ? t("calendar.exporting") : t("calendar.exportTerm")}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => window.print()}>{t("calendar.print")}</DropdownMenuItem>
               <DropdownMenuItem onClick={p.onShortcuts}>{t("calendar.shortcuts")}</DropdownMenuItem>
             </DropdownMenuContent>

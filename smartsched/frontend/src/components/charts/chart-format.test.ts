@@ -26,7 +26,7 @@ describe("chart-format (tr-TR Intl, Europe/Istanbul)", () => {
     expect(tr.day("2026-10-14")).toBe("14 Eki");
     expect(tr.dayLong("2026-10-14")).toBe("14 Ekim Çarşamba");
     expect(tr.weekday("2026-10-14")).toBe("Çar");
-    expect(en.dayLong("2026-10-14")).toBe("Wednesday, October 14");
+    expect(en.dayLong("2026-10-14")).toBe("Wednesday 14 October");
     // 23:30 UTC on the 13th is already the 14th in Istanbul (UTC+3)
     expect(tr.isoDay(new Date("2026-10-13T23:30:00Z"))).toBe("2026-10-14");
   });

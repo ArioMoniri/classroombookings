@@ -15,10 +15,11 @@ listed on its own.
 
 from __future__ import annotations
 
-import io
+import asyncio
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from openpyxl import Workbook
@@ -28,7 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.export_safety import neutralize_workbook
+from app.core.export_safety import workbook_bytes
 from app.models import (
     Assignment,
     ExamRequest,
@@ -40,8 +41,14 @@ from app.models import (
     Section,
     SectionInstructor,
 )
+from app.services import exam_seats
+from app.services.board_exams import REASONS as EXAM_REASONS
+from app.services.board_links import is_manual, manual_links
+from app.services.board_publish import is_grid_import
+from app.services.board_requests import REASONS as BOARD_REASONS
+from app.services.board_requests import is_partner
 from app.services.calendar import period_times
-from app.services.tr_grammar import dative
+from app.services.tr_grammar import dative, exam_words
 
 DAY_TR = {1: "Pazartesi", 2: "Salı", 3: "Çarşamba", 4: "Perşembe", 5: "Cuma", 6: "Cumartesi", 7: "Pazar"}
 DAY_EN = {1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday", 7: "Sunday"}
@@ -260,7 +267,7 @@ GROUPS: tuple[GroupSpec, ...] = (
         "Havuz dışı - Outside pool",
         "Derslik havuzu dışındaki derslikler",
         "Rooms outside the pool",
-        "Derslik kapasitesi bilinmiyor / rezerve edilemez; oda listesine kapasiteyle ekleyin.",
+        "Derslik kapasitesi bilinmiyor / rezerve edilemez; derslik listesine kapasiteyle ekleyin.",
         "The room has no known capacity / is not bookable; add it with a capacity to the room master.",
     ),
     GroupSpec(
@@ -275,10 +282,10 @@ GROUPS: tuple[GroupSpec, ...] = (
     GroupSpec(
         "peak_pressure",
         "Yoğun saat - Peak pressure",
-        "Yoğun saatlerde uygun oda sıkışıklığı",
+        "Yoğun saatlerde uygun derslik sıkışıklığı",
         "Peak cells short of suitable rooms",
-        "Sabit saatli talepler bu saatte uygun odaların çoğunu istiyor; esnek saatli bir dersi kaydırın ya da "
-        "oda açın.",
+        "Sabit saatli talepler bu saatte uygun dersliklerin çoğunu istiyor; esnek saatli bir dersi kaydırın ya da "
+        "derslik açın.",
         "Fixed-time requests alone need most suitable rooms at this time; move a flexible class or free a room.",
     ),
     GroupSpec(
@@ -295,9 +302,18 @@ GROUPS: tuple[GroupSpec, ...] = (
         "Sınav çakışması - Exam overlap",
         "Sınavla çakışan dersler",
         "Classes that meet an exam's room",
-        "Yayımlanmış bir sınav bu dersin odasını aynı gün ve saatte kullanıyor; dersi başka odaya alın ya da sınav "
-        "tarihini değiştirin.",
+        "Yayımlanmış bir sınav bu dersin dersliğini aynı gün ve saatte kullanıyor; dersi başka dersliğe alın ya da "
+        "sınav tarihini değiştirin.",
         "A published exam uses this class's room on the same day and time; move the class or the exam date.",
+    ),
+    # classes that lose a date to a dated holiday inside a lecture week (roadmap: partial-week holidays)
+    GroupSpec(
+        "holiday_dates",
+        "Tatil günleri - Holidays",
+        "Tatile denk gelen dersler",
+        "Classes that fall on a holiday",
+        "Bu dersler o tarihte yapılmaz, derslikleri boş kalır; gerekiyorsa telafi tarihi planlayın.",
+        "These classes do not meet on that date and their rooms stay free; plan a make-up date where needed.",
     ),
     GroupSpec(
         "other",
@@ -359,6 +375,8 @@ def classify(d: dict[str, Any]) -> list[str]:
         return ["locked_room_blocked"]
     if code == "week_split":
         return ["week_room_changes"]
+    if code == "holiday_dates":
+        return ["holiday_dates"]
     if d.get("severity") in ("error", "warning"):
         return ["other"]
     return []
@@ -436,6 +454,8 @@ def _key_text(lang: str, key: str, ctx: TextContext) -> str:
         return f"{prog} {m.group(2)}. sınıf" if lang == "tr" else f"{prog} year {m.group(2)}"
     if key.startswith("INS:"):
         return key[4:]
+    if key.startswith("SEC:"):
+        return "aynı şubenin diğer dersi" if lang == "tr" else "the section's other meeting"
     return key
 
 
@@ -453,6 +473,7 @@ _EXCLUDED = {
     "locked": ("başka dersliğe kilitli", "locked to another room"),
     "pin": ("sabitlenen derslik değil", "not the pinned room"),
     "forbid": ("yasaklı", "banned"),
+    "reserved": ("başka derslere ayrılmış", "reserved for other classes"),
     "tags": ("özellik (PC, TIP ...) uymuyor", "tags (PC, TIP ...) do not match"),
     "blocked": ("takvimde kapalı", "blocked in the grid"),
 }
@@ -522,6 +543,8 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
     )
     size = p.get("size")
     out: dict[str, str] | None = None
+    if board := (BOARD_REASONS | EXAM_REASONS).get(str(code)):
+        return {"tr": board[0], "en": board[1]}
     if code == "partial":
         st = ctx.stats
         placed, total = st.get("placed"), st.get("events_total")
@@ -609,6 +632,9 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
                 "tr": f"{head_tr}: kurallara uyan derslik kalmadı ({_excluded_text('tr', p.get('excluded'))}).",
                 "en": f"{head_en}: no room is left that the rules allow ({_excluded_text('en', p.get('excluded'))}).",
             }
+        if p.get("proven") is False:
+            out["tr"] += " Yerleşemeyeceği kanıtlanmadı; daha uzun süreyle yeniden deneyin."
+            out["en"] += " It is not proven impossible; try again with a longer time limit."
     elif code == "no_room":
         reason = p.get("reason")
         fit_tr, fit_en = _rooms_list(p.get("fitting_rooms"), "tr"), _rooms_list(p.get("fitting_rooms"), "en")
@@ -639,6 +665,25 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
                 f"({pin_seats} seats). "
                 + ("Drop the rule or pick a bigger room" if rules else "Pick a bigger room")
                 + (f" (rooms that fit: {fit_en})." if fit_en else "; split the group."),
+            }
+        elif reason == "capacity" and p.get("split_seats") is not None:
+            n, seats, need = p.get("max_rooms"), p.get("split_seats"), p.get("rooms_needed")
+            names_tr, names_en = _rooms_list(p.get("split_rooms"), "tr"), _rooms_list(p.get("split_rooms"), "en")
+            out = {
+                "tr": f"{first} yerleşemedi: {size} öğrenci var; en fazla {n} derslik kullanabiliyor, bunlar birlikte "
+                f"en çok {seats} kişi alıyor ({names_tr}). "
+                + (f"Derslik sayısını en az {need} yapın veya grubu bölün." if need else "Grubu bölün."),
+                "en": f"{first} could not be placed: {size} students; it may use at most {n} rooms, and together they "
+                f"seat {seats} at most ({names_en}). "
+                + (f"Allow at least {need} rooms or split the group." if need else "Split the group."),
+            }
+        elif reason == "locked_blocked":
+            names = ", ".join(str(x) for x in _as_list(p.get("locked_blocked")))
+            out = {
+                "tr": f"{first} yerleşemedi: listede {names} dersliğine kilitli ama bu derslik o saatte kapalı. "
+                "Dersliği o saatte açın veya kilidi kaldırın.",
+                "en": f"{first} could not be placed: the list locks it to {names}, but that room is blocked at its "
+                "time. Open the room at that time or remove the lock.",
             }
         elif reason == "capacity":
             best, cap = p.get("largest_room"), p.get("largest_capacity")
@@ -754,6 +799,15 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
                 "en": f"Shared exam room overflows: {rooms} ({p.get('seats')} exam seats) holds {size} students on "
                 f"{slot_en} ({who}). The planner's decision is kept; check the enrolments or the rooms.",
             }
+        elif ctx.exam:
+            said = exam_seats.sentence(p.get("seats"), size, planner=True)
+            fits = ", ".join(map(str, _as_list(p.get("fitting_rooms"))[:4]))
+            out = {
+                "tr": f"{first} ({rooms}): {said['tr'][:1].lower()}{said['tr'][1:]}. Derslik korunuyor."
+                + (f" Sığan derslikler: {fits}." if fits else ""),
+                "en": f"{first} ({rooms}): {said['en'][:1].lower()}{said['en'][1:]}. The room is kept."
+                + (f" Rooms that fit: {fits}." if fits else ""),
+            }
         else:
             out = {
                 "tr": f"{first}: beklenen {size} öğrenci, kilitli derslik {rooms} {p.get('seats')} kişilik. "
@@ -815,6 +869,13 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
             "en": f"{first}: {rooms or 'the room'} cannot be used in week(s) {moved}; those weeks move to "
             "another room at "
             f"the same time, week(s) {kept} stay{' in ' + rooms if rooms else ''}.",
+        }
+    elif code == "unplaced_summary" and p.get("proven") is False:
+        out = {
+            "tr": f"{len(ids)} ders verilen sürede yer bulamadı (nedenleri tek tek listelendi). Başka bir plan onları "
+            "yerleştirebilir; süreyi uzatıp yeniden deneyin.",
+            "en": f"{len(ids)} classes found no place in the time given (each reason is listed). Another plan may "
+            "place them; try again with a longer time limit.",
         }
     elif code == "unplaced_summary":
         out = {
@@ -911,12 +972,20 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
         }
     elif code == "core":
         names = ", ".join(lab(i) for i in ids[:6]) + (" ..." if len(ids) > 6 else "")
+        k, n_sets = int(p.get("set") or 1), int(p.get("sets") or 1)
+        enough = [lab(int(i)) for i in _as_list(p.get("enough_event_ids"))[:4]]
         out = {
             "tr": f"Bu dersler birlikte yerleştirilemiyor: {names}. Birinin saatini, dersliğini veya kilidini "
             "değiştirin.",
             "en": f"These classes cannot all be placed together: {names}. Change the time, room or lock of one "
             "of them.",
         }
+        if n_sets > 1:  # several minimal conflict sets: every one needs a change, a shared class solves all
+            out["tr"] = f"Çakışma grubu {k}/{n_sets}. {out['tr']}"
+            out["en"] = f"Conflict group {k} of {n_sets}. {out['en']}"
+        if enough:
+            out["tr"] += f" Yalnız birini değiştirmek yeter: {', '.join(enough)}."
+            out["en"] += f" Changing just one of these is enough: {', '.join(enough)}."
     elif code == "no_core":
         out = {
             "tr": "Çizelge çıkmıyor ve çakışan dersler süre içinde ayrıştırılamadı. Süreyi uzatın veya daha kısa "
@@ -942,6 +1011,43 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
             "en": "Internal solver error: the result could not be validated against the rules. Please report "
             "this run (details below).",
         }
+    elif code == "exam_dates":
+        n = len(p.get("request_ids") or ids)
+        out = {
+            "tr": f"{n} sınavın tarihini veya saatini çözücü seçer. Süresi yazılmayan sınav {p.get('usual')} ders "
+            "saati sayılır.",
+            "en": f"The solver chooses the date or time of {n} exam(s). An exam without a length takes "
+            f"{p.get('usual')} periods.",
+        }
+    elif code == "exam_no_window":
+        names = ", ".join(lab(i) for i in ids[:6]) + (f" (+{len(ids) - 6})" if len(ids) > 6 else "")
+        out = {
+            "tr": f"{len(ids)} sınavın tarihi yok, plana alınmadı: {names}. Üretim adımında sınav dönemini seçin veya "
+            "listeye tarih yazın.",
+            "en": f"{len(ids)} exam(s) have no date and were not planned: {names}. Set the exam period in the generate "
+            "step, or write a date in the list.",
+        }
+    elif code == "flexible_start":
+        names = ", ".join(lab(i) for i in ids[:6]) + (f" (+{len(ids) - 6})" if len(ids) > 6 else "")
+        out = {
+            "tr": f"Başlangıç saati olmayan {len(ids)} dersin gün ve saatini çözücü seçer: {names}.",
+            "en": f"{len(ids)} class(es) have no start time, the solver chooses their slot: {names}.",
+        }
+    elif code == "holiday_dates":
+        day_no = int(p.get("day") or 1)
+        try:
+            shown = f"{date.fromisoformat(str(p.get('date'))):%d.%m.%Y}"
+        except ValueError:
+            shown = str(p.get("date") or "")
+        name = str(p.get("name") or "").strip()
+        more = f" (+{len(ids) - 6})" if len(ids) > 6 else ""
+        who = ", ".join(lab(i) for i in ids[:6]) + more
+        out = {
+            "tr": f"{shown} {DAY_TR[day_no]} tatil{f' ({name})' if name else ''}: {len(ids)} ders bu tarihte "
+            f"yapılmaz: {who}.",
+            "en": f"{DAY_EN[day_no]} {shown} is a holiday{f' ({name})' if name else ''}: {len(ids)} class(es) do not "
+            f"meet on that date: {who}.",
+        }
     elif code in ("outside_room_pool", "room_without_capacity"):
         names = ", ".join(lab(i) for i in ids[:6]) or humanize(str(d.get("message") or "").split(":", 1)[-1], ctx)
         out = {
@@ -951,7 +1057,13 @@ def planner_text(d: dict[str, Any], ctx: TextContext | None = None) -> dict[str,
     if out is None:
         text = humanize(str(d.get("message") or ""), ctx, "en")
         out = {"tr": humanize(str(d.get("message") or ""), ctx, "tr"), "en": text}
-    return out
+    return exam_words(out) if ctx.exam and code in _EXAM_WORDED else out
+
+
+#: sentences about "classes" that a run of exams says about exams
+_EXAM_WORDED = frozenset(
+    {"partial", "unplaced", "unplaced_summary", "no_room", "core", "no_core", "timeout", "pigeonhole", "week_split"}
+)
 
 
 _CAUSE_TR = {
@@ -987,6 +1099,7 @@ _FALLBACK_EN = {
 _ORDER = {
     "partial": 0,
     "unplaced": 1,
+    **dict.fromkeys(BOARD_REASONS | EXAM_REASONS, 1),
     "no_room": 1,
     "no_time": 1,
     "bad_time": 1,
@@ -1227,12 +1340,16 @@ async def board_vs_list(session: AsyncSession, run: ScheduleRun) -> list[dict[st
     for a in (
         await session.execute(select(Assignment).where(Assignment.run_id == board.id, Assignment.archived.is_(False)))
     ).scalars():
+        if is_partner(a):
+            continue  # the same cell of the workbook, for another programme of a joint lecture
         for c in a.course_codes or []:
             cells.setdefault((_norm_code(str(c)), a.date if exam else a.day), []).append(a)
     if not cells:
         return []
     room_codes = {int(i): str(c) for i, c in (await session.execute(select(Room.id, Room.code))).all()}
     found: list[tuple[int, list[int], list[int], list[int]]] = []  # request, list rooms, board rooms, weeks
+    links = manual_links(board)
+    cells_of: dict[int, list[int]] = {}
     run_weeks = await _run_weeks(session, run)
     if exam:
         qe = select(ExamRequest).where(
@@ -1268,7 +1385,10 @@ async def board_vs_list(session: AsyncSession, run: ScheduleRun) -> list[dict[st
             hits = [
                 a
                 for a in cells.get((_norm_code(mr.section.course.code), mr.day), [])
-                if a.start_period <= mr.end_period and mr.start_period <= a.end_period
+                if a.start_period <= mr.end_period
+                and mr.start_period <= a.end_period
+                # a planner said this cell is another row of the list
+                and (a.meeting_request_id == mr.id or not is_manual(a, links))
             ]
             if not hits:
                 continue
@@ -1282,6 +1402,7 @@ async def board_vs_list(session: AsyncSession, run: ScheduleRun) -> list[dict[st
                         by_week.setdefault(int(w), set()).update(int(r) for r in a.room_ids or [])
             bad = sorted(w for w, rs in by_week.items() if not rs & rooms)
             if bad:
+                cells_of[mr.id] = sorted(a.id for a in hits if not _weeks_of_row(a) or _weeks_of_row(a) & set(bad))
                 board_rooms = sorted({r for w in bad for r in by_week[w]})
                 found.append((mr.id, sorted(rooms), board_rooms, bad))
     if not found:
@@ -1314,7 +1435,13 @@ async def board_vs_list(session: AsyncSession, run: ScheduleRun) -> list[dict[st
                 "event_ids": [],
                 "request_ids": [rid],
                 "unplaced": False,
-                "params": {"list_rooms": lr, "board_rooms": br, "weeks": weeks},
+                "params": {
+                    "list_rooms": lr,
+                    "board_rooms": br,
+                    "weeks": weeks,
+                    # the cells ``POST /runs/{id}/board-links`` links to another list row (courses only)
+                    **({"assignment_ids": cells_of[rid]} if rid in cells_of else {}),
+                },
                 "classes": [{**row, "board_rooms": br}],
             }
         )
@@ -1334,7 +1461,7 @@ async def _board_run(session: AsyncSession, run: ScheduleRun) -> ScheduleRun | N
         .scalars()
         .all()
     )
-    return next((r for r in rows if (r.params or {}).get("source") == "GRID_IMPORT"), None)
+    return next((r for r in rows if is_grid_import(r)), None)
 
 
 @dataclass
@@ -1367,6 +1494,8 @@ class _BoardBlock:
     label: str
     keys: tuple[str, ...]
     refs: list[str]
+    aids: list[int] = field(default_factory=list)
+    linked: bool = False  # a planner linked every cell to a list row
 
 
 @dataclass
@@ -1377,6 +1506,7 @@ class _BoardCase:
     rooms: set[int] = field(default_factory=set)
     slots: set[tuple[Any, Any, int, int]] = field(default_factory=set)
     request_ids: list[int] = field(default_factory=list)
+    aids: set[int] = field(default_factory=set)
     params: dict[str, Any] = field(default_factory=dict)
 
 
@@ -1425,13 +1555,15 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
         int(w.index): str(w.label or w.index)
         for w in (await session.execute(select(Week).where(Week.term_id == run.term_id))).scalars()
     }
-    cells = list(
-        (
+    cells = [
+        a
+        for a in (
             await session.execute(
                 select(Assignment).where(Assignment.run_id == board.id, Assignment.archived.is_(False))
             )
         ).scalars()
-    )
+        if not is_partner(a)  # the workbook's own cells, once each
+    ]
 
     # --- weeks without a sheet ----------------------------------------------------------------------
     covered = {w for a in cells for w in _weeks_of_row(a)}
@@ -1557,6 +1689,7 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
                 continue
             day = a.date if exam else a.day
             raw.setdefault((w, day, tuple(sorted(int(x) for x in a.room_ids or [])), a.label or "", keys), []).append(a)
+    links = manual_links(board)
     by_week: dict[int, list[_BoardBlock]] = {}
     for (w, _day, room_ids, label, keys), xs in raw.items():
         xs.sort(key=lambda a: (a.start_period, a.end_period))
@@ -1565,11 +1698,23 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
             ref = _cell_ref(a.source_key, sheets)
             if cur is not None and a.start_period <= cur.end + 1:
                 cur.end = max(cur.end, a.end_period)
+                cur.aids.append(a.id)
+                cur.linked = cur.linked and is_manual(a, links)
                 if ref:
                     cur.refs.append(ref)
                 continue
             cur = _BoardBlock(
-                w, a.day, a.date, a.start_period, a.end_period, room_ids, label, keys, [ref] if ref else []
+                w,
+                a.day,
+                a.date,
+                a.start_period,
+                a.end_period,
+                room_ids,
+                label,
+                keys,
+                [ref] if ref else [],
+                [a.id],
+                is_manual(a, links),
             )
             by_week.setdefault(w, []).append(cur)
 
@@ -1582,9 +1727,11 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
             c.rooms.update(b.rooms)
             c.cells.update(b.refs[:1])  # the first cell of the block is the one to open
             c.slots.add((b.day, b.date, b.start, b.end))
+            c.aids.update(b.aids)
         return c
 
     for w, blocks in sorted(by_week.items()):
+        await asyncio.sleep(0)  # a term's board is long: other requests get their turn between two weeks
         # rooms of a course on a day (a class spread over several board rooms is no single-room class)
         spread: dict[tuple[Any, str], list[_BoardBlock]] = {}
         for b in blocks:
@@ -1595,6 +1742,8 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
             matched = {k: matches(b, w, k) for k in b.keys}
             matched_of[id(b)] = matched
             known = [k for k in b.keys if k in by_key]
+            if b.linked and not any(matched[k] for k in known):
+                continue  # the code or the time differs from the list, and a planner named the list row
             if not known:
                 case("board_unknown_code", (b.label,), b)
                 continue
@@ -1730,6 +1879,8 @@ async def board_checks(session: AsyncSession, run: ScheduleRun) -> dict[str, lis
             "room_codes": sorted(rooms[r].code for r in c.rooms if r in rooms),
             "cells": sorted(c.cells),
         }
+        if not exam and group in ("board_unknown_code", "board_time_not_in_list"):
+            params["assignment_ids"] = sorted(c.aids)
         item = _list_item(group, msg, c.request_ids, rows, params)
         item["classes"] = [{**cls, "board_rooms": rooms_txt} for cls in item["classes"]]
         out[group].append(item)
@@ -1987,8 +2138,15 @@ EXAM_TIME_TITLE = (
     "Periyotları kısmen kapsayan sınavlar (bilgi)",
     "Exams that cover periods partly (info)",
 )
+#: FL-R19-ACA-005: the group's text speaks of the exam as its title does
+EXAM_TIME_HINT = (
+    "Sınavın üniversitenin verdiği saati, periyotların başlangıç ve bitişine denk gelmiyor. Sınav, en az yarısını "
+    "kapladığı periyotlarda gösterilir; saati değişmez.",
+    "The time the university gave the exam is not on the period starts and ends. The exam is shown in the periods it "
+    "covers for at least half their length; its time does not change.",
+)
 #: groups that list rows for the planner to check, not errors (``totals.to_review``)
-REVIEW_GROUPS = frozenset({"time_snapped", "preference_review", "unparsed_preference"})
+REVIEW_GROUPS = frozenset({"time_snapped", "preference_review", "unparsed_preference", "holiday_dates"})
 
 
 async def time_snaps(session: AsyncSession, run: ScheduleRun) -> dict[str, list[dict[str, Any]]]:
@@ -2279,15 +2437,22 @@ async def build_data_issues(session: AsyncSession, run: ScheduleRun) -> dict[str
             + list(from_text.get(spec.code, []))
         )
         title_tr, title_en = spec.title_tr, spec.title_en
+        hint_tr, hint_en = spec.hint_tr, spec.hint_en
+        if (
+            run.kind == "EXAM" and spec.code != "exam_overlap"
+        ):  # #400: a run of exams speaks of exams in every group, not only in the ones below
+            title_tr, title_en = exam_words({"tr": title_tr, "en": title_en}).values()
+            hint_tr, hint_en = exam_words({"tr": hint_tr, "en": hint_en}).values()
         if spec.code == "locked_room_blocked" and run.kind == "EXAM":
             title_tr, title_en = EXAM_BLOCKED_TITLE
         if spec.code == "time_snapped" and run.kind == "EXAM":
             title_tr, title_en = EXAM_TIME_TITLE
+            hint_tr, hint_en = EXAM_TIME_HINT
         groups_out.append(
             {
                 "code": spec.code,
                 "title": {"tr": title_tr, "en": title_en},
-                "hint": {"tr": spec.hint_tr, "en": spec.hint_en},
+                "hint": {"tr": hint_tr, "en": hint_en},
                 "count": len(items),
                 "requests": len({r for it in items for r in it["request_ids"]}),
                 "items": items,
@@ -2311,6 +2476,56 @@ async def build_data_issues(session: AsyncSession, run: ScheduleRun) -> dict[str
         },
         "groups": groups_out,
     }
+
+
+async def data_issues_report(session: AsyncSession, run_id: int) -> dict[str, Any]:
+    """:func:`build_data_issues` of the stored run, computed once while its rows are unchanged: the run page asks for
+    the report and for the summary (which counts it) at the same moment, and each took seconds. Read-only."""
+    from app.services.draft_cache import reread
+
+    async def make(own: AsyncSession) -> dict[str, Any]:
+        return await build_data_issues(own, await own.get_one(ScheduleRun, run_id))
+
+    return await reread(session, ("data_issues", run_id), make)
+
+
+async def unplaced_rows(
+    session: AsyncSession, run: ScheduleRun, weeks: Iterable[int] | None = None
+) -> list[dict[str, Any]]:
+    """Every request the run could not place completely (``run_truth.unplaced_list``: the count of the run card and
+    the report), with its facts and the planner's text of the run's own diagnosis. ``missing_weeks`` is empty for a
+    class that was never placed; ``weeks`` keeps the classes missing in one of those weeks (a one-week export)."""
+    from app.services.run_truth import run_truth
+
+    items = (await run_truth(session, run)).get("unplaced_list") or []
+    ids = {int(r) for it in items for r in it["request_ids"]}
+    rows = await _class_rows(session, run, ids)
+    weeks_of: dict[int, list[int]] = {}
+    if ids and run.kind != "EXAM":
+        q = select(MeetingRequest.id, MeetingRequest.weeks).where(MeetingRequest.id.in_(ids))
+        weeks_of = {int(i): [int(w) for w in ws or []] for i, ws in (await session.execute(q)).all()}
+    diag_of: dict[int, dict[str, Any]] = {}
+    for d in run.diagnosis or []:
+        if isinstance(d, dict) and d.get("severity") == "error" and str(d.get("code") or "") not in SKIP_CODES:
+            for e in d.get("event_ids") or []:
+                diag_of.setdefault(int(e), d)
+    why = {int(it["id"]): diag_of[int(it["id"])] for it in items if int(it["id"]) in diag_of}
+    ctx = await text_context(session, run, list(why.values()))
+    asked = {int(w) for w in weeks} if weeks else None
+    out: list[dict[str, Any]] = []
+    for it in items:
+        text = planner_text(why[int(it["id"])], ctx) if int(it["id"]) in why else {"tr": "", "en": ""}
+        for rid in it["request_ids"]:
+            row = rows.get(int(rid))
+            if row is None:
+                continue
+            gone = {int(w) for w in it["weeks"] or weeks_of.get(int(rid), [])}
+            if asked is not None and gone and not gone & asked:
+                continue
+            out.append(
+                {**row, "missing_weeks": _weeks_text(it["weeks"] or []), "why_tr": text["tr"], "why_en": text["en"]}
+            )
+    return out
 
 
 # --------------------------------------------------------------------------- xlsx
@@ -2405,10 +2620,7 @@ def to_xlsx(report: dict[str, Any]) -> bytes:
         widths = [6, 10, 60, 60, 50] + [10, 12, 8, 30, 30, 8, 10, 22, 12, 10, 12, 10, 22, 30, 12, 10]
         for i, w in enumerate(widths[: len(headers)], start=1):
             ws.column_dimensions[get_column_letter(i)].width = w
-    buf = io.BytesIO()
-    neutralize_workbook(wb)  # review M8
-    wb.save(buf)
-    return buf.getvalue()
+    return workbook_bytes(wb)  # review M8
 
 
-__all__ = ["GROUPS", "build_data_issues", "classify", "message_tr", "to_xlsx"]
+__all__ = ["GROUPS", "build_data_issues", "classify", "data_issues_report", "message_tr", "to_xlsx", "unplaced_rows"]

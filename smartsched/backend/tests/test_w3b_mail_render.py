@@ -1,6 +1,6 @@
 """W3-MAIL: one renderer for every e-mail (``app.emails.render(kind, locale, **ctx) -> (subject, html, text)``).
 
-Every kind x locale is rendered with its sample data (real Bahar 2026 rooms and people from the fixtures: A 201
+Every kind x locale is rendered with its sample data (Bahar 2026 rooms from the fixtures: A 201
 is the TIP room of the weekly grid, BME 419 the 102-seat cohort of docs/DATA_ANALYSIS.md) and checked for:
 well-formed table-based HTML, inline styles only (no <style> beyond the dark-mode media block), 600 px, a preheader,
 a plain-text part, no unrendered ``{placeholders}``, every user value escaped, Turkish casing and NBSP cleaned.
@@ -13,7 +13,8 @@ from html.parser import HTMLParser
 
 import pytest
 from app import emails
-from app.emails import KINDS, Rendered, render, sample_context
+from app.emails import KINDS, Brand, Rendered, render, sample_context
+from app.emails.strings import shipped
 
 LOCALES = ("tr", "en")
 VOID = {"br", "img", "meta", "hr", "input", "link", "col", "area", "base", "source", "wbr"}
@@ -103,7 +104,7 @@ def test_every_kind_renders_valid_themed_html_and_text(kind: str, locale: str) -
     # EM-14: security and legal kinds cannot be switched off and carry no preferences link
     spec = KINDS[kind]
     if spec.footer in ("security", "legal"):
-        assert "profile?tab=notifications" not in html and ("kapatılamaz" in text or "cannot be turned off" in text)
+        assert "profile#notifications" not in html and ("kapatılamaz" in text or "cannot be turned off" in text)
 
 
 @pytest.mark.parametrize("kind", sorted(KINDS))
@@ -151,7 +152,7 @@ def test_admin_override_wins_and_is_escaped_with_placeholders_filled() -> None:
         **ctx,
     )
     assert out.subject.startswith("Onay: A 201") and "<tamam>" in out.subject  # subject is plain text
-    assert "Merhaba Ayşe Yılmaz!" in out.text
+    assert "Merhaba Örnek Kullanıcı!" in out.text
     assert "&lt;tamam&gt;" in out.html
     # a placeholder the kind does not know stays readable instead of failing the e-mail
     odd = render("approval_approved", "tr", strings={"approval_approved.intro": "Selam {bilinmeyen}"}, **ctx)
@@ -162,14 +163,14 @@ def test_precomposed_body_keeps_the_plain_text_and_themes_lists_and_reasons() ->
     """The wired send paths (approvals, bookings, KVKK, AI alerts) keep their copy: the text part starts with the
     body exactly as the bell shows it; the HTML turns '- ' lines into rows and 'Gerekçe:' into a callout."""
     body = (
-        "Gözde Ayrancıgil talebinizi reddetti: A 201, 18.02.2026 P3 10:10-11:00.\n"
+        "Örnek Onaycı talebinizi reddetti: A 201, 18.02.2026 P3 10:10-11:00.\n"
         "Gerekçe: Kapasite yetersiz: 102 kişilik BME 419 için küçük\n"
         "Önerilen derslikler (otomatik): A 101, B 207."
     )
     out = render(
         "approval_rejected",
         "tr",
-        subject="Oda talebiniz reddedildi: A 201, 18.02.2026 P3 10:10-11:00",
+        subject="Derslik talebiniz reddedildi: A 201, 18.02.2026 P3 10:10-11:00",
         body=body,
         cta_url="https://plan.uni.edu.tr/bookings/mine?request=7",
     )
@@ -180,7 +181,7 @@ def test_precomposed_body_keeps_the_plain_text_and_themes_lists_and_reasons() ->
         "booking_created",
         "en",
         subject="A booking was made for you",
-        body="Fatih Bey made 2 booking(s) for you:\n- A 101, Tuesday, 17 February 2026 P1 08:30-09:10\n- A 102, x\n",
+        body="Behçet Bey made 2 booking(s) for you:\n- A 101, Tuesday, 17 February 2026 P1 08:30-09:10\n- A 102, x\n",
     )
     assert items.html.count('data-block="item"') == 2
 
@@ -199,6 +200,21 @@ def test_password_reset_text_keeps_the_code_on_its_own_line() -> None:
     assert "AbCdEfGh12345678XyZ" in lines
     assert next(line for line in lines if line and " " not in line) == "AbCdEfGh12345678XyZ"
     assert 'data-block="code"' in out.html and "24" in out.text
+
+
+@pytest.mark.parametrize(
+    ("locale", "button", "step"),
+    [("tr", "Düğme", '"Kodum var"'), ("en", "button", '"I have a code"')],
+)
+def test_444_without_a_panel_address_the_reset_mail_speaks_of_no_button(locale: str, button: str, step: str) -> None:
+    ctx = {"code": "AbCdEfGh12345678XyZ", "valid_hours": 24, "link": "/reset-password#token=AbCdEfGh12345678XyZ"}
+    bare = render("password_reset", locale, **ctx)
+    assert shipped(locale)["layout.no_address"] in bare.text and step in bare.text
+    for out in (bare.text, bare.html):
+        assert button not in out and "#token=" not in out
+    linked = render("password_reset", locale, brand=Brand(org_name="X", base_url="https://plan.uni.edu.tr"), **ctx)
+    assert "https://plan.uni.edu.tr/reset-password#token=AbCdEfGh12345678XyZ" in linked.text
+    assert button in linked.text and step not in linked.text
 
 
 def test_unknown_kind_is_a_generic_themed_message() -> None:
@@ -223,6 +239,8 @@ def test_kind_catalogue_covers_every_system_message() -> None:
         "approval_expired",
         "booking_cancelled",
         "booking_reminder",
+        "waitlist_offer",
+        "notification_digest",
         "series_created",
         "series_changed",
         "calendar_consent",
@@ -281,7 +299,7 @@ def test_variants_pick_their_sentences() -> None:
     words = render(
         "booking_cancelled", "tr", **{**sample_context("booking_cancelled", "tr"), "reason": "Bölüm toplantısı"}
     )
-    assert "Gerekçe: Bölüm toplantısı" in words.text and words.preheader == "Fatih Demir iptal etti."
+    assert "Gerekçe: Bölüm toplantısı" in words.text and words.preheader == "Örnek Yönetici iptal etti."
 
 
 def test_composed_mode_never_shows_an_unfillable_shipped_part() -> None:
@@ -289,7 +307,7 @@ def test_composed_mode_never_shows_an_unfillable_shipped_part() -> None:
         "booking_created",
         "tr",
         subject="Sizin adınıza rezervasyon yapıldı",
-        body="Fatih Bey sizin adınıza 1 rezervasyon yaptı:\n- A 101",
+        body="Behçet Bey sizin adınıza 1 rezervasyon yaptı:\n- A 101",
     )
     assert not PLACEHOLDER.search(out.html + out.text) and "<h1" in out.html
     kv = render(
@@ -301,3 +319,21 @@ def test_composed_mode_never_shows_an_unfillable_shipped_part() -> None:
 def test_logo_is_shipped_for_cid() -> None:
     data = emails.logo_png()
     assert data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) < 20_000
+
+
+def test_publish_mail_links_to_the_add_to_calendar_sheet() -> None:
+    """CAL-12: a panel path that opens the calendar sheet, never a feed address (its token would be in the mail)."""
+    from app.emails.render import Brand
+
+    brand = Brand(org_name="Test", base_url="https://plan.example.edu")
+    for locale, label in (("tr", "Programımı takvimime ekle"), ("en", "Add my timetable to my calendar")):
+        out = render("timetable_published", locale, brand=brand, **sample_context("timetable_published", locale))
+        url = "https://plan.example.edu/profile?calendar=1"
+        assert f"{label}: {url}" in out.text and f'href="{url}"' in out.html
+        assert ".ics" not in out.html and "token" not in out.html
+        # queued in the outbox and rendered again at send time: the link is there once
+        assert label not in out.content
+        again = render("timetable_published", locale, brand=brand, subject=out.subject, body=out.content)
+        assert again.text.count(url) == 1 and again.html.count(f'href="{url}"') == 1
+    other = render("booking_created", "tr", brand=brand, **sample_context("booking_created", "tr"))
+    assert "calendar=1" not in other.text

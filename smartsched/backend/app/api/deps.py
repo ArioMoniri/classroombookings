@@ -55,6 +55,7 @@ async def get_current_user(
     from app.services import sessions as user_sessions  # AU-15: a revoked session answers 401 at once
 
     await user_sessions.check(request, payload, user)
+    request.state.token_payload = payload  # when this session ends (GET /auth/me), what a password change continues
     if (
         user.force_password_reset
         and user.auth_source != "ldap"
@@ -87,14 +88,14 @@ PERMISSION_TR: dict[str, str] = {
     "setup.authentication": "Oturum açma ayarları (LDAP)",
     "setup.departments": "Bölümler",
     "setup.roles": "Roller ve izinler",
-    "setup.rooms": "Salonlar, gruplar ve özel alanlar",
-    "setup.rooms_acl": "Salon erişimi",
+    "setup.rooms": "Derslikler, gruplar ve özel alanlar",
+    "setup.rooms_acl": "Derslik erişimi",
     "setup.schedules": "Ders saatleri",
     "setup.sessions": "Dönemler, tatiller ve hafta tarihleri",
     "setup.settings": "Kurum ayarları",
     "setup.timetable_weeks": "Ders haftaları",
     "setup.users": "Kullanıcılar",
-    "room.view": "Salonları ve rezervasyonlarını görme",
+    "room.view": "Derslikleri ve rezervasyonlarını görme",
     "book_single.create": "Tek seferlik: oluşturma",
     "book_single.edit_other_booking": "Tek seferlik: başkasınınkini düzenleme",
     "book_single.cancel_other_booking": "Tek seferlik: başkasınınkini iptal",
@@ -120,6 +121,7 @@ PERMISSION_TR: dict[str, str] = {
     "bookings.skip_approval": "Onaysız doğrudan rezervasyon",
     "calendar.department_feed": "Bölüm ders takvimini dışa aktarma",
     "ai.usage_faculty": "Fakültemin yapay zekâ kullanımını görme ve paylaştırma",
+    "planning.department": "Kendi bölümlerinin taleplerini görme ve öneri gönderme",
 }
 
 

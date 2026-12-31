@@ -10,17 +10,19 @@
  * "Nerede?" row (or Shift+Enter on a page) opens it **and** rings the control ("Göster"). With AI off there is no
  * ask row (Nerede? and Kısayollar stay); at a hard limit the ask row is disabled with the reason.
  */
-import { CornerDownLeft, FileText, MapPin, MessageCircleQuestion, Paperclip, Zap } from "lucide-react";
+import { BookOpen, CornerDownLeft, FileText, MapPin, MessageCircleQuestion, Paperclip, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCommandState } from "cmdk";
+import { landOnHref } from "@/components/common/hash-landing";
+import { focusPageHeading } from "@/components/welcome/welcome-store";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { KbdHint } from "@/components/ui/kbd-hint";
-import { helperApi, trackHelper, useHelperActions, useHelperSearch } from "@/lib/api/helper";
+import { helperApi, trackHelper, useHelperActions, useHelperSearch, type DataHit } from "@/lib/api/helper";
 import { usePermissions } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
 import { useUiStore } from "@/stores/ui";
-import { canOpenFeature, featureById, featureHref, pathLine } from "./feature-links";
+import { canOpenFeature, dataHitHref, featureById, featureHref, pathLine } from "./feature-links";
 import { useHelperStore } from "./helper-store";
 import { parseIntent } from "./intents";
 import { RecentPaletteGroup } from "./recent";
@@ -58,8 +60,10 @@ export function useHelperPaletteSearch(query: string) {
   };
   const pages = text ? (search.data?.pages ?? []).filter(keep).slice(0, PER_GROUP) : [];
   const where = text ? (search.data?.where ?? []).filter(keep).slice(0, PER_GROUP) : [];
+  // #266: the person's own classes and waiting requests (sent only to people without the planner's search)
+  const own = text ? [...(search.data?.data.my_classes ?? []), ...(search.data?.data.my_requests ?? [])].slice(0, PER_GROUP) : [];
   const pageHrefs = new Set(pages.map((p) => featureHref(p.feature_id)!.split("#")[0]!));
-  return { text, pages, where, question: !!search.data?.question && !!text, pageHrefs, loading: search.isFetching };
+  return { text, pages, where, own, question: !!search.data?.question && !!text, pageHrefs, loading: search.isFetching };
 }
 
 function usePaletteActions() {
@@ -73,7 +77,10 @@ function usePaletteActions() {
       trackHelper({ kind: "nav_click", feature_id: n.feature_id });
       void helperApi.searchFinal(q).catch(() => undefined);
       if (show && (n.anchor ?? featureById(n.feature_id)?.anchor)) useHelperStore.getState().startShowMe(n.feature_id, false);
-      else router.push(href);
+      else {
+        router.push(href);
+        if (!landOnHref(href)) focusPageHeading(8000, { afterNavigation: true });
+      }
     },
     ask: (q: string) => {
       close();
@@ -84,6 +91,12 @@ function usePaletteActions() {
       close();
       const opener = triggerElement();
       requestAnimationFrame(() => useHelperStore.getState().openSheet({ opener, pickFile: true }));
+    },
+    data: (hit: DataHit) => {
+      const href = dataHitHref(hit);
+      if (!href) return;
+      close();
+      router.push(href);
     },
     run: (action: string, args: Record<string, string | number>, hints?: { time?: string; period?: number }) => {
       close();
@@ -173,8 +186,8 @@ function RecentRows() {
 
 /** Groups 1 and 2 (and a question's ask row on top); "Son işlemler" for an empty query. */
 export function HelperPaletteTop({ query }: { query: string }) {
-  const { t } = useI18n();
-  const { text, pages, where, question } = useHelperPaletteSearch(query);
+  const { t, locale } = useI18n();
+  const { text, pages, where, own, question } = useHelperPaletteSearch(query);
   const act = usePaletteActions();
   useShiftEnter((value) => {
     const m = /^helper-(page|where)-(.+)$/.exec(value);
@@ -200,6 +213,19 @@ export function HelperPaletteTop({ query }: { query: string }) {
         <CommandGroup heading={t("helper.palette.groups.where")} data-testid="palette-group-where">
           {where.map((n) => (
             <NavRow key={n.id} n={n} kind="where" onSelect={(show) => act.open(n, show, text)} />
+          ))}
+        </CommandGroup>
+      ) : null}
+      {own.length ? (
+        <CommandGroup heading={t("helper.palette.groups.own")} data-testid="palette-group-own">
+          {own.map((h) => (
+            <CommandItem key={`${h.kind}-${h.id}-${h.term_id ?? ""}`} value={`helper-${h.kind}-${h.id}-${h.term_id ?? ""}`} onSelect={() => act.data(h)} className={ROW} data-testid={`palette-own-${h.kind}-${h.id}`} keywords={[h.label]}>
+              <BookOpen aria-hidden />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{h.label}</span>
+                {h.sub ? <span className="truncate type-footnote text-label-3">{locale === "en" ? h.sub.en : h.sub.tr}</span> : null}
+              </span>
+            </CommandItem>
           ))}
         </CommandGroup>
       ) : null}
@@ -278,7 +304,7 @@ export function HelperPaletteBottom({ query }: { query: string }) {
 
 /**
  * HX-18 m7 (helper.md §2.3, §9 rule 14): the palette's empty state. No hits: "“…” için sonuç yok." and, when the
- * helper runs in index mode (AI off), the next step ("Yardımcı şu an kapalı. Yazımı kontrol edin …"). The shell's
+ * helper runs in index mode (AI off), what to try next for a search ("Yazımı kontrol edin …"; FL-R18-ACA-004: it named the tour). The shell's
  * `<CommandEmpty>` renders it.
  */
 export function HelperPaletteEmpty({ query, loading }: { query: string; loading: boolean }) {

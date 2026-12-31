@@ -6,7 +6,7 @@
  * exam-period state. Planning administrators are exempt and are told so. Under approval-first (or a room's approval
  * rule) the verdict is "request" and the reasons name that setting (T-R1-10), never "Rezerve edebilirsiniz".
  *
- * Motion: the design system's popover reveal (.t-panel-slide), nothing added.
+ * Motion: the design system's popover reveal (.gl-pop), nothing added.
  */
 import { HelpCircle, ShieldAlert, ShieldCheck, Stamp } from "lucide-react";
 import { useState } from "react";

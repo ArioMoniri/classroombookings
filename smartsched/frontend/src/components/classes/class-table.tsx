@@ -24,6 +24,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { dayName, formatDate, periodRangeLabel, usePeriodGridVersion } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { aggregate, groupKey, type Density } from "./classes-model";
+import { noteIn } from "./notes-reading";
 import { BareButton } from "@/components/shell/bare-button";
 
 export const ROW_H: Record<Density, number> = { compact: 32, standard: 44, comfortable: 56 };
@@ -87,6 +88,10 @@ const SPEC: Record<string, Omit<ColumnSpec<ClassRow>, "id" | "header">> = {
   source: { minSize: 110, maxSize: 200 },
   notes: { minSize: 140, maxSize: 320, text: (r) => r.req.notes ?? "" },
 };
+// Pinned cells are opaque (rows scroll under them) and take their row's colour on top. Important: `.cal-canvas` has its
+// own background outside the layers, so a plain utility never showed and the pinned cells of a chosen row stayed blank.
+const PINNED_SELECTED = "[background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--cal-canvas)]!";
+const PINNED_HOVER = "group-hover/row:[background:linear-gradient(var(--fill-3),var(--fill-3)),var(--cal-canvas)]!";
 const RIGHT = new Set(["year", "students", "fit"]);
 const HEAD_KEY: Record<string, MessageKey> = {
   select: "classes.col.select", status: "classes.col.status", course: "classes.col.course", faculty: "classes.col.faculty", program: "classes.col.program", year: "classes.col.year", instructor: "classes.col.instructor", students: "classes.col.students", mode: "classes.col.mode", reqTime: "classes.col.reqTime", weeks: "classes.col.weeks", reqRoom: "classes.col.reqRoom", definitive: "classes.col.definitive", placement: "classes.col.placement", fit: "classes.col.fit", issues: "classes.col.issues", lock: "classes.col.lock", changed: "classes.col.changed", reqStatus: "classes.col.reqStatus", source: "classes.col.source", notes: "classes.col.notes",
@@ -556,7 +561,7 @@ function ClassTableImpl(p: ClassTableProps) {
       case "source":
         return <span className="truncate type-footnote text-label-2 tabular-nums">{r.provenance.file_name ? `${r.provenance.file_name.replace(/\.xlsx?$/i, "").slice(-14)} · ` : ""}{r.provenance.row ? `${lang === "tr" ? "satır" : "row"} ${r.provenance.row}` : "—"}</span>;
       case "notes":
-        return r.req.notes ? <span className="truncate type-footnote text-label-2" title={r.req.notes}>{r.req.notes}</span> : dash;
+        return r.req.notes ? <span className="truncate type-footnote text-label-2" title={noteIn(r.req.notes, lang)}>{noteIn(r.req.notes, lang)}</span> : dash;
       default:
         return null;
     }
@@ -577,7 +582,11 @@ function ClassTableImpl(p: ClassTableProps) {
       data-testid="classes-table"
     >
       {header}
-      {flat.length === 0 ? p.emptySlot : null}
+      {flat.length === 0 && p.emptySlot ? (
+        <div role="row">
+          <div role="gridcell" aria-colspan={cols.length}>{p.emptySlot}</div>
+        </div>
+      ) : null}
       <div style={{ height: v.getTotalSize(), width: totalW, position: "relative" }}>
         {v.getVirtualItems().map((vi) => {
           const f = flat[vi.index];
@@ -600,27 +609,29 @@ function ClassTableImpl(p: ClassTableProps) {
                 style={{ ...style, width: totalW, paddingLeft: 8 + f.depth * 16 }}
                 data-testid="classes-group"
               >
-                <BareButton
-                  aria-label={open ? t("classes.group.collapse", { name: typeof f.label === "string" ? f.label : f.field }) : t("classes.group.expand", { name: typeof f.label === "string" ? f.label : f.field })}
-                  onClick={(e) => {
-                    const next = new Set(p.collapsed);
-                    if (e.altKey) {
-                      const same = flat.filter((x) => x.type === "group" && x.depth === f.depth).map((x) => x.id);
-                      if (open) same.forEach((id) => next.add(id));
-                      else same.forEach((id) => next.delete(id));
-                    } else if (open) next.add(f.id);
-                    else next.delete(f.id);
-                    p.onCollapsed(next);
-                  }}
-                  className="rounded p-0.5 text-label-2 hover:text-label-1"
-                >
-                  <ChevronRight className={cn("size-3.5 transition-transform duration-(--dur-fast)", open && "rotate-90")} />
-                </BareButton>
-                <span className={cn("sticky left-10 flex min-w-0 items-center gap-2 truncate", f.depth === 0 ? "type-callout font-semibold" : "type-footnote font-semibold text-label-1")}>{f.label}</span>
-                <span className="sticky right-3 ml-auto shrink-0 type-footnote text-label-2 tabular-nums">
-                  {t("classes.group.aggregate", { n: agg.n, s: agg.students.toLocaleString(locale), p: agg.placedPct, i: agg.issues })}
-                </span>
-                <BareButton className="sr-only focus:not-sr-only focus:type-footnote" onClick={() => p.onSelection(new Set([...p.selection, ...f.leaves.map((x) => x.id)]))}>{t("classes.group.select")}</BareButton>
+                <div role="gridcell" aria-colspan={cols.length} className="contents">
+                  <BareButton
+                    aria-label={open ? t("classes.group.collapse", { name: typeof f.label === "string" ? f.label : f.field }) : t("classes.group.expand", { name: typeof f.label === "string" ? f.label : f.field })}
+                    onClick={(e) => {
+                      const next = new Set(p.collapsed);
+                      if (e.altKey) {
+                        const same = flat.filter((x) => x.type === "group" && x.depth === f.depth).map((x) => x.id);
+                        if (open) same.forEach((id) => next.add(id));
+                        else same.forEach((id) => next.delete(id));
+                      } else if (open) next.add(f.id);
+                      else next.delete(f.id);
+                      p.onCollapsed(next);
+                    }}
+                    className="rounded p-0.5 text-label-2 hover:text-label-1"
+                  >
+                    <ChevronRight className={cn("size-3.5 transition-transform duration-(--dur-fast)", open && "rotate-90")} />
+                  </BareButton>
+                  <span className={cn("sticky left-10 flex min-w-0 items-center gap-2 truncate", f.depth === 0 ? "type-callout font-semibold" : "type-footnote font-semibold text-label-1")}>{f.label}</span>
+                  <span className="sticky right-3 ml-auto shrink-0 type-footnote text-label-2 tabular-nums">
+                    {t("classes.group.aggregate", { n: agg.n, s: agg.students.toLocaleString(locale), p: agg.placedPct, i: agg.issues })}
+                  </span>
+                  <BareButton className="sr-only focus:not-sr-only focus:type-footnote" onClick={() => p.onSelection(new Set([...p.selection, ...f.leaves.map((x) => x.id)]))}>{t("classes.group.select")}</BareButton>
+                </div>
               </div>
             );
           }
@@ -635,7 +646,7 @@ function ClassTableImpl(p: ClassTableProps) {
               aria-selected={selected}
               data-testid="classes-row"
               data-class-id={r.id}
-              className={cn("group/row left-0 grid grid-cols-(--cols) hairline-b hover:bg-fill-3", selected && "bg-tint-soft", p.activeId === r.id && "bg-fill-2")}
+              className={cn("group/row left-0 grid grid-cols-(--cols) hairline-b", selected ? "bg-tint-soft" : "hover:bg-fill-3", p.activeId === r.id && "bg-fill-2")}
               style={{ ...style, width: totalW }}
               onClick={(e) => {
                 setCursor((cc) => ({ ...cc, row: vi.index }));
@@ -657,7 +668,7 @@ function ClassTableImpl(p: ClassTableProps) {
                     data-col={c}
                     aria-colindex={ci + 1}
                     aria-readonly={!EDITABLE.has(c) || p.readOnly}
-                    className={cn("flex min-w-0 items-center overflow-hidden px-2", RIGHT.has(c) && "justify-end", pinned(c) && "cal-canvas sticky z-[5] group-hover/row:bg-[color-mix(in_srgb,var(--cal-canvas),var(--label-1)_4%)]", pinned(c) && selected && "bg-[color-mix(in_srgb,var(--cal-canvas),var(--accent)_12%)]", focused && "outline-2 -outline-offset-2 outline-(--focus) [[role=grid]:not(:focus-within)_&]:outline-0 [[role=treegrid]:not(:focus-within)_&]:outline-0")}
+                    className={cn("flex min-w-0 items-center overflow-hidden px-2", RIGHT.has(c) && "justify-end", pinned(c) && "cal-canvas sticky z-[5]", pinned(c) && (selected ? PINNED_SELECTED : PINNED_HOVER), focused && "outline-2 -outline-offset-2 outline-(--focus) [[role=grid]:not(:focus-within)_&]:outline-0 [[role=treegrid]:not(:focus-within)_&]:outline-0")}
                     style={{ left: pinned(c) ? leftOf(ci) : undefined }}
                     onClick={(e) => {
                       if (e.altKey) {

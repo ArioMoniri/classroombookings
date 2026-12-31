@@ -89,7 +89,7 @@ export type CouncilJob = z.infer<typeof CouncilJob>;
 
 /** Every kind app/council/review.py emits (ITEM_KINDS; a backend contract test reads this list). A kind the
  * frontend does not know yet still parses (`kind` is any string) and is shown under a generic label (T-R1-21). */
-export const REVIEW_KINDS = ["classification", "mapping", "merge", "issue", "rule", "rule_text", "plan", "file", "ai_rows", "person_merge"] as const;
+export const REVIEW_KINDS = ["classification", "mapping", "merge", "issue", "rule", "rule_text", "plan", "file", "ai_rows", "person_merge", "class_match", "holiday"] as const;
 export type ReviewKind = (typeof REVIEW_KINDS)[number];
 export const isReviewKind = (k: string): k is ReviewKind => (REVIEW_KINDS as readonly string[]).includes(k);
 export const ReviewDecision = z.object({ action: z.enum(["accept", "reject", "edit"]), value: z.record(z.string(), z.unknown()).nullable().optional() }).passthrough();
@@ -106,6 +106,8 @@ export const ReviewItem = z
     alternatives: z.array(z.array(z.union([z.string(), z.number(), z.null()]))).optional(),
     samples: z.array(z.string()).optional(),
     options: z.array(z.string()).optional(),
+    /** the options in words (sheet types, column fields); an answer without a name is shown as its code */
+    option_labels: z.record(z.string(), z.object({ tr: z.string(), en: z.string() })).optional(),
     severity: z.string().optional(),
   })
   .passthrough();
@@ -156,9 +158,46 @@ export function isBaselineRun(r: { params: { source?: string } }): boolean {
   return r.params.source === BASELINE_SOURCE;
 }
 
+/** What came of an uploaded academic calendar (app/council/holidays.py `write`): the holidays added (or, in a dry run,
+ * to be added) with their term, those already there, those left out and why, and the rows that are only counted. */
+const CalendarHoliday = z.object({ name: z.string(), start_date: z.string(), end_date: z.string(), term: z.string().nullable(), reason: z.string().optional() });
+export const CalendarResult = z.object({
+  added: z.array(CalendarHoliday),
+  already: z.array(CalendarHoliday),
+  not_added: z.array(CalendarHoliday),
+  counts: z.record(z.string(), z.number()),
+});
+export type CalendarResult = z.infer<typeof CalendarResult>;
+/** The parts of a `holiday` review item: the terms that have its days and what to look at before adding it. */
+export const HolidayItem = z.object({
+  state: z.string(),
+  terms: z.array(z.object({ code: z.string(), name: z.string() })).default([]),
+  notes: z.array(z.object({ code: z.string(), tr: z.string(), en: z.string() })).default([]),
+});
+
+/** What the files change on an existing term itself: its length, dates it did not have (#439). */
+const TermChanges = z.array(z.object({ field: z.string(), from: z.union([z.string(), z.number(), z.null()]), to: z.union([z.string(), z.number(), z.null()]) }));
+export type TermChange = z.infer<typeof TermChanges>[number];
+
+/** 409 `weeks_outside_term` (app/council/term_dates.py): the files date weeks outside the existing term. */
+export const WeeksOutsideTerm = z.object({
+  code: z.literal("weeks_outside_term"),
+  term_code: z.string(),
+  weeks: z.number(),
+  file_start: z.string(),
+  file_end: z.string(),
+  term_start: z.string(),
+  term_end: z.string(),
+  /** the files name no year: the one that was taken */
+  assumed_year: z.number().nullish(),
+});
+export type WeeksOutsideTerm = z.infer<typeof WeeksOutsideTerm>;
+
 export const CommitOut = z
   .object({
+    term_changes: TermChanges.nullish(),
     baseline_run: BaselineRunResult.nullish(),
+    calendar: CalendarResult.nullish(),
     term_id: z.number(),
     term_code: z.string(),
     term_created: z.boolean(),
@@ -195,6 +234,8 @@ export interface CommitIn {
   on_conflict?: "keep" | "take";
   /** where the schedule maps go: the term's baseline run (auto, default), nowhere (skip) or another COURSE run */
   baseline?: BaselineTarget;
+  /** a person saw that the files' weeks lie outside the existing term and wants them written (else 409 weeks_outside_term) */
+  confirm_outside_dates?: boolean;
 }
 export type BaselineTarget = { mode: "auto" } | { mode: "skip" } | { mode: "run"; run_id: number };
 
@@ -225,6 +266,9 @@ export const CouncilRows = z.object({
   bulk_max: z.number().default(50),
 });
 export type CouncilRows = z.infer<typeof CouncilRows>;
+/** Row states the backend answers (airows.py `STATE`): AI rows start pending, direct rows ready. */
+export const ROW_STATES = ["pending", "ready", "accepted", "edited", "rejected"] as const;
+export type RowState = (typeof ROW_STATES)[number];
 export interface RowDecisionIn {
   row_id: string;
   action: "accept" | "reject" | "edit";
@@ -240,7 +284,7 @@ export const CommitDryRun = z
     conflicts_total: z.number().default(0),
     /** the commit's term, files and the schedule map's baseline run, as the real commit would answer them */
     result: z
-      .object({ term_code: z.string().nullish(), term_created: z.boolean().nullish(), baseline_run: BaselineRunResult.nullish() })
+      .object({ term_code: z.string().nullish(), term_created: z.boolean().nullish(), term_changes: TermChanges.nullish(), baseline_run: BaselineRunResult.nullish(), calendar: CalendarResult.nullish() })
       .passthrough()
       .default({}),
   })
@@ -308,7 +352,8 @@ export const councilApi = {
     fd.append("lang", opts.lang ?? "en");
     if (opts.yearHint) fd.append("year_hint", String(opts.yearHint));
     if (opts.ai === false) fd.append("ai", "false");
-    return request("/council/jobs", { method: "POST", formData: fd, schema: CouncilJob });
+    // silent (FLT R4 #96): the intake screen shows a refusal per file itself; no second, generic toast
+    return request("/council/jobs", { method: "POST", formData: fd, schema: CouncilJob, silent: true });
   },
   /** `lang`: the reader's language; the council's messages come back in Turkish for "tr" (T-R1-23) */
   list: (limit = 5) => request("/council/jobs", { query: { limit }, schema: z.array(CouncilJobBrief), silent: true }),
@@ -318,7 +363,8 @@ export const councilApi = {
     request(`/council/jobs/${id}/review`, { method: "POST", query: lang ? { lang } : undefined, body: { decisions }, schema: ReviewOut }),
   commit: (id: number, body: CommitIn) => request(`/council/jobs/${id}/commit`, { method: "POST", body: { ...body, dry_run: false }, schema: CommitOut }),
   dryRun: (id: number, body: CommitIn) => request(`/council/jobs/${id}/commit`, { method: "POST", body: { ...body, dry_run: true }, schema: CommitDryRun }),
-  rows: (id: number, q: { state?: string; method?: "direct" | "ai"; file?: number; q?: string; offset?: number; limit?: number } = {}) =>
+  /** `state`: pending | ready | accepted | edited | rejected (app/council/airows.py); `q` searches the row's values */
+  rows: (id: number, q: { state?: RowState; method?: "direct" | "ai"; file?: number; q?: string; offset?: number; limit?: number } = {}) =>
     request(`/council/jobs/${id}/rows`, { query: q, schema: CouncilRows }),
   decideRows: (id: number, decisions: RowDecisionIn[], confirm = false) =>
     request(`/council/jobs/${id}/rows/decisions`, { method: "POST", body: { decisions, confirm }, schema: z.record(z.string(), z.unknown()) }),
@@ -334,6 +380,3 @@ export type CouncilJobBrief = z.infer<typeof CouncilJobBrief>;
 
 export const ACTIVE_JOB = new Set<CouncilJob["status"]>(["QUEUED", "RUNNING"]);
 
-/** Council agents in pipeline order (per file, then across files). */
-export const FILE_AGENTS = ["intake", "structure", "extract", "rules"] as const;
-export const CROSS_AGENTS = ["reconcile", "planner", "critic"] as const;

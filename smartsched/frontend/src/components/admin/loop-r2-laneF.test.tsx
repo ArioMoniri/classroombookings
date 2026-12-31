@@ -111,6 +111,15 @@ describe("/admin/departments on a phone (T-R2-32, MOBILE.md M-07)", () => {
 });
 
 describe("Kurum ayarları › Yenilikler (T-R2-33, R2-M-18)", () => {
+  it("#269: a Turkish list is shown as it is, without the English notice", () => {
+    const before = data.changelog;
+    Object.assign(data, { changelog: { ...before, language: "tr", entries: [{ version: "1.0.0", date: "2026-12-30", sections: { Herkes: ["Boş derslik için sıraya girin."] } }] } });
+    wrap(<WhatsNewPanel />);
+    expect(screen.getByText("Boş derslik için sıraya girin.")).toBeVisible();
+    expect(screen.queryByTestId("news-english")).toBeNull();
+    Object.assign(data, { changelog: before });
+  });
+
   it("keeps the English changelog behind a closed Turkish summary, marked lang=en", () => {
     wrap(<WhatsNewPanel />);
     const details = screen.getByTestId("news-english") as HTMLDetailsElement;
@@ -148,7 +157,12 @@ describe("class contracts on touch (jsdom has no layout)", () => {
   });
   it("the audit row is the focus target after Geri al and the button is 44 px on phones (T-R2-31, R2-S-08)", () => {
     const a = src("audit/audit-view.tsx");
-    expect(a).toContain('focusAfter([`[data-audit-id="${event.id}"]`])');
+    // #43 reopened (FL-R4-ADM-015, PR #108): no timer any more; an effect focuses the row in the commit that shows
+    // the re-read list, with the page's focus fallback when the row is gone
+    // (the only timer is "load more", whose button leaves with the last page: #209)
+    expect(a.split("\n").filter((l) => l.includes("focusAfter("))).toEqual([expect.stringContaining("if (first) focusAfter(")]);
+    expect(a).toContain('document.querySelector<HTMLElement>(`[data-audit-id="${p.id}"]`) ?? document.querySelector<HTMLElement>("[data-focus-fallback]")');
+    expect(a).toContain("if (!p || log.isFetching || log.dataUpdatedAt <= p.at) return;");
     expect(a).toContain("data-audit-id={e.id}");
     expect(a).toContain("tabIndex={-1}");
     const undo = a.split("\n").find((l) => l.includes("data-testid={`audit-undo-${e.id}`}"));

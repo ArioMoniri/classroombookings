@@ -24,6 +24,7 @@ from __future__ import annotations
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.routing import Match, Mount
 
 TURN_PATH = "/api/v1/helper/turn"
 
@@ -62,22 +63,25 @@ ON = ("Yardımcı yapay zekâ ile yanıtlar.", "The helper answers with AI.")
 
 def turn_registered(app: Any) -> bool:
     """Whether the turn loop's route is mounted (HB-06). Included routers are wrapped (FastAPI ≥ 0.140), so the
-    flat route list misses them; the app's (cached) OpenAPI paths list every mounted route."""
-    if any(getattr(r, "path", None) == TURN_PATH for r in getattr(app, "routes", ())):
-        return True
-    try:
-        return TURN_PATH in (app.openapi().get("paths") or {})
-    except Exception:  # noqa: BLE001 - a broken schema must not break the status chip
-        return False
+    flat route list misses them and every route is asked whether it serves the path. (The OpenAPI schema knows it too,
+    but building it took 2 s on the event loop at the first page load after a start.) A mount says yes to anything."""
+    scope = {"type": "http", "method": "POST", "path": TURN_PATH, "root_path": "", "headers": [], "query_string": b""}
+    return any(r.matches(dict(scope))[0] is Match.FULL for r in getattr(app, "routes", ()) if not isinstance(r, Mount))
 
 
 async def routing_reason(session: AsyncSession) -> str | None:
-    """``not_routed`` / ``provider_unusable`` / ``None`` (an admin routed ``helper`` to a usable provider)."""
+    """``not_routed`` / ``provider_unusable`` / ``None`` (an admin routed ``helper`` to a usable provider).
+
+    An explicit ``helper`` route counts, and so does the institution's **default** route (``ai.routes.default``): an
+    admin who picked a default model on Modeller chose it for every feature (owner decision 2026-11-02, one stored
+    key switches the AI on; before, a key saved for a non-Anthropic provider plus a default route left the helper in
+    guide mode with ``not_routed`` and no way to see why). Only the ``legacy`` fallback (nothing configured) does
+    not."""
     from app.ai import gateway as gw
     from app.ai.providers import PROVIDERS
 
     resolved = await gw.resolve_route(session, "helper")
-    if resolved.source != "feature" or not resolved.route.model:
+    if resolved.source not in ("feature", "default") or not resolved.route.model:
         return "not_routed"
     provider = resolved.route.provider
     if provider not in PROVIDERS or not await gw.provider_usable(session, provider):

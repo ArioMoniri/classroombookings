@@ -1,5 +1,5 @@
 "use client";
-/** HX-02: the label of a shortcut row ("Salon ayır: A 204 · yarın · 10:00") and the rule for showing it at all. */
+/** HX-02: the label of a shortcut row ("Derslik ayır: A 204 · yarın · 10:00") and the rule for showing it at all. */
 import { usePermissions } from "@/lib/api/shell-extra";
 import { intlLocale, type Locale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";

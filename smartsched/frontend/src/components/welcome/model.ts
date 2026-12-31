@@ -73,12 +73,10 @@ export function buildSheet(state: WelcomeState | undefined, opts: { kind?: "shee
   const overrides = state.sheet.overrides ?? {};
   if (kind === "delta") {
     const fresh = orderAudiences(opts.deltaAudiences ?? state.show?.audiences ?? []);
-    const cards: ResolvedCard[] = [];
-    for (const a of fresh) for (const d of CARDS[a]) cards.push({ key: d.key, audience: a, href: d.href, icon: d.icon, also: a !== primary, overrides: {} });
-    // the server's cards (with overrides) win for the same key
+    // the server's cards are the ones this person can open (#445); the catalog only stands in when it sent none
     const server = state.sheet.cards.map((c) => resolveCard(c, audiences, primary)).filter((c): c is ResolvedCard => !!c && fresh.includes(c.audience));
-    const merged = cards.map((c) => server.find((s) => s.key === c.key && s.audience === c.audience) ?? c);
-    return { primary, kind, updated: false, cards: merged.slice(0, MAX_CARDS), overrides };
+    const catalog = fresh.flatMap((a) => CARDS[a].map((d): ResolvedCard => ({ key: d.key, audience: a, href: d.href, icon: d.icon, also: a !== primary, overrides: {} })));
+    return { primary, kind, updated: false, cards: (server.length ? server : catalog).slice(0, MAX_CARDS), overrides };
   }
   const fromServer = state.sheet.cards.map((c) => resolveCard(c, audiences, primary)).filter((c): c is ResolvedCard => !!c);
   const cards = fromServer.length ? fromServer.slice(0, MAX_CARDS) : catalogCards(primary, audiences.length ? audiences : [primary]);

@@ -6,7 +6,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { buildUrl, request } from "./client";
-import { Issue } from "./calendar";
+import { Issue, UndoToken } from "./calendar";
 
 export const ClassChange = z.object({ field: z.string(), source: z.enum(["import", "manual", "run", "compare"]), from: z.unknown().optional(), to: z.unknown().optional() });
 export type ClassChange = z.infer<typeof ClassChange>;
@@ -48,6 +48,7 @@ export const ClassRow = z.object({
     flexible_day: z.boolean().default(false),
     status: z.string().default("NEW"),
     warnings: z.array(z.string()).default([]),
+    warning_texts: z.array(z.object({ tr: z.string(), en: z.string() })).default([]),
     notes: z.string().nullable().optional(),
     room_count: z.number().nullable().optional(),
   }),
@@ -94,6 +95,24 @@ export const ClassesOut = z.object({
 });
 export type ClassesOut = z.infer<typeof ClassesOut>;
 
+const EditCell = z.object({ day: z.number(), start_period: z.number(), end_period: z.number(), room_codes: z.array(z.string()).default([]), weeks: z.array(z.number()).default([]) });
+
+/** One change a person made (audit log); `undo` / `undo_request` only while nothing changed after it. */
+export const ClassEdit = z.object({
+  event_id: z.number(),
+  at: z.string(),
+  by: z.string().nullable().optional(),
+  kind: z.enum(["move", "lock", "unlock", "undo", "request"]),
+  field: z.string().nullable().optional(),
+  from_text: z.string().nullable().optional(),
+  to_text: z.string().nullable().optional(),
+  from: EditCell.nullable().optional(),
+  to: EditCell.nullable().optional(),
+  undo: UndoToken.nullable().optional(),
+  undo_request: z.record(z.string(), z.unknown()).nullable().optional(),
+});
+export type ClassEdit = z.infer<typeof ClassEdit>;
+
 export const ClassDetail = z.object({
   row: ClassRow,
   raw_row: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -113,6 +132,7 @@ export const ClassDetail = z.object({
       }),
     )
     .default([]),
+  edits: z.array(ClassEdit).default([]),
 });
 export type ClassDetail = z.infer<typeof ClassDetail>;
 
@@ -121,8 +141,8 @@ export type ClassKind = "meetings" | "exams";
 export const classesApi = {
   list: (termId: number, kind: ClassKind, runId: number | null, compareRunId?: number | null) =>
     request(`/terms/${termId}/classes`, { query: { kind, run_id: runId, compare_run_id: compareRunId }, schema: ClassesOut }),
-  detail: (termId: number, id: number, kind: ClassKind, runId: number | null) =>
-    request(`/terms/${termId}/classes/${id}`, { query: { kind, run_id: runId }, schema: ClassDetail, silent: true }),
+  detail: (termId: number, id: number, kind: ClassKind, runId: number | null, assignmentId: number | null = null) =>
+    request(`/terms/${termId}/classes/${id}`, { query: { kind, run_id: runId, assignment_id: assignmentId }, schema: ClassDetail, silent: true }),
   exportUrl: (termId: number, format: "planning-list" | "csv", kind: ClassKind, runId: number | null) =>
     buildUrl(`/terms/${termId}/classes/export`, { format, kind, run_id: runId }),
   importFileUrl: (jobId: number) => buildUrl(`/imports/${jobId}/file`),
@@ -138,11 +158,26 @@ export function useClasses(termId: number | null, kind: ClassKind, runId: number
   });
 }
 
-export function useClassDetail(termId: number | null, id: number | null, kind: ClassKind, runId: number | null) {
+/** The placement whose checks are asked for: its row and where that row sits now. */
+export interface PlacementRef {
+  id: number;
+  day: number;
+  sp: number;
+  ep: number;
+  rooms: readonly number[];
+}
+
+/**
+ * `placement` is part of the key: a move (or its undo) asks again at once. Until the answer is there the class's own
+ * facts stay on screen (`isPlaceholderData`), and the reader must not show the old place's checks (FL-R13-ADM-003).
+ */
+export function useClassDetail(termId: number | null, id: number | null, kind: ClassKind, runId: number | null, placement: PlacementRef | null = null) {
+  const at = placement ? `${placement.id}:${placement.day}:${placement.sp}-${placement.ep}:${placement.rooms.join("+")}` : null;
   return useQuery({
-    queryKey: ["class-detail", termId, id, kind, runId],
-    queryFn: () => classesApi.detail(termId ?? 0, id ?? 0, kind, runId),
+    queryKey: ["class-detail", termId, id, kind, runId, at],
+    queryFn: () => classesApi.detail(termId ?? 0, id ?? 0, kind, runId, placement?.id ?? null),
     enabled: termId !== null && id !== null,
     staleTime: 30_000,
+    placeholderData: (previous, query) => (query?.queryKey[2] === id && query?.queryKey[4] === runId ? previous : undefined),
   });
 }

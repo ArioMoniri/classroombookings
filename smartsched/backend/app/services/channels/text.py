@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from app.services import slot_labels
 from app.services.notify_dispatch import Notice
 
 TITLE = "SmartSched"
@@ -29,17 +30,20 @@ LINK_ONLY: dict[str, tuple[str, str]] = {
     ),
 }
 FULL: dict[str, dict[str, str]] = {
-    "approval.requested": {"tr": "Onay bekleyen oda talebi: {what}", "en": "Room request awaiting approval: {what}"},
-    "approval.approved": {"tr": "Oda talebiniz onaylandı: {what}", "en": "Your room request was approved: {what}"},
+    "approval.requested": {
+        "tr": "Onay bekleyen derslik talebi: {what}",
+        "en": "Room request awaiting approval: {what}",
+    },
+    "approval.approved": {"tr": "Derslik talebiniz onaylandı: {what}", "en": "Your room request was approved: {what}"},
     "approval.rejected": {
-        "tr": "Oda talebiniz reddedildi: {what}\nGerekçe: {reason}",
+        "tr": "Derslik talebiniz reddedildi: {what}\nGerekçe: {reason}",
         "en": "Your room request was declined: {what}\nReason: {reason}",
     },
     "approval.withdrawn": {
-        "tr": "Oda talebinizi geri çektiniz: {what}",
+        "tr": "Derslik talebinizi geri çektiniz: {what}",
         "en": "You withdrew your room request: {what}",
     },
-    "approval.expired": {"tr": "Oda talebinizin süresi doldu: {what}", "en": "Your room request expired: {what}"},
+    "approval.expired": {"tr": "Derslik talebinizin süresi doldu: {what}", "en": "Your room request expired: {what}"},
 }
 GENERIC = {"tr": "SmartSched bildirimi", "en": "SmartSched notification"}
 VERIFY = {
@@ -109,8 +113,21 @@ def notice_payload(notice: Notice, lang: str, mode: str, base: str) -> dict[str,
     return {k: v for k, v in out.items() if k in (*FULL_KEYS, "event", "lang", "mode", "link")}
 
 
-def _what(payload: dict[str, Any]) -> str:
-    """``A 102, 19.02.2026 P1 08:30-09:10`` from the structured facts (the same shape approvals.summary builds)."""
+def day_label(d: date, lang: str) -> str:
+    """#113: the reader's date order: TR ``25.12.2026``, EN ``25 Dec 2026`` (the UI shows "Fri 25 Dec")."""
+    if lang_of(lang) == "tr":
+        return f"{d:%d.%m.%Y}"
+    from app.services.bookings_i18n import format_pattern
+
+    return format_pattern(d, "d MMM yyyy", "en")
+
+
+def what_label(payload: dict[str, Any], lang: str | None = "tr") -> str:
+    """``A 102, 19.02.2026 1. ders 08:30-09:10`` (TR) / ``A 102, 19 Feb 2026 Period 1 08:30-09:10`` (EN) from the
+    structured facts ``room``, ``dates`` (ISO), ``periods`` (the shape ``approvals.summary`` builds); periods in a row
+    read ``3.-4. ders`` / ``Periods 3-4`` (#316), several dates ``25.12.2026 - 27.12.2026 (3 tarih)`` /
+    ``25 Dec 2026 - 27 Dec 2026 (3 dates)``."""
+    lang = lang_of(lang)
     dates: list[date] = []
     for raw in payload.get("dates") or []:
         try:
@@ -120,9 +137,17 @@ def _what(payload: dict[str, Any]) -> str:
     dates.sort()
     periods = [p for p in payload.get("periods") or [] if isinstance(p, dict)]
 
+    def bounds(p: dict[str, Any]) -> tuple[int, int]:
+        start = int(p.get("start_period") or 0)
+        return start, int(p.get("end_period") or 0) or start
+
+    def named(p: dict[str, Any]) -> str:
+        own = str(p.get("name") or "").strip()
+        return slot_labels.span(*bounds(p), lang) if slot_labels.is_code(own) and bounds(p)[0] else own
+
     def one(p: dict[str, Any]) -> str:
         times = f"{p.get('start') or ''}-{p.get('end') or ''}".strip("-")
-        return f"{p.get('name') or ''} {times}".strip()
+        return f"{named(p)} {times}".strip()
 
     if len(periods) == 1:
         span = one(periods[0])
@@ -131,13 +156,15 @@ def _what(payload: dict[str, Any]) -> str:
         for a, b in zip(periods, periods[1:], strict=False)
     ):
         first, last = periods[0], periods[-1]
-        span = f"{first.get('name')}-{last.get('name')} {first.get('start') or ''}-{last.get('end') or ''}".strip()
+        name = slot_labels.join(named(first), named(last), bounds(first)[0], bounds(last)[1], lang)
+        span = f"{name} {first.get('start') or ''}-{last.get('end') or ''}".strip()
     else:
         span = ", ".join(one(p) for p in periods)
     if len(dates) == 1:
-        when = f"{dates[0]:%d.%m.%Y}"
+        when = day_label(dates[0], lang)
     elif dates:
-        when = f"{dates[0]:%d.%m.%Y} - {dates[-1]:%d.%m.%Y} ({len(dates)})"
+        unit = "tarih" if lang == "tr" else "dates"
+        when = f"{day_label(dates[0], lang)} - {day_label(dates[-1], lang)} ({len(dates)} {unit})"
     else:
         when = ""
     room = str(payload.get("room") or "").strip()
@@ -161,7 +188,7 @@ def render(payload: dict[str, Any]) -> tuple[str, str]:
         from app.services.approvals import reason_text
 
         reason = reason_text(payload.get("reason_code"), payload.get("reason_note"), lang)
-    body = FULL[event][lang].format(what=_what(payload), reason=reason)
+    body = FULL[event][lang].format(what=what_label(payload, lang), reason=reason)
     if link:
         body = f"{body}\n{link}"
     return TITLE, body

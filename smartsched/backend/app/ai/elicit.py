@@ -24,6 +24,7 @@ from app.ai.resolve import TermContext, load_term_context, resolve_proposal, res
 from app.ai.sanitize import strip_controls
 from app.models import AIProposalDecision, ConstraintRow, ExamRequest, MeetingRequest, Room, Section
 from app.schemas.ai import ElicitOut, ProposedConstraint, ProposedSectionEdit, SourceRef, UsageOut
+from app.services.constraint_guard import empty_rule_issues
 
 log = logging.getLogger(__name__)
 
@@ -207,6 +208,7 @@ def check_proposal(p: ProposedConstraint, source: str | None = None) -> list[str
     kind/hardness allowlist of :func:`app.ai.catalog.source_policy_issues`)."""
     issues = [f"unresolved {e.type} '{e.text}'" for e in p.entities if e.resolved_id is None]
     issues += catalog.validate_params(p.kind, p.params, p.hardness)
+    issues += empty_rule_issues(p.kind, p.params)
     issues += catalog.source_policy_issues(
         p.kind, p.params, p.hardness, model_source(source or p.source), weight=p.weight
     )
@@ -220,7 +222,7 @@ def check_proposal(p: ProposedConstraint, source: str | None = None) -> list[str
 async def verify_ids(session: AsyncSession, term_id: int | None, params: dict[str, Any]) -> list[str]:
     """Every room / event id in ``params`` must exist (and belong to the term)."""
     issues: list[str] = []
-    room_ids = [int(r) for r in params.get("room_ids") or []]
+    room_ids = [int(r) for key in catalog.ROOM_LIST_PARAMS for r in params.get(key) or []]
     if params.get("room_id") is not None:
         room_ids.append(int(params["room_id"]))
     if room_ids:

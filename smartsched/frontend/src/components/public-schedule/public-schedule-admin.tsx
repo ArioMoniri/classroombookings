@@ -23,11 +23,12 @@ import { PUBLIC_LEGAL_BASIS, usePublicSettings, useSavePublicSettings } from "@/
 import type { CalendarSignoff } from "@/lib/api/approval-first";
 import { errorText, wave1Error } from "@/lib/api/wave1";
 import { useI18n } from "@/lib/i18n/provider";
+import { serverDate } from "@/lib/server-time";
 
 function Signoff({ signoff }: { signoff: CalendarSignoff }) {
   const { t, locale } = useI18n();
   const basis = signoff.legal_basis === PUBLIC_LEGAL_BASIS ? t("publicSchedule.admin.basis") : signoff.legal_basis;
-  const when = new Date(signoff.at);
+  const when = serverDate(signoff.at);
   const date = Number.isNaN(when.getTime()) ? signoff.at : when.toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "long", timeStyle: "short" });
   const who = signoff.by || t("notifications.admin.calendar.someone");
   return (
@@ -76,7 +77,7 @@ export function PublicScheduleAdmin() {
   };
 
   return (
-    <Card data-testid="public-schedule-admin">
+    <Card id="public-schedule" className="scroll-mt-4" data-testid="public-schedule-admin">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">

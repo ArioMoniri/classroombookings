@@ -63,3 +63,17 @@ async def test_other_peoples_names_stay_hidden_without_view_other_users(env):  #
     assert mine["id"] == ev["id"]
     assert mine["refs"]["user_id"] == {str(ayse_id): "Ayşe Yılmaz"}
     assert "Mehmet" not in str(mine["refs"])
+
+
+async def test_the_row_of_a_request_names_its_room_date_and_period(env):  # noqa: F811
+    """FL-R19-ADM-005: the rows of approval requests said only "#17"."""
+    r = await env.client.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)
+    assert r.status_code == 200, r.text
+    _, ayse = await env.user("ayse.yilmaz@uni.edu.tr", firstname="A", lastname="Y")
+    assert (await env.book(ayse, "A101", MON, "P1")).status_code == 202
+    (req,) = (await env.client.get("/api/v1/approvals/mine", headers=ayse)).json()
+    assert (await env.client.post(f"/api/v1/approvals/{req['id']}/withdraw", headers=ayse)).status_code == 200
+    for action in ("approval.request", "approval.withdraw"):  # the second row's own snapshot has no room at all
+        ev = await _event(env, env.admin, action=action)
+        assert ev["entity_id"] == str(req["id"])
+        assert ev["refs"]["request"] == {"room": "A 101", "date": MON.isoformat(), "period": "P1"}, action

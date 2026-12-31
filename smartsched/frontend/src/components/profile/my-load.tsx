@@ -6,6 +6,7 @@
  * Shown only to people linked to an instructor record (`GET /moderation/me/preferences` → `linked`). Data:
  * `GET /me/load` (lib/api/stats.ts); while that route is missing the card says so ("veri yok"). Original work.
  */
+import { Settling } from "@/components/common/settle-stack";
 import Link from "next/link";
 import { BarList } from "@/components/ui/bar-list";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ import { loadRows, timetableDayHref } from "./my-stats-model";
 export function MyLoad() {
   const prefs = useMyPreferences(null);
   const linked = prefs.data?.linked === true && prefs.data.instructor_id != null;
-  if (!linked) return null;
+  if (!linked) return <Settling when={prefs.isLoading} />;
   return <MyLoadCard instructorId={prefs.data!.instructor_id!} />;
 }
 
@@ -33,7 +34,7 @@ function MyLoadCard({ instructorId }: { instructorId: number }) {
   const total = q.data?.total_periods ?? rows.reduce((s, r) => s + r.periods, 0);
 
   let body;
-  if (q.isLoading) body = <Skeleton className="h-40 w-full" />;
+  if (q.isLoading) body = <Skeleton data-settling className="h-40 w-full" />;
   else if (missing) body = <p className="type-callout text-label-2">{t("charts.load.missing")}</p>;
   else if (q.isError)
     body = (

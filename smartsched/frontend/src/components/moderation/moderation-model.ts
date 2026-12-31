@@ -72,7 +72,7 @@ export function placeText(p: Pick<Place, "day" | "start_period" | "end_period" |
   if (!p) return "—";
   const day = dayName(p.day, locale, "short");
   const span = `P${p.start_period}${p.end_period !== p.start_period ? `–P${p.end_period}` : ""}`;
-  const rooms = p.rooms.length ? p.rooms.join(" + ") : locale === "tr" ? "oda yok" : "no room";
+  const rooms = p.rooms.length ? p.rooms.join(" + ") : locale === "tr" ? "derslik yok" : "no room";
   return `${day} ${span} ${p.time ?? periodRangeLabel(p.start_period, p.end_period)} · ${rooms}`;
 }
 
@@ -80,7 +80,7 @@ export function requestedText(m: Pick<Matching, "requested" | "definitive">, loc
   const r = m.requested;
   const days = r.day ? [r.day] : r.days;
   const when = days.length && r.start_period !== null ? `${days.map((d) => dayName(d, locale, "short")).join("/")} P${r.start_period}${r.end_period !== null && r.end_period !== r.start_period ? `–P${r.end_period}` : ""}` : locale === "tr" ? "saat yok" : "no time";
-  const where = r.rooms.length ? r.rooms.join(" / ") : r.room_text ?? (r.building ? `${r.building} ${locale === "tr" ? "blok" : "block"}` : r.tags.length ? r.tags.join(", ") : locale === "tr" ? "oda fark etmez" : "any room");
+  const where = r.rooms.length ? r.rooms.join(" / ") : r.room_text ?? (r.building ? `${r.building} ${locale === "tr" ? "blok" : "block"}` : r.tags.length ? r.tags.join(", ") : locale === "tr" ? "derslik fark etmez" : "any room");
   return `${when} · ${where}`;
 }
 
@@ -113,7 +113,7 @@ export function sessionTags(rows: readonly Pick<Matching, "request_id" | "label"
 }
 
 /** T-R1-20: the solver rule kinds the Tercihler tab names in words (messages `moderation.kind.*`, app/ai/catalog.py) */
-export const RULE_KINDS = ["capacity", "no_room_overlap", "no_cohort_overlap", "no_instructor_overlap", "fixed_time", "room_tags", "room_pin", "room_forbid", "building_preference", "room_preference", "same_room_across_weeks", "same_room_group", "min_capacity_waste", "exam_gap", "max_exams_per_day", "stability", "room_closed", "day_window", "evening_programs_in_buildings"] as const;
+export const RULE_KINDS = ["capacity", "no_room_overlap", "no_cohort_overlap", "no_instructor_overlap", "fixed_time", "room_tags", "room_pin", "room_forbid", "building_preference", "room_preference", "same_room_across_weeks", "same_room_group", "min_capacity_waste", "exam_gap", "max_exams_per_day", "stability", "room_closed", "day_window", "evening_programs_in_buildings", "room_reserved_for", "room_sets", "day_preference", "split_rooms_near"] as const;
 export type RuleKind = (typeof RULE_KINDS)[number];
 export const isRuleKind = (k: string): k is RuleKind => (RULE_KINDS as readonly string[]).includes(k);
 

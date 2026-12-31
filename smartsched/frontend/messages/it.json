@@ -30,6 +30,9 @@
     "classes": {
       "col": {
         "weeks": "Settimane"
+      },
+      "change": {
+        "weeks": "Settimane"
       }
     },
     "mapping": {
@@ -71,7 +74,8 @@
       "miniMonth": "Mese"
     },
     "move": {
-      "day": "Giorno"
+      "day": "Giorno",
+      "onlyWeek": "Settimana"
     },
     "scrubber": "Settimana"
   },
@@ -81,6 +85,12 @@
     },
     "col": {
       "weeks": "Settimane"
+    },
+    "history": {
+      "field": {
+        "day": "Giorno",
+        "weeks": "Settimane"
+      }
     }
   },
   "roomsV2": {
@@ -102,7 +112,10 @@
     },
     "audit": {
       "f": {
-        "days": "Giorni"
+        "days": "Giorni",
+        "day": "Giorno",
+        "minutes": "Minuti",
+        "weeks": "Settimane"
       }
     }
   },

@@ -50,6 +50,8 @@ from app.models import (
     Term,
 )
 from app.services import calendar_classes as cc
+from app.services.assignment_links import merge_board_cells
+from app.services.board_exams import exam_span
 from app.services.bookings_export import IcsEvent
 
 DUTY_LABEL = "Gözetmenlik"
@@ -131,7 +133,11 @@ async def _owners(session: AsyncSession, exams: dict[int, ExamRequest]) -> dict[
         return {}
     instructors = list((await session.execute(select(Instructor).where(Instructor.archived.is_(False)))).scalars())
     found = inv_svc.match_exam_people(owners, instructors)
-    return {key: iid for iid, key in found.key_of.items()}
+    out = {key: iid for iid, key in found.key_of.items()}
+    by_name = {i.canonical_name: i.id for i in instructors}
+    # a name linked by hand (or a renamed instructor) wins over the matching tiers
+    linked = await inv_svc.linked_names(session)
+    return out | {k: by_name[linked[k]] for k in owners if linked.get(k) in by_name}
 
 
 def _fp(item: dict[str, Any], kind: str) -> str:
@@ -234,7 +240,7 @@ async def term_occurrences(
     if run is not None:
         owner_of = await _owners(session, exams)
         groups: dict[tuple[date, int, int, str], dict[str, Any]] = {}
-        for a in (
+        placed = (
             await session.execute(
                 select(Assignment)
                 .where(
@@ -242,14 +248,13 @@ async def term_occurrences(
                 )
                 .order_by(Assignment.id)
             )
-        ).scalars():
+        ).scalars()
+        for a in merge_board_cells(placed):  # an exam of an imported board: one event, not one per room and period
             er = exams.get(int(a.exam_request_id or 0))
             day = (a.date or er.date) if er is not None else None
             if er is None or day is None:
                 continue
-            g = groups.setdefault(
-                (day, a.start_period, a.end_period, n.course_key(er.course_code)), {"eids": set(), "rooms": []}
-            )
+            g = groups.setdefault((day, *exam_span(a, er), n.course_key(er.course_code)), {"eids": set(), "rooms": []})
             g["eids"].add(er.id)
             g["rooms"] += [int(r) for r in ints(a.room_ids) if int(r) not in g["rooms"]]
         for (day, sp, ep, _ck), g in groups.items():

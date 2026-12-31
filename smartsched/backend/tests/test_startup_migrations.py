@@ -24,6 +24,24 @@ async def test_new_dev_db_is_migrated_and_idempotent(tmp_path):
         await dbmod.dispose_engine()
 
 
+def test_in_process_migration_keeps_the_application_loggers(tmp_path, monkeypatch):
+    """``fileConfig`` disables every logger that exists already unless told not to: after a migration in the same
+    process the login, startup and key-redaction logs went silent."""
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+
+    backend = Path(__file__).resolve().parents[1]
+    cfg = Config(str(backend / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend / "alembic"))
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path / 'log.db'}")
+    app_log = logging.getLogger("app.api.v1.auth")
+    app_log.disabled = False
+    command.upgrade(cfg, "head")
+    assert app_log.disabled is False
+
+
 async def test_legacy_create_all_db_reports_missing_columns(tmp_path, caplog):
     path = tmp_path / "legacy.db"
     url = f"sqlite+aiosqlite:///{path}"

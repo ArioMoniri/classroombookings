@@ -27,6 +27,13 @@ import { errorText, wave1Error } from "@/lib/api/wave1";
 import { problemDetail, problemText } from "@/lib/api/error-text";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
+import { serverDate } from "@/lib/server-time";
+
+/** The server pauses an address after N failures in a row and writes that in English (L197). */
+function pausedReason(reason: string, t: ReturnType<typeof useI18n>["t"]): string {
+  const n = /^(\d+) deliveries in a row failed$/.exec(reason)?.[1];
+  return n ? t("notifications.admin.webhooks.pausedFailures", { n }) : reason;
+}
 
 export function WebhooksAdmin() {
   const { t, locale } = useI18n();
@@ -35,6 +42,8 @@ export function WebhooksAdmin() {
   const [creating, setCreating] = useState(false);
   const [secret, setSecret] = useState<{ url: string; secret: string } | null>(null);
   const [deleting, setDeleting] = useState<Webhook | null>(null);
+  /** #291: renewing a secret cuts the receiver off, so it asks like deleting does */
+  const [rotating, setRotating] = useState<Webhook | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: afKeys.webhooks });
   const run = async (key: string, fn: () => Promise<unknown>, ok: string) => {
@@ -62,7 +71,7 @@ export function WebhooksAdmin() {
       },
     );
   return (
-    <Card data-testid="webhooks-admin">
+    <Card id="webhooks" className="scroll-mt-4" data-testid="webhooks-admin">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">
@@ -107,16 +116,7 @@ export function WebhooksAdmin() {
               busy={busy}
               onTest={() => void run(`test-${w.id}`, () => approvalFirst.webhooks.test(w.id), t("notifications.admin.webhooks.testSent"))}
               onToggle={() => void run(`toggle-${w.id}`, () => approvalFirst.webhooks.update(w.id, { active: !w.active }), t("notifications.admin.saved"))}
-              onRotate={() =>
-                void run(
-                  `rotate-${w.id}`,
-                  async () => {
-                    const out = await approvalFirst.webhooks.rotate(w.id);
-                    setSecret({ url: w.url, secret: out.secret });
-                  },
-                  t("notifications.admin.webhooks.rotated"),
-                )
-              }
+              onRotate={() => setRotating(w)}
               onDelete={() => setDeleting(w)}
             />
           ))}
@@ -131,6 +131,41 @@ export function WebhooksAdmin() {
           void refresh();
           toast.success(t("notifications.admin.webhooks.created"));
         }}
+      />
+      <ResponsiveDialog
+        open={rotating !== null}
+        onOpenChange={(o) => !o && !busy && setRotating(null)}
+        role="alertdialog"
+        title={t("notifications.admin.webhooks.rotateTitle", { url: rotating?.url ?? "" })}
+        description={t("notifications.admin.webhooks.rotateBody")}
+        testId="webhook-rotate-confirm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setRotating(null)} disabled={!!busy}>
+              {t("crbs.common.cancel")}
+            </Button>
+            <Button
+              {...busyProps(busy === `rotate-${rotating?.id}`)}
+              onClick={() => {
+                const w = rotating;
+                if (!w) return;
+                void run(
+                  `rotate-${w.id}`,
+                  async () => {
+                    const out = await approvalFirst.webhooks.rotate(w.id);
+                    setSecret({ url: w.url, secret: out.secret });
+                  },
+                  t("notifications.admin.webhooks.rotated"),
+                ).then(() => setRotating(null));
+              }}
+              data-testid="webhook-rotate-confirm-button"
+            >
+              <BusyLabel busy={busy === `rotate-${rotating?.id}`} label={t("busy.working")}>
+                {t("notifications.admin.webhooks.rotate")}
+              </BusyLabel>
+            </Button>
+          </>
+        }
       />
       <ResponsiveDialog
         open={deleting !== null}
@@ -175,7 +210,7 @@ function WebhookRow({ w, busy, onTest, onToggle, onRotate, onDelete }: { w: Webh
         {w.description ? <span className="type-footnote text-label-2">{w.description}</span> : null}
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 type-caption text-label-2">
           <span className={cn("font-medium", w.active ? "text-status-feasible-fg" : "text-status-warning-fg")}>
-            {w.active ? t("notifications.admin.webhooks.active") : w.disabled_reason ? t("notifications.admin.webhooks.pausedWhy", { reason: w.disabled_reason }) : t("notifications.admin.webhooks.paused")}
+            {w.active ? t("notifications.admin.webhooks.active") : w.disabled_reason ? t("notifications.admin.webhooks.pausedWhy", { reason: pausedReason(w.disabled_reason, t) }) : t("notifications.admin.webhooks.paused")}
           </span>
           {w.consecutive_failures ? <span>{t("notifications.admin.webhooks.failures", { n: w.consecutive_failures })}</span> : null}
           {w.secret_hint ? <span>{t("notifications.admin.webhooks.secretHint", { hint: w.secret_hint })}</span> : null}
@@ -229,7 +264,7 @@ function Deliveries({ id }: { id: number }) {
           <span className="font-mono text-label-1">{d.event_type}</span>
           <span className={cn("font-medium", d.status === "SENT" ? "text-status-feasible-fg" : d.status === "FAILED" ? "text-status-infeasible-fg" : "text-label-2")}>{d.status}</span>
           {d.response_status ? <span className="tabular-nums">HTTP {d.response_status}</span> : null}
-          {d.created_at ? <span className="tabular-nums">{new Date(d.created_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB")}</span> : null}
+          {d.created_at ? <span className="tabular-nums">{serverDate(d.created_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB")}</span> : null}
           {d.last_error ? <span className="w-full break-all text-status-infeasible-fg">{d.last_error}</span> : null}
         </li>
       ))}

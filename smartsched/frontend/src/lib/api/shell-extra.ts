@@ -16,6 +16,7 @@ import { z } from "zod";
 import * as adapt from "./adapters";
 import { API_PREFIX, HttpError, request } from "./client";
 import { responseSchemas } from "./endpoints";
+import { noteSessionEnd } from "../session-end";
 import { ImportJob, type ImportKind, type Term } from "./schemas";
 
 /* ------------------------------------------------------------------------------------------- search */
@@ -143,15 +144,18 @@ export const DataIssueGroup = z.object({
   items: z.array(DataIssueItem).default([]),
 });
 
+/** a run without a solver's totals (an imported board) sends null: no number, never a refused answer (FL-R20-RTB-004) */
+const count = z.number().nullish().transform((v) => v ?? 0);
+
 export const DataIssues = z.object({
   run_id: z.number(),
   status: z.string().optional(),
   totals: z
     .object({
-      issues: z.number().default(0),
-      events_total: z.number().default(0),
-      placed: z.number().default(0),
-      unplaced: z.number().default(0),
+      issues: count,
+      events_total: count,
+      placed: count,
+      unplaced: count,
       by_group: z.record(z.string(), z.number()).default({}),
     })
     .partial()
@@ -234,6 +238,8 @@ export function uploadImportWithProgress(
   opts: {
     dsn?: string;
     onProgress?: (p: UploadProgress) => void;
+    /** the server took the file and works on it: its job, before the counts are there */
+    onJob?: (job: ImportJob) => void;
     signal?: AbortSignal;
     dryRun?: boolean;
     onConflict?: "keep" | "take";
@@ -286,7 +292,10 @@ export function uploadImportWithProgress(
     };
     opts.signal?.addEventListener("abort", () => xhr.abort());
     xhr.send(fd);
-  }).then((job) => waitForImport(job, opts.signal));
+  }).then((job) => {
+    opts.onJob?.(job);
+    return waitForImport(job, opts.signal);
+  });
 }
 
 /**
@@ -350,8 +359,15 @@ export const MeFull = z
   .passthrough();
 export type MeFull = z.infer<typeof MeFull>;
 
+/** The seconds this session has left go to `lib/session-end` (#303), not into the data every screen renders from. */
+async function fetchMeFull(): Promise<MeFull> {
+  const { session_ends_in, ...me } = await request("/auth/me", { schema: MeFull, silent: true });
+  noteSessionEnd(typeof session_ends_in === "number" ? session_ends_in : null);
+  return me as MeFull;
+}
+
 export function useMeFull() {
-  return useQuery({ queryKey: ["me", "full"], queryFn: () => request("/auth/me", { schema: MeFull, silent: true }), staleTime: 60_000, retry: false });
+  return useQuery({ queryKey: ["me", "full"], queryFn: fetchMeFull, staleTime: 60_000, retry: false });
 }
 
 /** `true` when the user holds any of `perm` (no permission list yet → planning pages stay visible while loading). */
@@ -384,22 +400,11 @@ export async function loginWithIdentifier(identifier: string, password: string):
 }
 
 /**
- * Change the own password and keep the user signed in. The backend revokes every token of the user on a
- * password change (`signed_out: true`, token_version bump), so we sign in again with the new password; the
- * proxy then stores the fresh JWT in the httpOnly cookie exactly as on a normal login.
+ * Change the own password. Every token of the user ends with it; the proxy has put the continued session of this
+ * device (`session` in the backend's answer) into the cookie and says `signed_out: false` (#298). Without one the caller
+ * sends the person to /login, never to a silently dead session with empty pages.
  */
 export async function changePassword(body: { current_password?: string | null; new_password: string }): Promise<{ ok: boolean; signedOut: boolean }> {
-  const me = await request("/auth/me", { schema: MeFull, silent: true });
   const out = await request<{ ok?: boolean; signed_out?: boolean }>("/auth/change-password", { method: "POST", body, silent: true });
-  const identifier = me.email || me.username;
-  if (!out?.signed_out) return { ok: out?.ok ?? true, signedOut: false };
-  // the old token is revoked: sign in again with the new password; if that fails the caller sends the
-  // user to /login (never a silently dead session with empty pages)
-  if (!identifier) return { ok: true, signedOut: true };
-  try {
-    await loginWithIdentifier(identifier, body.new_password);
-    return { ok: true, signedOut: false };
-  } catch {
-    return { ok: true, signedOut: true };
-  }
+  return { ok: out?.ok ?? true, signedOut: Boolean(out?.signed_out) };
 }

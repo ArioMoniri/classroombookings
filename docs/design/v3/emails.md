@@ -273,7 +273,7 @@ Links carry no tracking parameters and no click-tracking redirect (KVKK; also ke
 2. Why (`<kind>.why` or `layout.footer.reason`): "Bu e-postayı, {event_label} bildirimi açık olduğu için aldınız." For
    security/legal kinds: "Bu bir güvenlik e-postasıdır; bildirim tercihlerinden kapatılamaz." / "Bu e-posta yasal bir
    bildirimdir (KVKK); kapatılamaz."
-3. Links: "Bildirim tercihleri" → `{public_url}/profile?tab=notifications` (omitted on non-switchable kinds) · "KVKK
+3. Links: "Bildirim tercihleri" → `{public_url}/profile#notifications` (omitted on non-switchable kinds) · "KVKK
    Aydınlatma Metni" → the org's notice URL.
 4. "Bu ileti otomatik gönderildi; yanıtlar {reply_to} adresine gider." only when a Reply-To is configured, otherwise
    "Bu ileti otomatik gönderildi; yanıtlanmaz."
@@ -348,6 +348,8 @@ new user. Keys: `<kind>.<part>` in set `email`; variants `<kind>.<field>.<value>
 | 8.23 | `preference_accepted` / `preference_rejected` | — | `preference.*` | academician | success / danger | yes / on | `/moderation/me` |
 | 8.24 | `smtp_test` | — | — | the admin who tests | success | no | — |
 | 8.25 | `password_changed` (proposed, P2) | — | — | the account | info | no (security) | `/reset-password` |
+| 8.26 | `waitlist_offer` | `action.book|request` | `waitlist.offer` | first person in line (quick-reserve.md §13) | success | yes / on | `/my-bookings` |
+| 8.27 | `notification_digest` | `every.daily|weekly` | `digest.periodic` | each person who chose a digest | info | own choice, off | `/my-bookings` |
 
 New events W3-MAIL adds to `EVENTS` (labels for the preferences screen): `approval.submitted` ("Talebim alındı" / "My
 request was received"), `booking.reminder` ("Rezervasyon hatırlatmaları" / "Booking reminders"), `booking.series`
@@ -704,7 +706,7 @@ alert per 6 hours; a flapping alert does not spam.
 
 | Kind | S TR / EN | H TR | B TR / EN |
 |---|---|---|---|
-| `timetable_published` | {term} programı yayınlandı: derslerinizde değişiklik var / The {term} timetable is published: your classes changed | Derslerinizde değişiklik var (details: per class "Önce / Şimdi") | Programımı aç / Open my timetable |
+| `timetable_published` | {term} programı yayınlandı: derslerinizde değişiklik var / The {term} timetable is published: your classes changed | Derslerinizde değişiklik var (details: per class "Önce / Şimdi") | Programımı aç / Open my timetable; link below: Programımı takvimime ekle / Add my timetable to my calendar (`/profile?calendar=1`, never a feed token) |
 | `preference_accepted` | Ders tercihiniz kabul edildi: {course} / Your class preference was accepted: {course} | Tercihiniz kabul edildi | Tercihlerimi aç / Open my preferences |
 | `preference_rejected` | Ders tercihiniz kabul edilmedi: {course} / Your class preference was declined: {course} | Tercihiniz kabul edilmedi (reason callout) | Tercihlerimi aç / Open my preferences |
 | `smtp_test` | SmartSched deneme iletisi / SmartSched test message | E-posta ayarları çalışıyor. I: "{host} üzerinden gönderildi. Bu iletiyi gördüyseniz bildirimler kullanıcılara ulaşır." / "Sent through {host}. If you can read this, notifications will reach your users." | — (no button) |

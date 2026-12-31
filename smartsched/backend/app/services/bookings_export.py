@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -55,22 +56,78 @@ CSV_COLUMNS = (
     "Cancelled At",
     "Cancelled User",
 )
+#: FLT R4 #85: the same columns for a Turkish reader (``lang=tr`` or the booker's profile language on the own export)
+CSV_COLUMNS_TR = (
+    "Rezervasyon No",
+    "Seri No",
+    "Tür",
+    "Durum",
+    "Dönem",
+    "Tarih",
+    "Gün",
+    "Ders haftası",
+    "Ders saati",
+    "Saat planı",
+    "Başlangıç",
+    "Bitiş",
+    "Derslik",
+    "Derslik grubu",
+    "Notlar",
+    "Kullanıcı adı",
+    "Kullanıcı",
+    "Bölüm",
+    "Oluşturulma",
+    "Oluşturan",
+    "Güncellenme",
+    "Güncelleyen",
+    "İptal zamanı",
+    "İptal eden",
+)
 WEEKDAYS_EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+WEEKDAYS_TR = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
 
 
 def _ts(v: datetime | None) -> str:
     return v.strftime("%Y-%m-%d %H:%M:%S") if v else ""
 
 
+#: a building's group as the setup names it ("A Blok"); an English file writes it as the English screens do
+#: (frontend lib/i18n/product-names.ts). A name an administrator typed stays as it is, and so does every name in the
+#: CRBS export (no ``lang``).
+_BLOCK = re.compile(r"^([A-ZÇĞİÖŞÜ]\d?) Blok$")
+
+
+def _group_name(name: str, lang: str | None) -> str:
+    return _BLOCK.sub(r"Block \1", name) if (lang or "").strip().lower().startswith("en") else name
+
+
+def is_turkish(lang: str | None) -> bool:
+    return (lang or "").strip().lower().startswith("tr")
+
+
 async def export_csv(
-    session: AsyncSession, *, term_id: int | None, room_group_id: int | None, include_cancelled: bool
+    session: AsyncSession,
+    *,
+    term_id: int | None,
+    room_group_id: int | None,
+    include_cancelled: bool,
+    user_id: int | None = None,
+    lang: str | None = None,
 ) -> str:
-    """UTF-8 CSV with a BOM so that Excel shows Turkish letters (ç, ğ, ı, İ, ö, ş, ü) correctly."""
+    """UTF-8 CSV with a BOM so that Excel shows Turkish letters (ç, ğ, ı, İ, ö, ş, ü) correctly.
+
+    ``user_id`` (FLT R4 #85): the booker's own export, the rows ``/bookings/mine`` lists (``Booking.user_id``,
+    bookings made on their behalf included); it ignores the CRBS "ungrouped rooms are left out" rule, a person wants
+    every booking of theirs. ``lang`` ``tr`` writes the header row and the Type / Status / Weekday cells in Turkish;
+    the default is the CRBS English export (``Bookings_model::export_unbuffered``)."""
+    tr = is_turkish(lang)
     q = select(Booking).order_by(Booking.date, Booking.start_period, Booking.room_id)
     if not include_cancelled:
         q = q.where(Booking.status == BOOKED)
     if term_id is not None:
         q = q.where(Booking.term_id == term_id)
+    if user_id is not None:
+        q = q.where(Booking.user_id == user_id)
     rows = list((await session.execute(q)).scalars())
     cache: dict[tuple[type, int], Any] = {}
 
@@ -84,11 +141,14 @@ async def export_csv(
     weeks = {(r.term_id, r.date): r.timetable_week_id for r in (await session.execute(select(TermDate))).scalars()}
     # CRBS export_unbuffered joins room_groups INNER: rooms without a group are left out (deliberate
     # difference j; bookings.export_ungrouped_rooms includes them)
-    include_ungrouped = bool(await get_value(session, "bookings", "export_ungrouped_rooms"))
+    include_ungrouped = user_id is not None or bool(await get_value(session, "bookings", "export_ungrouped_rooms"))
     buf = io.StringIO()
     buf.write("\ufeff")
     w = safe_writer(csv.writer(buf, lineterminator="\r\n"))  # review M8
-    w.writerow(CSV_COLUMNS)
+    w.writerow(CSV_COLUMNS_TR if tr else CSV_COLUMNS)
+    recurring, single = ("Tekrarlı", "Tek") if tr else ("Recurring", "Single")
+    booked, cancelled = ("Rezerve", "İptal") if tr else ("Booked", "Cancelled")
+    weekdays = WEEKDAYS_TR if tr else WEEKDAYS_EN
     for b in rows:
         room: Room | None = await get(Room, b.room_id)
         if room_group_id is not None and (room is None or room.room_group_id != room_group_id):
@@ -109,18 +169,18 @@ async def export_csv(
             [
                 b.id,
                 b.series_id or "",
-                "Recurring" if b.series_id else "Single",
-                "Booked" if b.status == BOOKED else "Cancelled",
+                recurring if b.series_id else single,
+                booked if b.status == BOOKED else cancelled,
                 term.name if term else "",
                 b.date.isoformat(),
-                WEEKDAYS_EN[b.date.weekday()],
+                weekdays[b.date.weekday()],
                 tw.name if tw else "",
                 period.name if period else "",
                 sched.name if sched else "",
                 f"{period.time_start:%H:%M}" if period else "",
                 f"{period.time_end:%H:%M}" if period else "",
                 room.display_name if room else "",
-                group.name if group else "",
+                _group_name(group.name, lang) if group else "",
                 b.notes or "",
                 (user.username or user.email or "") if user else "",
                 (user.full_name or user.username or user.email or "") if user else "",

@@ -30,7 +30,7 @@ def mail(*attachments: tuple[str, bytes, str], html: bool = False) -> bytes:
     m["To"] = "derslik@uni.edu.tr"
     m["Subject"] = "Final sınav listesi (güncel)"
     m["Date"] = "Thu, 15 Oct 2026 10:12:00 +0300"
-    body = "Merhaba Fatih Bey,\nBME 419 sınavı A 204'te olmasın.\nTel: 0532 123 45 67 — ayse.yilmaz@uni.edu.tr"
+    body = "Merhaba Behçet Bey,\nBME 419 sınavı A 204'te olmasın.\nTel: 0532 123 45 67 — ayse.yilmaz@uni.edu.tr"
     if html:
         m.set_content(body)
         m.add_alternative(

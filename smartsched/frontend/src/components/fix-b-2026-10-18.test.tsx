@@ -137,18 +137,23 @@ describe("F-MB-1 · /dashboard: the hero numbers hold their final height while l
 });
 
 describe("F-MB-1 · Ayarlar › Entegrasyonlar and /exams/invigilation", () => {
-  it("the integrations cards wait for their four settings answers behind one placeholder", () => {
-    const src = read("components/settings/settings-view.tsx");
+  it("the calendar cards wait for their three settings answers behind one placeholder (the hub's calendar sheet since IA lane C)", () => {
+    const src = read("components/settings/integrations-settle.tsx");
     expect(src).toContain('testId="integrations-loading"');
     expect(src).toMatch(/useIntegrationSettings\(\)/);
     expect(src).toMatch(/useExportAdminSettings\(\)/);
     expect(src).toMatch(/usePublicSettings\(\)/);
-    expect(src).toMatch(/useWebhooks\(\)/);
+    const sheet = read("components/admin/integrations/setup-sheet.tsx");
+    expect(sheet).toMatch(/<CalendarSettle>\s*<div className="grid gap-5">\s*<CalendarSyncAdmin \/>\s*<CalendarPushAdmin \/>/);
+    expect(sheet).toContain("<PublicScheduleAdmin />");
   });
   it("the board-run notice appears with the panel, not above the loading placeholder", () => {
     const src = read("components/invigilation/invigilation-view.tsx");
     expect(src).toMatch(/const panelLoading = /);
-    expect(src).toMatch(/!panelLoading && run && tab === "plans" && isBoardRun\(run\)/);
+    // perf round 1 (2026-12-23): the notice is the panel's first row (see perf-round-1-2026-12-23.test.tsx)
+    const panel = src.indexOf('id="invig-panel-plans"');
+    expect(panel).toBeGreaterThan(0);
+    expect(src.indexOf("<BoardRunNotice")).toBeGreaterThan(panel);
   });
   it("a fixed page-actions capsule arriving with the data adds no gap to the header column on a phone", () => {
     expect(read("components/common/page-header.tsx")).toContain("max-lg:has-[>[data-slot=page-actions]]:contents");
@@ -205,7 +210,10 @@ describe("F-RF2-1 · Ayarlar › Genel: a changed card's save floats in the phon
   });
   it("the security-contact card uses the same capsule, and MOBILE.md names the per-card pattern for the tab", () => {
     expect(read("components/settings/security-contact.tsx")).toContain("useDirtyCapsule(");
-    expect(readFileSync(join(process.cwd(), "../../docs/testing/flows/MOBILE.md"), "utf8")).toContain("`?tab=general`");
+    // on the same page: an always-pinned save covered the security contact's (2026-12-30)
+    expect(read("components/settings/signin-security.tsx")).toContain("useDirtyCapsule(");
+    expect(read("components/settings/signin-security.tsx")).not.toContain("max-sm:fixed");
+    expect(readFileSync(join(process.cwd(), "../../docs/testing/flows/MOBILE.md"), "utf8")).toContain("`?tab=kisisel`");
   });
 });
 
@@ -281,8 +289,8 @@ describe("F-MA-2 · tab-bar labels are never cut off at 320 and 390", () => {
     expect(translate("tr", "nav.tab.dashboard")).toBe(translate("tr", "nav.dashboard"));
     expect(translate("tr", "nav.tab.timetable")).toBe(translate("tr", "nav.timetable"));
     const tab = read("components/shell/tab-bar.tsx");
-    expect(tab).toContain('"/dashboard": "nav.tab.dashboard"');
-    expect(tab).toContain('"/timetable": "nav.tab.timetable"');
+    expect(tab).toContain('labelKey: "nav.tab.dashboard"');
+    expect(tab).toContain('labelKey: "nav.tab.timetable"');
   });
 });
 

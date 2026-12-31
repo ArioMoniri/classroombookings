@@ -1,6 +1,6 @@
 # Flow loop: how to run a flow and report it
 
-Ledger: `flow-test-plan-2026-10-15` · Written by the test planner (Fatih Bey, classroom planning officer) · 2026-10-15
+Ledger: `flow-test-plan-2026-10-15` · Written by the test planner (Behçet Bey, classroom planning officer) · 2026-10-15
 Owner request (docs/ROADMAP.md, "Standing flow loop: test → suggest → build → re-test"): tester agents run every feature flow step by step as academician, staff and admin, on desktop and on touch devices. A suggester turns their reports into tickets, builder agents fix them, and the testers re-verify.
 
 This folder holds what the testers run:
@@ -49,7 +49,7 @@ Every account is fictional, uses `@smartsched.local`, and carries initials only 
 
 | Persona | Who | Account | Role | Created by |
 |---|---|---|---|---|
-| **admin** | Fatih Bey, classroom planning officer and system administrator; also the designated approver for every room | `admin@smartsched.local` / `Admin-2026!` | ADMIN | `stack.sh` seed |
+| **admin** | Behçet Bey, classroom planning officer and system administrator; also the designated approver for every room | `admin@smartsched.local` / `Admin-2026!` | ADMIN | `stack.sh` seed |
 | **staff** | department staff member who books rooms (no teaching load in the data) | `personel.test@smartsched.local` / `Flow-2026!pw`, name "P. T." | TEACHER (CRBS "Teacher": `book_single.create`, `room.view`) | §4.4 seed |
 | **academician** | senior academician, the instructor of PSY 278 (Bahar) / PSY 277 (Güz), A-block habit 8/8 | `akademisyen.test@smartsched.local` / `Flow-2026!pw`, name "A. T." | TEACHER, linked to that instructor | §4.4 seed |
 | planner (helper) | planning office member without admin rights; used for permission refusals | `planner.test@smartsched.local` / `Flow-2026!pw`, name "P. L." | PLANNER | §4.4 seed |

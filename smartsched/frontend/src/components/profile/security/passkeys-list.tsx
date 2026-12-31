@@ -6,12 +6,14 @@
  * adlandır" inline, Enter saves, Escape cancels, focus back on the ⋯; "Kaldır" after a dialog). Adding: re-auth (only
  * when the sign-in is older than 10 min) → `create()` → the new row with its name editable at once + toast; the
  * first factor also returns the recovery codes. Errors: NotAllowedError neutral, InvalidStateError "zaten var", limit
- * 10. Rows enter and leave with a short fade + 4 px (pattern 6; reduced motion: fade only).
+ * 10. While none can be added (no panel address, switched off by the institution) the row says why instead of "ekle";
+ * the enrolled ones stay listed and removable (FL-R20-ACA-003). Rows enter and leave with a short fade + 4 px (pattern 6; reduced motion: fade only).
  */
 import { Ellipsis, KeyRound } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { createPasskey, passkeyErrorKey, passkeyErrorKind } from "@/components/auth/passkey";
+import { focusAfter } from "@/components/bookings/focus-after";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { BusyButton } from "@/components/ui/busy-label";
@@ -21,6 +23,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { authSecurity, mfaErrorCode, mfaErrorText, type MfaStatus, type PasskeyRow } from "@/lib/api/auth-security";
 import { useI18n } from "@/lib/i18n/provider";
+import { behindModal } from "@/lib/behind-modal";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { defaultPasskeyName } from "./aaguid";
 import { relative, shortDate } from "./format";
 import { SecurityRow } from "./mfa-row";
@@ -36,14 +40,25 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<number | null>(null);
-  const [codes, setCodes] = useState<string[] | null>(null);
+  const [codes, setCodes] = useState<{ list: string[]; passkey: number } | null>(null);
   const [removing, setRemoving] = useState<PasskeyRow | null>(null);
   const list = status.passkeys;
-  const isLastFactor = list.length === 1 && !status.totp.enabled;
-
-  if (!status.passkeys_available) {
-    return <SecurityRow title={t("auth.security.passkeys")} status={status.policy.passkeys_enabled ? t("auth.passkey.unavailable") : t("auth.security.passkeysOff")} testId="security-passkeys" />;
-  }
+  // once the dialog has given the focus back, the new row's name field takes it
+  const closeCodes = () => {
+    if (codes) setFresh(codes.passkey);
+    setCodes(null);
+    focusAfter(['[data-testid="passkey-rename-input"]', '[data-testid="passkey-add"]']);
+  };
+  // switched off by the institution, a passkey is no second step any more: nothing to say about the last one
+  const switchedOff = !status.policy.passkeys_enabled || status.policy.mfa_policy === "off";
+  const isLastFactor = list.length === 1 && !status.totp.enabled && !switchedOff;
+  // the menu that opened the dialog goes with its row: next row's menu, else the one before, else the add button (#230)
+  const afterRemoval = (id: number) => {
+    const i = list.findIndex((x) => x.id === id);
+    const near = list[i + 1] ?? list[i - 1];
+    focusAfter([near ? `[data-passkey-id="${near.id}"] [data-testid="passkey-menu"]` : null, '[data-testid="passkey-add"]', '[data-testid="security-passkeys"] h3']);
+    onChanged();
+  };
 
   const add = async () => {
     if (list.length >= MAX_PASSKEYS) return setError(t("auth.passkey.addLimit"));
@@ -54,8 +69,10 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
       const made = await createPasskey(o.options);
       const out = await authSecurity.registerVerify(o.challenge_token ?? "", made.credential, defaultPasskeyName(made.aaguid, locale));
       toast.success(t("auth.security.passkeyAdded"));
-      setFresh(out.passkey.id);
-      if (out.recovery_codes?.length) setCodes(out.recovery_codes);
+      // the new row asks for its name and takes the focus: after the codes when there are codes, not behind them (#299)
+      const first = out.recovery_codes?.length ? out.recovery_codes : null;
+      setCodes(first && { list: first, passkey: out.passkey.id });
+      setFresh(first ? null : out.passkey.id);
       onChanged();
     } catch (e) {
       if (e instanceof ReauthCancelled) return;
@@ -73,7 +90,9 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
     <SecurityRow
       title={t("auth.security.passkeys")}
       status={
-        list.length ? null : (
+        !status.passkeys_available ? (
+          t(switchedOff ? "auth.security.passkeysOff" : "auth.passkey.unavailable")
+        ) : list.length ? null : (
           <div className="flex flex-col gap-1">
             <p>{t("auth.security.passkeysNone")}</p>
             <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-5 type-footnote">
@@ -84,9 +103,11 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
         )
       }
       action={
-        <BusyButton type="button" variant="secondary" shape="rect" busy={busy} busyLabel={t("auth.passkey.busy")} icon={<KeyRound aria-hidden />} onClick={() => void add()} data-testid="passkey-add">
-          {t("auth.security.addPasskey")}
-        </BusyButton>
+        status.passkeys_available ? (
+          <BusyButton type="button" variant="secondary" shape="rect" busy={busy} busyLabel={t("auth.passkey.busy")} icon={<KeyRound aria-hidden />} onClick={() => void add()} data-testid="passkey-add">
+            {t("auth.security.addPasskey")}
+          </BusyButton>
+        ) : null
       }
       testId="security-passkeys"
     >
@@ -103,13 +124,13 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
           ))}
         </ul>
       ) : null}
-      <RemoveDialog p={removing} lastFactor={isLastFactor} run={run} onClose={() => setRemoving(null)} onRemoved={onChanged} />
-      <Dialog open={codes !== null} onOpenChange={(o) => (!o ? setCodes(null) : undefined)}>
+      <RemoveDialog p={removing} last={isLastFactor ? (status.required ? "required" : "optional") : null} run={run} onClose={() => setRemoving(null)} onRemoved={afterRemoval} />
+      <Dialog open={codes !== null} onOpenChange={(o) => (!o ? closeCodes() : undefined)}>
         <DialogContent data-testid="passkey-codes-dialog">
           <DialogHeader>
             <DialogTitle>{t("auth.setup.step3")}</DialogTitle>
           </DialogHeader>
-          {codes ? <RecoveryCodes codes={codes} org={org} account="" onFinish={() => setCodes(null)} /> : null}
+          {codes ? <RecoveryCodes codes={codes.list} org={org} account="" onFinish={closeCodes} /> : null}
         </DialogContent>
       </Dialog>
     </SecurityRow>
@@ -119,13 +140,20 @@ export function PasskeysRow({ status, org, onChanged }: { status: MfaStatus; org
 function PasskeyItem({ p, fresh, onRenamed, onRemove }: { p: PasskeyRow; fresh: boolean; onRenamed: () => void; onRemove: () => void }) {
   const { t, locale } = useI18n();
   const [editing, setEditing] = useState(fresh);
+  // the row can be there before it is asked for its name (first passkey: the codes come first)
+  const [wasFresh, setWasFresh] = useState(fresh);
+  if (fresh !== wasFresh) {
+    setWasFresh(fresh);
+    if (fresh) setEditing(true);
+  }
   const [name, setName] = useState(p.name);
   const [saving, setSaving] = useState(false);
   const menuRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const labelId = useId();
   useEffect(() => {
-    if (editing) inputRef.current?.focus();
+    const el = inputRef.current;
+    if (editing && el && !behindModal(el)) el.focus();
   }, [editing]);
 
   const close = () => {
@@ -141,7 +169,7 @@ function PasskeyItem({ p, fresh, onRenamed, onRemove }: { p: PasskeyRow; fresh: 
       await authSecurity.renamePasskey(p.id, v);
       setEditing(false);
       onRenamed();
-      requestAnimationFrame(() => menuRef.current?.focus());
+      focusWhenDrawn(() => menuRef.current);
     } catch (e) {
       toast.error(mfaErrorText(e, locale) ?? t("auth.admin.errGeneric"));
     } finally {
@@ -160,7 +188,7 @@ function PasskeyItem({ p, fresh, onRenamed, onRemove }: { p: PasskeyRow; fresh: 
   const meta = p.last_used_at ? t("auth.security.passkeyMeta", { created: shortDate(p.created_at, locale), used: relative(p.last_used_at, locale) }) : t("auth.security.passkeyNeverUsed", { created: shortDate(p.created_at, locale) });
 
   return (
-    <li className="auth-row-in flex items-center gap-3 px-3 py-2.5" data-testid="passkey-row">
+    <li className="auth-row-in flex items-center gap-3 px-3 py-2.5" data-passkey-id={p.id} data-testid="passkey-row">
       <KeyRound aria-hidden className="size-6 shrink-0 text-label-2" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {editing ? (
@@ -209,7 +237,9 @@ function PasskeyItem({ p, fresh, onRenamed, onRemove }: { p: PasskeyRow; fresh: 
   );
 }
 
-function RemoveDialog({ p, lastFactor, run, onClose, onRemoved }: { p: PasskeyRow | null; lastFactor: boolean; run: ReturnType<typeof useReauth>["run"]; onClose: () => void; onRemoved: () => void }) {
+/** `last`: the passkey is the only second step. Then the policy decides: optional = sign-in goes back to the password
+ *  alone; required = the server refuses the removal, so the dialog says what to do first and offers none (#231). */
+function RemoveDialog({ p, last, run, onClose, onRemoved }: { p: PasskeyRow | null; last: "optional" | "required" | null; run: ReturnType<typeof useReauth>["run"]; onClose: () => void; onRemoved: (id: number) => void }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -221,7 +251,7 @@ function RemoveDialog({ p, lastFactor, run, onClose, onRemoved }: { p: PasskeyRo
       await run((pw) => authSecurity.removePasskey(p.id, pw));
       toast.success(t("auth.security.removed"));
       onClose();
-      onRemoved();
+      onRemoved(p.id);
     } catch (e) {
       if (!(e instanceof ReauthCancelled)) setError(mfaErrorText(e, locale) ?? t("auth.admin.errGeneric"));
     } finally {
@@ -234,8 +264,8 @@ function RemoveDialog({ p, lastFactor, run, onClose, onRemoved }: { p: PasskeyRo
         <DialogHeader>
           <DialogTitle>{t("auth.security.removeTitle", { name: p?.name ?? "" })}</DialogTitle>
           <DialogDescription>
-            {t("auth.security.removeBody")}
-            {lastFactor ? ` ${t("auth.security.removeLast")}` : ""}
+            {last === "required" ? t("auth.security.removeLastRequired") : t("auth.security.removeBody")}
+            {last === "optional" ? ` ${t("auth.security.removeLast")}` : ""}
           </DialogDescription>
         </DialogHeader>
         {error ? <Alert tone="error">{error}</Alert> : null}
@@ -243,9 +273,11 @@ function RemoveDialog({ p, lastFactor, run, onClose, onRemoved }: { p: PasskeyRo
           <Button type="button" variant="secondary" shape="rect" onClick={onClose}>
             {t("auth.security.cancel")}
           </Button>
-          <BusyButton type="button" variant="destructive" shape="rect" busy={busy} busyLabel={t("busy.deleting")} onClick={() => void remove()} data-testid="passkey-remove-confirm">
-            {t("auth.security.remove")}
-          </BusyButton>
+          {last === "required" ? null : (
+            <BusyButton type="button" variant="destructive" shape="rect" busy={busy} busyLabel={t("busy.deleting")} onClick={() => void remove()} data-testid="passkey-remove-confirm">
+              {t("auth.security.remove")}
+            </BusyButton>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

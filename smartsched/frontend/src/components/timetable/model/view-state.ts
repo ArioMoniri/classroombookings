@@ -5,6 +5,7 @@
  */
 import type { Density } from "./geometry";
 import { DEFAULT_ZOOM, clampZoom } from "./geometry";
+import { hasWeek, type CalendarModel } from "./index-model";
 
 export const LENSES = ["board", "week", "day", "month", "term", "agenda"] as const;
 export type Lens = (typeof LENSES)[number];
@@ -101,6 +102,17 @@ export function serializeViewState(s: ViewState, base?: URLSearchParams, default
   return p;
 }
 
+/**
+ * The weeks a run has something to say about, [] = all of them: a WEEK run's own weeks; for an imported board the weeks
+ * with a sheet (#191: Güz has 2 of 14) and those a class was put in since.
+ */
+export function weeksCovered(model: Pick<CalendarModel, "index" | "events">): number[] {
+  const { run, weeks } = model.index;
+  if (run.horizon === "WEEK") return run.weeks;
+  if (!run.origin_import || !weeks.some((w) => w.no_sheet)) return [];
+  return weeks.filter((w) => !w.no_sheet || model.events.some((e) => hasWeek(e.mask, w.index))).map((w) => w.index);
+}
+
 /** The week a run covers that is closest to `preferred` (planner usability M1: never open an empty week). */
 export function weekInRun(runWeeks: readonly number[], allWeeks: readonly number[], preferred: number | null): number {
   const pool = runWeeks.length ? runWeeks : allWeeks;
@@ -108,4 +120,16 @@ export function weekInRun(runWeeks: readonly number[], allWeeks: readonly number
   if (preferred !== null && pool.includes(preferred)) return preferred;
   const target = preferred ?? pool[0];
   return [...pool].sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || a - b)[0];
+}
+
+/**
+ * The week the calendar opens on. A week from the address is clamped to the term, not to the run's weeks: a real week
+ * outside a WEEK run keeps its notice, a week the term does not have (#143: `?week=15` of 14) becomes the closest one.
+ * Then the remembered week, then the week the run covers closest to today. Before the model is loaded (`allWeeks`
+ * empty) the address stays as it is.
+ */
+export function openingWeek(p: { requested: number | null; remembered: number | undefined; runWeeks: readonly number[]; allWeeks: readonly number[]; today: number | null }): number {
+  if (p.requested !== null) return weekInRun([], p.allWeeks, p.requested);
+  if (p.remembered !== undefined && p.allWeeks.includes(p.remembered)) return p.remembered;
+  return weekInRun(p.runWeeks, p.allWeeks, p.today);
 }

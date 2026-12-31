@@ -114,7 +114,9 @@ Weighted sum of penalty terms. `weight = base_weight(name) × Constraint.weight`
 (`Constraint.params["learned"]`) `learned_room_preference` 5 / `learned_building_preference` 2 (policy Q7:
 learned < explicit), `stability_room` 20,
 `stability_time` 30, `exam_gap` 10, `max_exams_per_day` 10, `day_window` 5,
-`evening_programs_in_buildings` 5, `peak_smoothing` 0 = off (see below), and 20–50 for the *softened*
+`evening_programs_in_buildings` 5, `room_sets` 10 per room outside the better set, `day_preference` 5
+(`learned_day_preference` 2), `split_rooms_near` 5 per pair of buildings that are not neighbours (the rooms of a split
+exam; planners name neighbouring buildings with `buildings` rules), `peak_smoothing`, `exam_spread` and `seat_peak` 0 = off (see below), and 20–50 for the *softened*
 structural rules). The reported
 `objective_breakdown` and both scores are computed by `scoring.evaluate` on the extracted
 assignments, never read back from CP-SAT, so `solve()` and `validate()` agree by construction
@@ -122,6 +124,8 @@ assignments, never read back from CP-SAT, so `solve()` and `validate()` agree by
 
 `hard_score` = 100 when there is no hard violation, else `100 × (1 − violated events / events)`;
 `soft_score` = `100 × (1 − penalty / worst-case penalty)` where each term reports its own bound.
+`stats.soft_terms` keeps every term's penalty and worst case at weight 1 (without `stability`), so `scoring.rescore`
+gives the exact soft score under any other weights: run diffs compare both runs with the base run's weights.
 
 ### Peak smoothing (`constraints/peak_smoothing.py`, AS-08)
 
@@ -139,6 +143,52 @@ not in the model at all (`off_at_zero_weight`), so a run without a weight is byt
 weight 10, groups `*`, `building:*`, `tag:PC`): hard 100 and 294 / 294 placed both ways, 0 classes lost, 0 fixed
 classes moved, load above the threshold 9 → 5 room-periods (full week 3: 25 → 12, 685 / 685 placed, 400 s per
 solve, so not in the unit suite).
+
+### Exam dates inside a window (`datewindow.py`, AS-19)
+
+An exam with `Event.allowed_dates` ((week, date) pairs) has no date yet; the solver chooses date and start.  The
+bridge makes such events only with the run switch `schedule_exam_dates` (off by default,
+`app/services/exam_windows.py`): exams with a date range or no start in the list, and exams without a date when the
+run has an exam period.  Exams with a date and a time, and LOCKED ones, never move.
+
+`solve_dates` rewrites the instance to a calendar axis (day `7·k + weekday` of the k-th week in use, one nominal
+week), so every rule works unchanged across weeks, solves it and translates assignments and diagnoses back.  Hard
+rules (seats, one cohort at a time, `exam_gap`, `max_exams_per_day`, closed rooms, blocks) come first; two soft rules
+choose among the rest, with the weights the bridge sets for these runs only:
+
+* `exam_spread` (10): per cohort and day one unit for each exam above the first and one more above the second.
+* `seat_peak` (2): one unit per started 25 students by which the busiest day exceeds what no plan can beat.
+
+`invigilator_peak` (10) belongs to every exam run of a term with an invigilator plan: one unit per period and per
+invigilator needed beyond the people in that plan's pool, counted with its staffing rule.  A term without a plan has no
+such rule; a shortage is reported and never keeps an exam out.  In a large period a step of its own moves exams off the
+hours that lack invigilators (blank Final, 612 open exams, 60 s, one worker: at most 25 at once without the rule, 20 with
+a limit of 20).
+
+`settle` fixes the chosen dates for everything that reads or edits the finished run.
+
+**Large periods (`datesearch.py`).**  From 20 000 (time, room) options one model does not get past its warm start: on
+the Final with every date of 1-12 June removed (612 open exams, 267 000 options) the relaxation held 30 000 optional
+seat intervals, ran into its wall-clock net after 180 s and returned the greedy plan.  Such an instance is searched in
+small models instead: the greedy plan, then every exam it left out on one day at a time (the exams that overlap it may
+change rooms, then also days, then give way if the policy ranks them lower), then exams off days on which their cohort
+sits several, then each day's rooms.  A step counts only when `evaluate` finds no broken hard rule in the whole
+timetable and more exams are placed or the penalty drops.
+
+**One budget.**  One worker charges each deterministic second of CP-SAT as wall seconds (`build.second`): ten on class
+timetables, and without the LP relaxation five on exams split over shared rooms and four on calendar models
+(`SolverInput.calendar`, set by `to_calendar`).  The date search also charges its Python work with fixed factors.  So `time_limit_s` is about the wall time (60 s: 59 and 67 s on a loaded 4-core host) and one worker still
+gives the same timetable every time.  `stats.wall_stops` counts deterministic calls that the wall-clock net ended
+instead of their budget: only then may a repeat differ.
+
+The search proves nothing: exams without a place are explained with `params.proven = false` ("found no place in the
+time given") unless a static check names them, and the status is `TIMEOUT` when no static check does.
+
+### Classes without a start time
+
+A request with a length and no start is an event with `fixed_start = None` inside the teaching day of its programme
+(day programmes end by 18:00, evening programmes start at 17:00).  Rows that list one lecture per programme (same
+course, section, instructors and length) are one event; the meetings of one section never overlap.
 
 ### Shared exam rooms (`Event.share_room`)
 
@@ -178,6 +228,11 @@ finishes (was `TIMEOUT`); lock mode unchanged (603/608, `OPTIMAL`).
 `capacity`, `fixed_time`, `room_tags`, `room_pin`, `room_forbid` are hard by default and may be
 softened explicitly (`Constraint("capacity", {}, hard=False)` → seats short are penalised). Locked
 assignments always win (also over the request's fixed day/time — a lock is the planner's decision).
+
+`room_reserved_for` (`room_ids` + a selector of who may use them) keeps every other class out; hard by default, and a
+lock into a reserved room is reported, not kept silently.  Without a selector the rule is ignored: it would close the
+rooms to everyone.  `room_sets` (`room_ids` or `other_room_ids`) and `day_preference` (`days`; only classes whose day
+the solver chooses) are always soft.
 
 **Waived rules are always reported (P19-00c).** A built-in hard rule run as soft (for every event or a
 targeted set) is named on every result: `stats.waived_rules` (e.g. `["capacity"]`),
@@ -232,6 +287,10 @@ a rule silently: each produces a structured warning per case.
   partial (`stats.partial_reason="timeout"`: the rest is not proven impossible).  The relaxation budget is
   half the time limit (no fixed cap). In relax mode a lock binds only if the event is placed,
   so overlapping locks unplace one event instead of making the relaxation infeasible.
+* **Rooms in two stages** (`domains.near_domains`) — the relaxation first runs for up to 40 % of its budget with only
+  the 12 rooms nearest to each class's size, its preferred rooms and the warm start's rooms, then on the full model
+  from the result.  The small model finds fuller timetables sooner; only the full one may prove a class impossible.
+  Skipped when it would drop less than a quarter of the room options.  `stats.relax_near_placed`.
 
 Also: an event locked to *k* rooms may use *k* rooms (`normalize_input`; the Bahar list locks large
 lectures to `A 101 / A 106 / …` while the request is a single-room event).
@@ -290,7 +349,9 @@ a room change only in the affected weeks:
 Segments get new negative ids, labels `"MAT 112 §1 [w9]"`, inherit every key/tag/group, are named by the
 constraints that named the event (`event_ids`, `groups`), get `previous` re-keyed by weeks, and form one
 soft `same_room_across_weeks` group (marked `week_segments`), so one room for all weeks is still
-preferred.  Every split is reported (`week_split` warning: `reason` = `blocked` / `locked_clash` /
+preferred.  A `room_pin` / `room_forbid` rule with `weeks` holds in those weeks only: a fixed-time class that also
+meets in other weeks is split the same way (`week_rule`); a locked class is never moved by such a rule (the clash is
+reported) and a flexible-time class keeps one room, so the rule then holds in all its weeks.  Every split is reported (`week_split` warning: `reason` = `blocked` / `locked_clash` / `week_rule` /
 `no_common_room` / `no_room_all_weeks` / `previous_room_changes`, `kept_weeks`, `moved_weeks`,
 `uncovered_weeks`).  `split_by_rows(split, rows_by_event)` splits an unlocked fixed-time event along the week
 partition of its *previous* placement (a residual round of the base run changed its room in some weeks): the
@@ -409,7 +470,7 @@ Stats: `sweep_days`, `sweep_improved_days`, `sweep_penalty_before/after`, `sweep
 | code | severity | params |
 |---|---|---|
 | `bad_time`, `no_time`, `all_blocked`, `out_of_horizon` | error / info | `day`/`start`/`duration`, `reasons`, `categories` (`no_time`: reason category → count), `weeks` |
-| `no_room` | error | `reason` (`pin`/`tags`/`capacity`/`pin_vs_lock`/`rules`), `size`, `missing_tags`, `missing_pins`, `largest_room`, `largest_capacity`, `pinned_rooms`, `locked_rooms`, `pin_vs_lock`, `fitting_rooms`, `excluded` (collapsed reason categories), `reasons` |
+| `no_room` | error | `reason` (`pin`/`tags`/`capacity`/`pin_vs_lock`/`locked_blocked`/`rules`), `split_seats` / `max_rooms` / `rooms_needed` / `split_rooms` (a split class: the most seats its number of rooms gives), `locked_blocked`, `size`, `missing_tags`, `missing_pins`, `largest_room`, `largest_capacity`, `pinned_rooms`, `locked_rooms`, `pin_vs_lock`, `fitting_rooms`, `excluded` (collapsed reason categories), `reasons` |
 | `fixed_conflict` / `input_conflict` | error / warning | `noun`, `key`, `kind`, `keys` (`[[kind, key], …]`), `day`, `start` |
 | `trusted_lock_capacity` / `trusted_lock_tags` | warning | `rooms`, `room_codes`, `seats`, `size`, `fitting_rooms` / `missing_tags`, `forbidden_tags` |
 | `trusted_hint_capacity` (bridge, prefer mode) | warning | `size`, `seats`, `room_codes`, `request_id` |
@@ -420,7 +481,7 @@ Stats: `sweep_days`, `sweep_improved_days`, `sweep_penalty_before/after`, `sweep
 | `pigeonhole` | error | `n`, `day`, `period`, `week`, `rooms` |
 | `unplaced` | error | `size`, `duration`, `day`/`start`/`end` (fixed time), `problem` (`capacity`/`rooms_busy`/`clash`/`excluded`), `busy` (`[{room, capacity, day, start, end, holders}]`), `clashes` (`[{kind, key, day, start, end, holders}]`), `free`, `excluded` (reason category → count), `fitting_rooms`, `largest_capacity`, `policy` (`{policy, priority, reason, winners}`) |
 | `week_split` | warning | `reason`, `kept_weeks`, `moved_weeks`, `uncovered_weeks`, `rooms`/`room_codes`/`affected_rooms`, `segments` |
-| `core`, `unplaced_summary`, `partial` | error / warning | `minimal` (core), `exceptions` / `reason` (partial) |
+| `core`, `unplaced_summary`, `partial` | error / warning | `minimal`, `set`, `sets`, `groups`, `enough_event_ids` (core), `exceptions` / `reason` (partial) |
 | `missing_enrolment`, `joint_lecture_clipped`, `outside_pool_overlap` (bridge) | warning | `request_ids`, `size`, `sizes`, `sources` / `seats`, `room_codes` / `rooms`, `day`/`date`, `start`, `end` |
 | `manual_lock`, `joint_lecture_rejected` (bridge) | info | `origin` / `room_sets` |
 | `empty_scope` (bridge) | error | `kind`, `course_requests`, `exam_requests` (the run is `FAILED`) |
@@ -441,6 +502,10 @@ Never relax silently; explain instead. Three rungs, cheapest first:
    the initial core; deletion-based shrinking re-solves without one literal at a time under a
    per-probe time limit and keeps the literal only if the model becomes feasible without it.
    Interval presences are `base ∧ guard`, so a false guard switches the whole group off.
+   A proven minimal set is followed by up to two *different* minimal sets (`MAX_CONFLICT_SETS` = 3, in at most
+   half of the core budget): the model is solved again without one element of every set found so far
+   (hitting-set tree, fixed order, so deterministic with one worker). One `core` diagnosis per set, the smallest
+   first; an event whose removal alone makes the rest fit is listed in `enough_event_ids`.
 3. **Slack relaxation** (`mode="relax"`): minimise the number of unplaced events (ties: keep locked
    events placed; warm-started with the greedy placement). Every unplaced
    event is explained by `explain_event`: rooms that fit but are busy (and by whom), rooms excluded
@@ -448,7 +513,7 @@ Never relax silently; explain instead. Three rungs, cheapest first:
    alternative periods on the same day.
 
 The budget is `time_limit/2` (it scales with the limit); stats record `core_initial`, `core_final`,
-`core_probes`, `core_minimal` (the core is called *minimal* only when every deletion probe was decided),
+`core_probes`, `core_sets`, `core_minimal` (the core is called *minimal* only when every deletion probe was decided),
 `unplaced`.  Core suggestions never propose softening room / cohort / instructor overlaps (always hard).
 Explanations of multi-room events offer room **sets** whose seats hold the event (`use A101+A106 at …`,
 alternative periods likewise, at most `max_rooms` rooms); releasing a busy room is suggested only when it
@@ -533,14 +598,29 @@ placements, the pool, teaching, bookings, unavailability).
 * **Hard**: `Σ x + short = required` per post; `AddAtMostOne` over every maximal clique of conflicting posts per
   person (interval sweep; `min_rest` extends the ends); daily and total caps; locks fixed. A lock that breaks a rule is
   `locked_conflict` (not applied, plan INFEASIBLE).
-* **Two phases**: (1) minimise the shortfall, skipped when the greedy plan already staffs every post; (2) shortfall
-  fixed, minimise `max_load·10 + spread·2 + same_day·3 − own_exam·5 + stability·4` (weights overridable). One
-  worker, fixed seed, deterministic budget; above 20 000 Booleans no LP and a light presolve (the Final model has
-  ≈ 170 000; with the LP CP-SAT returned UNKNOWN on its complete hint). The plan is validated before it is returned;
-  if CP-SAT finds nothing the validated greedy plan is used (`stats.engine`).
+* **Three phases**: (1) minimise the shortfall, skipped when the start plan already staffs every post; (2) the fair
+  share, without a wish: minimise the periods above it, of the person furthest above first and then added up, skipped
+  when the start plan has nobody above; (3) shortfall and overload fixed as hard rules, minimise `max_load·10 +
+  spread·2 + same_day·3 − own_exam·5 + stability·4` (weights overridable). So a wish decides only among plans that are
+  equally fair: no weight buys load above the share (#192; the own-exam bonus used to give one person 23 periods for a
+  share of 10). The fair share of a person is an equal part of the demand scaled by `load_factor`, at least the longest
+  single duty (`fair_shares`, shown as `fair_share_periods`).
+* **Start plan** (`greedy`): people who stay within the share first, among them the exam's own instructor and the
+  previous duty, then the least load; then two repairs, `cover` (one exchange for a short post) and `balance` (hand a
+  duty over, directly or by one exchange, until nobody above the share has one that somebody else can take within
+  theirs). It is the plan when CP-SAT finds nothing better, so the share holds however early the search ends.
+* **Size**: above `LARGE_MODEL` (20 000) pairs the model keeps the start plan, the own instructors, the previous plan
+  and a fixed draw of the least loaded others per post; such a plan is never called OPTIMAL. (The Final with every
+  instructor has 440 000 pairs; CP-SAT did not even load its start plan in the time limit.)
+* **Time**: `time_limit_s` is wall time (#193). CP-SAT gets `time_limit_s / SECONDS_PER_DET` deterministic seconds, one
+  worker, fixed seed, so the same input gives the same plan on any load; the wall clock stops it at
+  `max(1.5 × limit, limit + 10)` only as a safety net (`stats.wall_stops` counts those calls: only then may a repeat
+  differ). The Final with 20 s: 6 to 21 s on a loaded 4-core host (131 to 167 s before). The plan is validated before
+  it is returned; if CP-SAT finds nothing the validated start plan is used (`stats.engine`).
 * **Diagnosis** per under-staffed post: `no_candidates` (fewer eligible than required, with the reasons),
   `slot_shortage` (a set of posts at one period whose candidate union is smaller than their demand — Hall's
-  condition — shrunk by deletion to a minimal set), `cap_shortage`, `overlap_shortage`.
+  condition — shrunk by deletion to a minimal set), `cap_shortage`, `overlap_shortage`. `load_imbalance`: somebody is
+  above the fair share, with the reason (locked duties, nobody else may, everybody else is full); a warning from 50 %.
 * **Scores**: hard = share of required seats + locks that hold (100 only when everything holds); soft = 100 ×
   fair-share lower bound / busiest (factor-scaled) load.
 * Tests: `tests/solver/test_invigilation.py` (every rule feasible / infeasible / weight, determinism, a

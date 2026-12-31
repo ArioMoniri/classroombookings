@@ -44,7 +44,10 @@ export default {
     const view = page.getByTestId("find-room");
     await rec.step(tr(ctx, "How many people, and what the room needs", "Kaç kişi ve dersliğin neye ihtiyacı olduğu"), async () => {
       await rec.type(view.getByTestId("fr-headcount"), String(this.headcount), { delay: 90, after: 200 });
-      await rec.click(view.getByTestId(`fr-feature-${this.pc.id}`), { after: 300 });
+      // the room features are among the folded "more filters"
+      const chip = view.getByTestId(`fr-feature-${this.pc.id}`);
+      if (!(await chip.isVisible().catch(() => false))) await rec.click(view.getByTestId("fr-advanced").locator("summary").first(), { after: 400 });
+      await rec.click(chip, { after: 300 });
     }, { clip: "find-room", zoom: false });
     await rec.step(tr(ctx, "Free rooms that fit, ranked, each with its reason", "Sığan boş derslikler, sıralı ve nedenleriyle"), async () => {
       // the redesigned page searches as you type: the Search button and the summary line are optional

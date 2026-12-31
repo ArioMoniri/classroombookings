@@ -36,14 +36,14 @@ export default {
       await rec.wait(900); // the hover shows Reserve
       await rec.click(cell(this.one));
       await sheet.waitFor();
-    }, { clip: "reserve-slot" });
+    }, { clip: "reserve-slot", zoom: false });
     await rec.step(tr(ctx, "One more click reserves it", "Bir tık daha ve rezerve edildi"), async () => {
       await rec.wait(300);
       await rec.click(sheet.getByTestId("book-submit"));
       await sheet.waitFor({ state: "hidden", timeout: 20_000 });
       await page.locator(`button[data-slot-key="${slotKey(this.one)}"][data-tone="booked-mine"]`).waitFor({ timeout: 20_000 });
       await rec.wait(900);
-    }, { clip: "reserve-slot", poster: true });
+    }, { clip: "reserve-slot", zoom: false, poster: true });
     await rec.step(tr(ctx, "Drag across periods to reserve a span", "Bir aralık için saatlerin üzerinden sürükleyin"), async () => {
       await rec.drag(cell(this.span[0]), cell(this.span[2]), { after: 400 });
       await sheet.getByTestId("book-periods").waitFor({ timeout: 20_000 });

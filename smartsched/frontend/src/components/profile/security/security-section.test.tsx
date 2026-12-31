@@ -3,6 +3,7 @@
 // (AU-15: no network shown, "Oturumu kapat", "Diğer cihazlardan çıkış yap") and the recovery-code file.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { forgetReauth, rememberedPassword } from "./reauth-dialog";
@@ -14,6 +15,8 @@ import { groupKey } from "./totp-setup";
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toasts }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn() }) }));
+const registered = vi.hoisted(() => ({ credential: { id: "x" }, aaguid: null }));
+vi.mock("@/components/auth/passkey", async (orig) => ({ ...(await orig<object>()), createPasskey: async () => registered }));
 vi.mock("qrcode", () => ({ default: { toDataURL: async () => "data:image/png;base64,AAAA" } }));
 
 const realMatchMedia = window.matchMedia;
@@ -45,7 +48,7 @@ const SESSIONS = [
   { id: 2, created_at: "2026-10-17T08:00:00", last_seen_at: "2026-10-17T09:00:00", expires_at: "2026-10-18T08:00:00", device: "Safari, iPhone", network: "212.156.4.0/24", current: false },
   { id: 1, created_at: "2026-10-18T08:00:00", last_seen_at: "2026-10-18T09:00:00", expires_at: "2026-10-19T08:00:00", device: "Chrome, macOS", network: "88.1.2.0/24", current: true },
 ];
-const START = { secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", otpauth_uri: "otpauth://totp/SmartSched:fatih?secret=JBSWY3DPEHPK3PXP", issuer: "Örnek Üniversitesi", account: "fatih", digits: 6, period: 30, algorithm: "SHA1", expires_in: 900 };
+const START = { secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", otpauth_uri: "otpauth://totp/SmartSched:behcet?secret=JBSWY3DPEHPK3PXP", issuer: "Örnek Üniversitesi", account: "behcet", digits: 6, period: 30, algorithm: "SHA1", expires_in: 900 };
 const CODES = Array.from({ length: 10 }, (_, i) => `AAAA-BBBB-CCCC-00${String(i).padStart(2, "0")}`);
 
 type Route = (body: unknown) => Response | Promise<Response>;
@@ -273,7 +276,204 @@ describe("helpers", () => {
     expect(groupKey("ABCDEFGHIJKL")).toBe("ABCD EFGH IJKL");
     expect(codesFileName("Örnek Üniversitesi", "tr")).toBe("smartsched-kurtarma-kodlari-ornek-universitesi.txt");
     expect(codesFileName(null, "en")).toBe("smartsched-recovery-codes-smartsched.txt");
-    const txt = codesFileText(CODES.slice(0, 2), { header: "SmartSched kurtarma kodları", org: "Örnek", accountLabel: "Hesap", account: "fatih", dateLabel: "Tarih", date: "18 Ekim 2026", note: "Her kod bir kez kullanılır." });
-    expect(txt.split("\n")).toEqual(["SmartSched kurtarma kodları — Örnek", "Hesap: fatih", "Tarih: 18 Ekim 2026", "", ` 1. ${CODES[0]}`, ` 2. ${CODES[1]}`, "", "Her kod bir kez kullanılır.", ""]);
+    const txt = codesFileText(CODES.slice(0, 2), { header: "SmartSched kurtarma kodları", org: "Örnek", accountLabel: "Hesap", account: "behcet", dateLabel: "Tarih", date: "18 Ekim 2026", note: "Her kod bir kez kullanılır." });
+    expect(txt.split("\n")).toEqual(["SmartSched kurtarma kodları — Örnek", "Hesap: behcet", "Tarih: 18 Ekim 2026", "", ` 1. ${CODES[0]}`, ` 2. ${CODES[1]}`, "", "Her kod bir kez kullanılır.", ""]);
+  });
+});
+
+describe("#299: the first passkey", () => {
+  const PK = { id: 5, name: "Chrome · Linux", created_at: "2026-10-17T08:00:00", last_used_at: null, transports: [], backed_up: true, aaguid: null };
+  const add = async (codes: string[] | undefined) => {
+    let made = false;
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, passkeys: made ? [PK] : [] });
+    routes["POST /api/v1/auth/passkeys/register/options"] = () => res(200, { challenge_token: "c", options: {} });
+    routes["POST /api/v1/auth/passkeys/register/verify"] = () => {
+      made = true;
+      return res(200, { passkey: PK, recovery_codes: codes });
+    };
+    wrap();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("passkey-add"));
+    return user;
+  };
+
+  it("the recovery codes have the focus while they are open; the new row asks for its name afterwards", async () => {
+    const user = await add(CODES);
+    const dialog = await screen.findByTestId("passkey-codes-dialog");
+    await screen.findByTestId("passkey-row");
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    // longer than every pending focus timer
+    await new Promise((r) => setTimeout(r, 700));
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    expect(screen.queryByTestId("passkey-rename-input")).toBeNull();
+    await user.click(within(dialog).getByTestId("codes-saved"));
+    await user.click(within(dialog).getByTestId("codes-finish"));
+    await waitFor(() => expect(screen.queryByTestId("passkey-codes-dialog")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("passkey-rename-input")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("a further passkey, without codes, asks for its name at once", async () => {
+    await add(undefined);
+    await waitFor(() => expect(screen.getByTestId("passkey-rename-input")).toHaveFocus());
+  });
+});
+
+describe("#304: the focus after something has ended", () => {
+  const S = (id: number, day: number) => ({ ...SESSIONS[0]!, id, last_seen_at: `2026-10-${day}T09:00:00` });
+  const open = async (others: object[]) => {
+    let left: object[] = [SESSIONS[1]!, ...others];
+    routes["GET /api/v1/auth/sessions"] = () => res(200, left);
+    for (const id of [21, 22]) {
+      routes[`DELETE /api/v1/auth/sessions/${id}`] = () => {
+        left = left.filter((x) => (x as { id: number }).id !== id);
+        return res(204);
+      };
+    }
+    routes["POST /api/v1/auth/sessions/revoke-others"] = () => {
+      left = [SESSIONS[1]!];
+      return res(200, { revoked: others.length });
+    };
+    wrap();
+    await screen.findAllByTestId("session-end");
+    return userEvent.setup();
+  };
+
+  it("ending one session: the next one's button, after the last one the list", async () => {
+    const user = await open([S(21, 17), S(22, 16)]);
+    await user.click(screen.getAllByTestId("session-end")[0]!);
+    await waitFor(() => expect(screen.getAllByTestId("session-end")).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("session-end")).toHaveFocus(), { timeout: 3000 });
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByTestId("session-end")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("session-list")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("ending all others: the list, never <body>", async () => {
+    const user = await open([S(21, 17)]);
+    await user.click(screen.getByTestId("sessions-end-others"));
+    await user.click(await screen.findByTestId("sessions-end-others-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("sessions-end-others")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("session-list")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("turning two-step verification off: the button that turns it on", async () => {
+    let on = true;
+    routes["GET /api/v1/auth/mfa"] = () => res(200, on ? { ...STATUS, totp: { enabled: true, enabled_at: "2026-10-01T09:00:00" }, recovery_codes: { remaining: 8, total: 10 } } : STATUS);
+    routes["POST /api/v1/auth/mfa/disable"] = () => {
+      on = false;
+      return res(200, { disabled: true, passkeys_remaining: 0 });
+    };
+    wrap();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("mfa-manage"));
+    await user.click(await screen.findByTestId("mfa-turn-off"));
+    const box = await screen.findByTestId("mfa-off-code");
+    await user.type(box.matches("input") ? box : box.querySelector("input")!, "123456");
+    await user.click(screen.getByTestId("mfa-off-confirm"));
+    await waitFor(() => expect(screen.getByTestId("mfa-turn-on")).toHaveFocus(), { timeout: 3000 });
+  });
+});
+
+describe("removing a passkey (#230, #231)", () => {
+  const PK = (id: number, name: string) => ({ id, name, created_at: "2026-10-17T08:00:00", last_used_at: null, transports: [], backed_up: true, aaguid: null });
+  const open = async (passkeys: object[], over: object = {}) => {
+    let left = passkeys;
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, ...over, passkeys: left });
+    routes["POST /api/v1/auth/passkeys/1/remove"] = () => {
+      left = left.filter((x) => (x as { id: number }).id !== 1);
+      return res(204);
+    };
+    wrap();
+    const user = userEvent.setup();
+    await user.click((await screen.findAllByTestId("passkey-menu"))[0]!);
+    await user.click(await screen.findByTestId("passkey-remove"));
+    return { user, dialog: await screen.findByTestId("passkey-remove-dialog") };
+  };
+
+  it("the focus goes to the next passkey", async () => {
+    const { user } = await open([PK(1, "Chrome · Linux"), PK(2, "Telefon")]);
+    await user.click(screen.getByTestId("passkey-remove-confirm"));
+    await waitFor(() => expect(screen.getAllByTestId("passkey-row")).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("passkey-menu")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("optional policy: the last one says that only the password is asked; then the focus is on the add button", async () => {
+    const { user, dialog } = await open([PK(1, "Chrome · Linux")]);
+    expect(dialog).toHaveTextContent("Kaldırırsanız girişte yalnızca parolanız sorulur.");
+    expect(dialog).not.toHaveTextContent("yeniden kurmanız");
+    await user.click(screen.getByTestId("passkey-remove-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("passkey-row")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("passkey-add")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("required for this role: says to add another method first and offers no removal the server would refuse", async () => {
+    const { dialog } = await open([PK(1, "Chrome · Linux")], { required: true });
+    expect(dialog).toHaveTextContent("Kurumunuz bu hesap için ikinci adımı zorunlu tutuyor.");
+    expect(screen.queryByTestId("passkey-remove-confirm")).toBeNull();
+  });
+
+  it("with an authenticator app beside it nothing is said about the last method", async () => {
+    const { dialog } = await open([PK(1, "Chrome · Linux")], { required: true, totp: { enabled: true, enabled_at: "2026-10-17T08:00:00" } });
+    expect(dialog).not.toHaveTextContent("son ikinci adım");
+    expect(screen.getByTestId("passkey-remove-confirm")).toBeInTheDocument();
+  });
+});
+
+describe("FL-R20-ACA-003: passkeys that can no longer be added", () => {
+  const PK = { id: 1, name: "Chrome · Linux", created_at: "2026-10-17T08:00:00", last_used_at: null, transports: [], backed_up: true, aaguid: null };
+  const OFF = { ...STATUS.policy, passkeys_enabled: false };
+  const gone = [
+    ["no panel address", { passkeys_available: false }, "genel adresi"],
+    ["switched off by policy", { passkeys_available: false, policy: OFF }, "Kurumunuz geçiş anahtarlarını kapattı."],
+    ["two-step sign-in off", { available: false, reason: "mfa_off", passkeys_available: false, policy: { ...STATUS.policy, mfa_policy: "off" } }, "Kurumunuz geçiş anahtarlarını kapattı."],
+  ] as const;
+
+  it.each(gone)("%s: the enrolled one is listed and can be removed, none can be added", async (_name, over, why) => {
+    let left: object[] = [PK];
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, ...over, passkeys: left });
+    routes["POST /api/v1/auth/passkeys/1/remove"] = () => {
+      left = [];
+      return res(204);
+    };
+    wrap();
+    const user = userEvent.setup();
+    expect(await screen.findByTestId("passkey-name")).toHaveTextContent("Chrome · Linux");
+    expect(screen.getByTestId("security-passkeys")).toHaveTextContent(why);
+    expect(screen.queryByTestId("passkey-add")).toBeNull();
+    await user.click(screen.getByTestId("passkey-menu"));
+    await user.click(await screen.findByTestId("passkey-remove"));
+    await user.click(await screen.findByTestId("passkey-remove-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("passkey-row")).toBeNull());
+    expect(calls.some((c) => c.key === "POST /api/v1/auth/passkeys/1/remove")).toBe(true);
+  });
+
+  it("after the last one the focus is on the row's heading, not on the page body", async () => {
+    let left: object[] = [PK];
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, passkeys_available: false, passkeys: left });
+    routes["POST /api/v1/auth/passkeys/1/remove"] = () => ((left = []), res(204));
+    wrap();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("passkey-menu"));
+    await user.click(await screen.findByTestId("passkey-remove"));
+    await user.click(await screen.findByTestId("passkey-remove-confirm"));
+    await waitFor(() => expect(within(screen.getByTestId("security-passkeys")).getByRole("heading")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("switched off for a required role: it is no second step any more, so the last one can go", async () => {
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, passkeys_available: false, policy: OFF, required: true, passkeys: [PK] });
+    wrap();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("passkey-menu"));
+    await user.click(await screen.findByTestId("passkey-remove"));
+    const dialog = await screen.findByTestId("passkey-remove-dialog");
+    expect(dialog).not.toHaveTextContent("son ikinci adım");
+    expect(screen.getByTestId("passkey-remove-confirm")).toBeInTheDocument();
+  });
+
+  it("nobody's passkey, two-step sign-in off: no row, as before", async () => {
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, ...gone[2][1] });
+    wrap();
+    await screen.findByTestId("security-mfa");
+    expect(screen.queryByTestId("security-passkeys")).toBeNull();
   });
 });

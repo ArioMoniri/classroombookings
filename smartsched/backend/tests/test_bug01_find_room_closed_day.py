@@ -91,7 +91,7 @@ async def test_booking_on_a_closed_day_says_the_day_is_closed(env):  # noqa: F81
     d = r.json()["detail"]
     assert d["code"] == "closed_day"
     assert d["message_tr"] == "22.02.2026 Pazar rezervasyona kapalı bir gün"
-    assert d["message_en"] == "22.02.2026 is a Sunday, closed for bookings"
+    assert d["message_en"] == "22/02/2026 is a Sunday, closed for bookings"
     # a holiday is refused as a holiday (Turkish text too), never as "taken"
     hol = await env.client.post(
         "/api/v1/holidays",

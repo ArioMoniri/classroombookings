@@ -50,7 +50,7 @@ async function token(identifier: string, password: string): Promise<string> {
 }
 async function newRoom(tag: string): Promise<{ id: number; name: string }> {
   const no = 100 + ((Date.now() + tag.length * 7) % 900);
-  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { code: `LB2 ${tag}${no}`, display_name: `LB2 ${tag}${no}`, capacity: 60 });
+  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { create_building: true, code: `LB2 ${tag}${no}`, display_name: `LB2 ${tag}${no}`, capacity: 60 });
   await api("PUT", `/room-admin/rooms/${room.id}`, { room_group_id: ctx.groupId, is_bookable: true });
   return { id: room.id, name: room.display_name };
 }
@@ -139,7 +139,7 @@ test("T-R2-13 + T-R2-17 a two-period submission is one Yaklaşan row; the multi 
   const dash = await api<{ totals: { active: number; session: number; all: number } }>("GET", "/bookings/dashboard", undefined, ctx.teacher);
   // CH-11 replaced the "mine-totals" sentence with tiles: Etkin = totals.active, Bu dönem = totals.session
   await expect(page.getByTestId("my-stat-active").locator("dd")).toHaveText(String(dash.totals.active));
-  await expect(page.getByTestId("my-stat-term").locator("dd")).toHaveText(String(dash.totals.session));
+  await expect(page.getByTestId("my-stat-term").locator("dd").first()).toHaveText(String(dash.totals.session));
   // T-R2-17 (c) + (d)
   await api("PUT", "/org/settings", { approval_mode: "all" });
   const sel2 = await api<{ id: number; slots: { mbs_id: number }[] }>("POST", "/bookings/multi", { slots: [2, 3].map((i) => ({ date: D, period_id: periods[i]!.id, room_id: room.id })), term_id: grid.term.id }, ctx.teacher);
@@ -159,7 +159,7 @@ test("T-R2-13 + T-R2-17 a two-period submission is one Yaklaşan row; the multi 
 
 test("T-R2-12 /approvals: j/k move between rows, Enter focuses the drawer title, a approves", async ({ page }) => {
   await api("PUT", "/org/settings", { approval_mode: "all" });
-  const room = await newRoom("A");
+  const room = await newRoom("P"); // not A-D: the API reads "LB2 A512" as the real room A512, 409 when the seed has it
   const D = ctx.days[2]!;
   const { grid, periods } = await dayGrid(D);
   const r1 = await api<{ id: number }>("POST", "/bookings", { room_id: room.id, date: D, period_id: periods[0]!.id, term_id: grid.term.id }, ctx.teacher);

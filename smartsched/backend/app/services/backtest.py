@@ -147,7 +147,7 @@ def b1_weekly_volume(bahar_grid: Any) -> Result:
     cv = float(np.std(list(series.values())) / np.mean(list(series.values())) * 100.0)
     return Result(
         "B1",
-        "Haftalık ders oda-periyodu: 1-8 → 9-15 / weekly course room-periods: weeks 1-8 → 9-15",
+        "Haftalık derslik-periyodu: 1-8 → 9-15 / weekly course room-periods: weeks 1-8 → 9-15",
         {
             "weeks": list(series),
             "mean_train": round(float(np.mean(train)), 1),
@@ -489,7 +489,7 @@ async def b4_learning_holdout(session: Any, train_code: str = "2026-BAHAR", test
     test = terms[test_code]
     await session.execute(delete(LearnedObservation).where(LearnedObservation.term_id == test.id))
     await session.flush()
-    learning._forget()
+    await learning.forget_fresh(session)
     await learning.recompute_priors(session, test.id)
     rooms = {r.id: r for r in (await session.execute(select(Room))).scalars()}
     truth: dict[tuple[str, str], set[str]] = defaultdict(set)

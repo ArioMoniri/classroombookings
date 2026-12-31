@@ -195,3 +195,29 @@ describe("CalendarExportManage", () => {
     expect(api.calls.find((c) => c.path === "/calendar/connectors/google/connect")?.body).toEqual({ return_path: "/profile", scopes: ["my_bookings"] });
   });
 });
+
+describe("#213: the link that serves every booking calendar (made on Rezervasyonlarım) has no scope", () => {
+  const every = { id: 9, scope_kind: null, scope_label: "Rezervasyon, derslik ve bölüm takvimleri", scope_label_en: "Booking, room and department calendars", channel: "link", last_used_at: null } as unknown as { id: number };
+  it("is listed last under its name, next to the others, and can be renewed", async () => {
+    const user = userEvent.setup();
+    api.subs = { ...api.subs, links: [every, ...api.subs.links] };
+    renderList();
+    const row = await screen.findByTestId("cal-row-9");
+    expect(within(row).getByText("Rezervasyon, derslik ve bölüm takvimleri")).toBeInTheDocument();
+    const rows = within(screen.getByTestId("cal-manage-rows")).getAllByRole("listitem").filter((x) => x.dataset.rowId);
+    expect(rows.at(-1)).toBe(row);
+    expect(rows).toHaveLength(4);
+    await user.click(screen.getByTestId("cal-rotate-9"));
+    await user.click(await screen.findByTestId("cal-rotate-confirm"));
+    await waitFor(() => expect(api.calls.some((c) => c.path === "/calendar/subscriptions/9/rotate" && c.method === "POST")).toBe(true));
+  });
+  it("Kaldır removes it", async () => {
+    const user = userEvent.setup();
+    api.subs = { push: [], links: [every] };
+    renderList();
+    await user.click(await screen.findByTestId("cal-remove-9"));
+    expect(await screen.findByTestId("cal-remove-dialog")).toHaveTextContent("Rezervasyon, derslik ve bölüm takvimleri");
+    await user.click(screen.getByTestId("cal-remove-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("cal-row-9")).toBeNull());
+  });
+});

@@ -6,11 +6,13 @@
  * lasts, and the KVKK erasure of one person (immediate, no undo). planning.admin only; everyone else sees the
  * standard no-access note. A standalone component: mounted at /moderation/learning and in Settings.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { SettleStack } from "@/components/common/settle-stack";
+import { busyProps } from "@/components/ui/busy-label";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -19,16 +21,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { catalogApi, type Instructor } from "@/lib/api/catalog-admin";
 import { HttpError } from "@/lib/api/client";
 import { useTerms } from "@/lib/api/hooks";
-import { useMemoryActions, useMemorySummary, useResets, type ResetRow, type ResetScope } from "@/lib/api/learning";
+import { learningApi, useMemorySummary, useResets, type ResetRow, type ResetScope } from "@/lib/api/learning";
 import { useI18n } from "@/lib/i18n/provider";
 import { tween, useReduce } from "@/lib/motion";
 import { usePermissions } from "@/lib/permissions";
 import { useActiveTerm } from "@/components/shell/term-switcher";
 import { IntakeMemoryPanel } from "@/components/onboarding/intake-memory";
 import { resetStatus } from "./learning-model";
-import { ResetDialog } from "./reset-dialog";
+import { ResetDialog, resetToastId } from "./reset-dialog";
 import { LearningHabits } from "./learning-habits";
 import { LearningVersions } from "./learning-versions";
+import { serverDate } from "@/lib/server-time";
 
 function PersonPicker({ value, onChange, id }: { value: Instructor | null; onChange: (i: Instructor | null) => void; id: string }) {
   const { t } = useI18n();
@@ -58,10 +61,29 @@ function PersonPicker({ value, onChange, id }: { value: Instructor | null; onCha
   );
 }
 
-function ResetRowView({ r, terms }: { r: ResetRow; terms: Map<number, string> }) {
+function ResetRowView({ r, terms, onUndone }: { r: ResetRow; terms: Map<number, string>; /** the server undid this reset */ onUndone: (id: number) => void }) {
   const { t, locale } = useI18n();
-  const { undo } = useMemoryActions();
+  const qc = useQueryClient();
   const status = resetStatus(r);
+  // #144: said as soon as the server has undone it (the refetch of every learning read can take a while)
+  const undo = useMutation({
+    mutationFn: () => learningApi.undoReset(r.id),
+    onSuccess: () => {
+      onUndone(r.id);
+      toast.success(t("learning.reset.undone"));
+      return qc.invalidateQueries({ queryKey: ["learning"] });
+    },
+    onError: (e) => toast.error(e instanceof HttpError ? e.message : String(e)),
+  });
+  // #144: "Geri al" leaves the row with the refetch that shows it undone, and the focus with it: the row takes it in the
+  // same commit, unless the user has moved on meanwhile
+  const row = useRef<HTMLLIElement>(null);
+  const undoing = useRef(false);
+  useLayoutEffect(() => {
+    if (status === "undoable" || !undoing.current) return;
+    undoing.current = false;
+    if (!document.activeElement || document.activeElement === document.body) row.current?.focus();
+  }, [status]);
   const subject =
     r.scope === "all"
       ? t("learning.scope.all")
@@ -75,8 +97,8 @@ function ResetRowView({ r, terms }: { r: ResetRow; terms: Map<number, string> })
           : // a person: title + initials from the server (T-R1-41), never the bare instructor id
             (r.subject_label ?? t("learning.memory.removedPerson"));
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline py-2 type-footnote" data-testid="reset-row" data-status={status}>
-      <span className="tabular-nums text-label-2">{new Date(r.created_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
+    <li ref={row} tabIndex={-1} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline py-2 type-footnote outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus)" data-testid="reset-row" data-status={status}>
+      <span className="tabular-nums text-label-2">{serverDate(r.created_at).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
       <span className="font-semibold">{r.kind === "ERASURE" ? t("learning.memory.erasure") : t(`learning.scope.${r.scope}`)}</span>
       <span>{subject}</span>
       {r.reason ? <span className="text-label-2">“{r.reason}”</span> : null}
@@ -85,14 +107,12 @@ function ResetRowView({ r, terms }: { r: ResetRow; terms: Map<number, string> })
         <Button
           size="xs"
           variant="outline"
-          disabled={undo.isPending}
+          {...busyProps(undo.isPending)}
           data-testid="reset-undo"
-          onClick={() =>
-            void undo
-              .mutateAsync(r.id)
-              .then(() => toast.success(t("learning.reset.undone")))
-              .catch((e: unknown) => toast.error(e instanceof HttpError ? e.message : String(e)))
-          }
+          onClick={() => {
+            undoing.current = true;
+            undo.mutate();
+          }}
         >
           {t("common.undo")}
         </Button>
@@ -115,21 +135,23 @@ export function LearningMemoryPanel({ heading = "h2" }: { heading?: "h1" | "h2" 
   const [erasePerson, setErasePerson] = useState<Instructor | null>(null);
   const [term, setTerm] = useState<string>("");
   const [dialog, setDialog] = useState<{ scope: ResetScope | "erase"; subject?: { id: number; label: string } } | null>(null);
+  // #144: undoing a reset in its row takes the spent "Sıfırlandı · Geri al" toast away
+  const dropToast = (id: number) => void toast.dismiss(resetToastId(id));
   const termNames = new Map((terms.data ?? []).map((x) => [x.id, x.code]));
 
-  if (loading) return <Skeleton className="h-64 w-full" />;
+  if (loading) return <Skeleton data-settling className="h-64 w-full" />;
   if (!admin) return <EmptyState title={t("learning.memory.forbiddenTitle")} description={t("learning.memory.forbidden")} />;
 
   const s = summary.data;
   const sugg = s?.suggestions ?? {};
   return (
-    <div className="flex max-w-3xl flex-col gap-6" data-testid="learning-memory">
+    <SettleStack className="flex max-w-3xl flex-col gap-6" data-testid="learning-memory">
       <header className="flex flex-col gap-1">
         {heading === "h1" ? <h1 className="type-title-2">{t("learning.memory.title")}</h1> : <h2 className="type-title-2">{t("learning.memory.title")}</h2>}
         <p className="type-callout text-label-2">{t("learning.memory.intro")}</p>
       </header>
 
-      <section aria-labelledby="mem-summary" className="flex flex-col gap-2">
+      <section aria-labelledby="mem-summary" data-settling={summary.isLoading || terms.isLoading || undefined} className="flex flex-col gap-2">
         <h3 id="mem-summary" className="type-headline">{t("learning.memory.summary")}</h3>
         {summary.isError ? (
           <p role="alert" className="type-footnote text-label-2">{t("learning.list.error")}</p>
@@ -183,11 +205,11 @@ export function LearningMemoryPanel({ heading = "h2" }: { heading?: "h1" | "h2" 
         {resets.isError ? (
           <p role="alert" className="type-footnote text-label-2">{t("learning.list.error")}</p>
         ) : !resets.data ? (
-          <Skeleton className="h-12 w-full" />
+          <Skeleton data-settling className="h-12 w-full" />
         ) : resets.data.length === 0 ? (
           <p className="type-footnote text-label-2">{t("learning.memory.noResets")}</p>
         ) : (
-          <ul data-testid="reset-list">{resets.data.map((r) => <ResetRowView key={r.id} r={r} terms={termNames} />)}</ul>
+          <ul data-testid="reset-list">{resets.data.map((r) => <ResetRowView key={r.id} r={r} terms={termNames} onUndone={dropToast} />)}</ul>
         )}
       </section>
 
@@ -201,6 +223,6 @@ export function LearningMemoryPanel({ heading = "h2" }: { heading?: "h1" | "h2" 
       </section>
 
       {dialog ? <ResetDialog open onOpenChange={(o) => !o && setDialog(null)} scope={dialog.scope} subject={dialog.subject} /> : null}
-    </div>
+    </SettleStack>
   );
 }

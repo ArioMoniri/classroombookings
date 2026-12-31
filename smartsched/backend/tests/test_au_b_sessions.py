@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import sqlite3
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -17,6 +19,8 @@ from app.models import User
 from app.models.mfa import UserSession
 from app.services import mfa, sessions
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.api_fixtures import client, login  # noqa: F401
 from tests.au_b_support import API, PASSWORD, audit_rows, bearer, make_user, password_step, set_policy
@@ -261,3 +265,30 @@ async def test_admin_switches_require_idp_mfa_per_provider(setup) -> None:  # ty
 async def test_password_kept_working_through_all_of_this(setup) -> None:  # type: ignore[no-untyped-def]
     c, _admin, _uid, _headers = setup
     assert (await password_step(c, EMAIL, PASSWORD))["access_token"]
+
+
+async def test_a_locked_database_does_not_turn_a_read_into_an_error(setup, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The first request of a token writes its session row; SQLite refused that write at once while another request
+    stored the calendar, and a plain GET answered 500 (seeded e2e stack, 2026-12-30)."""
+    c, _admin, _uid, headers = setup
+    fresh = await _sign_in(c)
+    refused: list[str] = []
+    real = AsyncSession.commit
+
+    async def commit(self):  # type: ignore[no-untyped-def]
+        writes = [o for o in (*self.new, *self.dirty) if isinstance(o, UserSession)]
+        if writes and len(refused) < 1:
+            refused.append("new" if self.new else "seen")
+            raise OperationalError("INSERT", {}, sqlite3.OperationalError("database is locked"))
+        await real(self)
+
+    monkeypatch.setattr(AsyncSession, "commit", commit)
+    assert (await c.get(f"{API}/auth/me", headers=fresh)).status_code == 200
+    assert refused == ["new"]
+    rows = (await c.get(f"{API}/auth/sessions", headers=headers)).json()
+    assert len(rows) == 2  # recorded on the second try, so it can be listed and revoked
+    refused.clear()
+    monkeypatch.setattr(sessions, "SEEN_EVERY", timedelta(0))
+    sessions.forget()
+    assert (await c.get(f"{API}/auth/me", headers=fresh)).status_code == 200
+    assert refused == ["seen"]

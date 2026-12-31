@@ -21,6 +21,7 @@ import { useCalendarIndex } from "@/lib/api/calendar";
 import { api } from "@/lib/api/endpoints";
 import { useMe } from "@/lib/api/hooks";
 import { usePermissions } from "@/lib/permissions";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { springs, tween, useReduce } from "@/lib/motion";
 import { dayName, usePeriodGridVersion } from "@/lib/time";
@@ -31,30 +32,38 @@ import { CalendarSidebar } from "./calendar-sidebar";
 import { CapsuleToolbar } from "./capsule-toolbar";
 import { DayTimeline } from "./day-timeline";
 import { MonthHeat, TermHeat } from "./heat-lenses";
+import { EventMenu, eventIn, useEventMenu } from "./event-menu";
 import { MobileCalendar } from "./mobile-calendar";
 import { TimetableNoAccess } from "./no-access";
-import { MoveDialog, MovePopover, type PendingMove, type ScopeValue } from "./move-dialog";
+import { MoveDialog, MovePopover, movedRow, moveTargetText, type PendingMove, type ScopeValue } from "./move-dialog";
 import { BrokenRulesBanner } from "@/components/runs/broken-banner";
+import { ConflictBanner } from "@/components/conflicts/conflict-banner";
 import { QuickCreate, type CreateRequest } from "./quick-create";
 import { ShortcutsSheet } from "./shortcuts-sheet";
 import { ForceReasonHost } from "./force-reason";
 import { TimeGrid, type CreateIntent, type GridColumn, type MoveIntent, type TimeGridHandle } from "./time-grid";
-import { checkMove, spanText } from "./model/check";
+import { EXAM_TIME, checkMove, spanText } from "./model/check";
+import { reasonText } from "./model/conflict-reason";
 import { compareRuns } from "./model/compare";
 import { dateOf, minutesNow, rangeTitle, todayIso, weekDayOf, weekTypeKey } from "./model/dates";
-import { EMPTY_FILTERS, activeFilterCount, eventFilter, eventPasses, queryMatchesRoom, roomPasses, type CalendarFilters } from "./model/filters";
+import { EMPTY_FILTERS, activeFilterCount, eventFilter, eventPasses, queryMatchesRoom, roomPasses, searchTarget, type CalendarFilters } from "./model/filters";
 import { BAND_H, MINUTE_PX_STEPS, ROOM_COL, ROOM_HEADER_H, STRIP_SLOT_STEPS, clampZoom, periodAtMinute, rowHeightFor, type Density } from "./model/geometry";
 import { computeHeat, weeklyMean, type HeatMetric } from "./model/heat";
-import { blocksOf, bookingsOf, eventsOf, roomCap, roomSeats, termLongBlocks, type CalEvent, type CalendarModel } from "./model/index-model";
+import { blocksOf, bookingsOf, closedDay, eventsOf, meetingMask, isConflictReason, roomCap, roomSeats, seated, subjectWeek, termLongBlocks, type CalEvent, type CalendarModel, roomsFor, seatsFor } from "./model/index-model";
 import { useUndoStore } from "./model/undo-store";
-import { useActiveTerm } from "@/components/shell/term-switcher";
+import { useActiveTerm, useFollowRunTerm } from "@/components/shell/term-switcher";
+import { singleKeysBlocked } from "@/lib/single-keys";
 import { useUiStore } from "@/stores/ui";
 import { useRememberedWeek, useWorkspaceUser } from "@/components/shell/workspace";
 import { NativeSelect } from "@/components/ui/native-select";
+import { holidayLine, holidayName } from "@/lib/holiday";
+import { HolidayNote } from "./holiday-note";
 import { DEFAULT_ROOM_SORT, ROOM_SORTS, isRoomSort, readRoomSort, sortRooms, writeRoomSort, type RoomSort } from "./model/room-sort";
 import { buildIcs, icsNow } from "./model/ics";
-import { densityFromPersonal, lensDirection, lensForKey, parseViewState, serializeViewState, weekInRun, type Lens, type Subject, type ViewState } from "./model/view-state";
+import { densityFromPersonal, lensDirection, lensForKey, openingWeek, parseViewState, serializeViewState, weeksCovered, type Lens, type Subject, type ViewState } from "./model/view-state";
+import { weekRanges } from "./model/run-label";
 import { useCalendarActions } from "./use-calendar-actions";
+import { downloadExport } from "./export-download";
 import { useCalendarData } from "./use-calendar-data";
 import { StaleVeil, useDeferredView } from "./stale-veil";
 import { WeekScrubber } from "./week-scrubber";
@@ -76,14 +85,15 @@ function useMedia(query: string): boolean {
   return m;
 }
 
-/** Fill the viewport below the element's top edge (the shell owns the page chrome). */
-function useFillHeight(ref: React.RefObject<HTMLElement | null>, enabled: boolean): number | undefined {
-  const [h, setH] = useState<number | undefined>(undefined);
+/** Fill the viewport between the element's top edge and the shell's tab bar (--shell-bottom-h: bar + safe area, 0 from
+ * lg up), so the week scrubber, the filters and the inspector at the bottom are never under it (R20 ADM-002). */
+function useFillHeight(ref: React.RefObject<HTMLElement | null>, enabled: boolean): string | undefined {
+  const [h, setH] = useState<string | undefined>(undefined);
   useLayoutEffect(() => {
     if (!enabled) return;
     const el = ref.current;
     if (!el) return;
-    const measure = () => setH(Math.max(420, window.innerHeight - el.getBoundingClientRect().top - 12));
+    const measure = () => setH(`max(420px, calc(${Math.round(window.innerHeight - el.getBoundingClientRect().top - 12)}px - var(--shell-bottom-h)))`);
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
@@ -149,11 +159,14 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   // switching the term in the shell drops a run of the previous term (and its week / selection)
   const shellTermId = useActiveTerm().term?.id ?? null;
   const [seenTerm, setSeenTerm] = useState(shellTermId);
+  const data = useCalendarData(fixedRun ?? vs.run);
+  const followsLink = !embedded && !fixedRun && vs.run !== null && data.run?.id === vs.run;
+  useFollowRunTerm(followsLink ? vs.run : null, data.run?.term_id);
   if (shellTermId !== seenTerm) {
     setSeenTerm(shellTermId);
-    if (seenTerm !== null && !embedded && !fixedRun) setVs((s) => ({ ...s, run: null, week: null, day: 0, sel: null, compare: null }));
+    // unless the shell just followed the linked run (M-31)
+    if (seenTerm !== null && !embedded && !fixedRun && !(followsLink && data.run?.term_id === shellTermId)) setVs((s) => ({ ...s, run: null, week: null, day: 0, sel: null, compare: null }));
   }
-  const data = useCalendarData(fixedRun ?? vs.run);
   const model = data.model;
   const runId = data.runId;
   const setUndoRun = useUndoStore((s) => s.setRun);
@@ -204,15 +217,34 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
 
   // ------------------------------------------------------------------ week / day defaults (usability M1)
   const allWeeks = useMemo(() => model?.weeks ?? [], [model]);
-  const runWeeks = model?.index.run.horizon === "WEEK" ? model.index.run.weeks : [];
+  const runWeeks = useMemo(() => (model ? weeksCovered(model) : []), [model]);
   const todayPos = model ? weekDayOf(model.index.weeks, now.iso) : null;
   // live = what the user asked for (toolbar, title, URL, the next step); week / day = what the grid renders,
   // deferred so the lens re-render never blocks the click frame (motion audit T3); the old grid is veiled
   // while they differ (T2)
   // per user: the week last looked at in this run (localStorage; the model exists only after hydration)
   const [rememberedWeek, rememberWeek] = useRememberedWeek(runId);
-  const liveWeek = vs.week ?? (model && rememberedWeek !== undefined && allWeeks.includes(rememberedWeek) ? rememberedWeek : weekInRun(runWeeks, allWeeks, todayPos?.week ?? null));
+  const liveWeek = openingWeek({ requested: vs.week, remembered: rememberedWeek, runWeeks, allWeeks, today: todayPos?.week ?? null });
   const liveDay = vs.day || (todayPos && todayPos.week === liveWeek ? todayPos.day : 1);
+  // FLT R4 #101: the Excel export is a fetch + blob download with a busy state and the backend's own refusal text,
+  // never a new tab; one export at a time
+  const [exporting, setExporting] = useState<"week" | "term" | null>(null);
+  const exportRun = useCallback(
+    async (scope: "week" | "term") => {
+      if (runId === null || exporting) return;
+      setExporting(scope);
+      try {
+        await downloadExport(api.runs.exportUrl(runId, "xlsx", scope === "week" ? [liveWeek] : undefined), {
+          locale,
+          busyLabel: t("common.loading"),
+          fallbackName: `smartsched-run${runId}${scope === "week" ? `-hafta${liveWeek}` : ""}.xlsx`,
+        });
+      } finally {
+        setExporting(null);
+      }
+    },
+    [runId, exporting, liveWeek, locale, t],
+  );
   const { week, day, stale } = useDeferredView(liveWeek, liveDay);
   const mask = week >= 1 && week <= 31 ? 1 << (week - 1) : 0;
   const urlState = useMemo(() => ({ ...vs, week: model ? liveWeek : vs.week, day: liveDay }), [vs, model, liveWeek, liveDay]);
@@ -225,7 +257,6 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
     const url = `${window.location.pathname}?${p.toString()}`;
     if (url !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", url);
   }, [urlState, embedded, personalDensity]);
-  const weekInfo = model?.index.weeks.find((w) => w.index === week);
   const liveWeekInfo = model?.index.weeks.find((w) => w.index === liveWeek);
   const dates = useMemo(() => [1, 2, 3, 4, 5, 6, 7].map((d) => (model ? dateOf(model.index.weeks, week, d) : null)), [model, week]);
   const liveDates = useMemo(() => [1, 2, 3, 4, 5, 6, 7].map((d) => (model ? dateOf(model.index.weeks, liveWeek, d) : null)), [model, liveWeek]);
@@ -328,10 +359,10 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   // ------------------------------------------------------------------ move / resize / create flows
   const commit = useCallback(
     async (ev: CalEvent, target: { room: number; day: number; sp: number; ep: number }, scope: ScopeValue, extra: PendingMove["extra"] = [], forceReason?: string) => {
-      const roomName = model?.roomById.get(target.room)?.name ?? "";
+      const roomName = model ? moveTargetText(model, ev, target, scope, t, locale) : "";
       const items = [
-        { aid: ev.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: ev.a.rooms.length > 1 && target.room === ev.room ? ev.a.rooms : [target.room], scope: scope.scope, week: scope.scope === "all" ? null : scope.week },
-        ...extra.map((x) => ({ aid: x.ev.a.id, day: x.target.day, start_period: x.target.sp, end_period: x.target.ep, room_ids: [x.target.room], scope: "all" as const })),
+        { aid: ev.a.id, day: target.day, start_period: target.sp, end_period: target.ep, room_ids: [target.room], keep_rooms: true, scope: scope.scope, week: scope.scope === "all" ? null : scope.week, together: !scope.alone },
+        ...extra.map((x) => ({ aid: x.ev.a.id, day: x.target.day, start_period: x.target.sp, end_period: x.target.ep, room_ids: [x.target.room], keep_rooms: true, scope: "all" as const, together: true })),
       ];
       const res = forceReason ? await actions.move(items, ev.a.label, roomName, true, forceReason) : await actions.move(items, ev.a.label, roomName);
       if (res.applied) {
@@ -339,6 +370,10 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
         // so the new row ids from the server come first, the old id second, the label last
         const ids = [...(res.result?.assignments ?? []).map((a) => a.id), ev.a.id];
         const label = ev.a.label;
+        // FL-R19-ACA-002: a move of one week (or from a week on) splits the row; the panel follows the moved weeks,
+        // not the row that kept the old room and the other weeks
+        const moved = movedRow(res.result?.assignments ?? [], ev, target, scope);
+        if (moved && !res.draftRunId) setSelection((s) => (s.has(ev.a.id) ? new Set([...s].map((id) => (id === ev.a.id ? moved.id : id))) : s));
         window.setTimeout(() => {
           const chips = [...document.querySelectorAll<HTMLElement>('[data-testid="calendar-event"]')];
           const chip = ids.map((id) => chips.find((c) => Number(c.dataset.assignmentId) === id)).find(Boolean) ?? chips.find((c) => (c.textContent ?? "").includes(label));
@@ -347,12 +382,14 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       }
       return res.applied;
     },
-    [model, actions],
+    [model, actions, locale, t],
   );
 
   const onMove = useCallback(
     (m: MoveIntent) => {
       if (!model) return;
+      // dropped on the other room of the same class at the same hour: it is there already
+      if (!m.extra.length && m.ev.a.rooms.includes(m.target.room) && m.target.day === m.ev.day && m.target.sp === m.ev.sp && m.target.ep === m.ev.ep) return;
       if (!m.check.ok) {
         const reason = m.check.hard[0]?.text[lang] ?? "";
         setAnnounce(t("calendar.move.cannot", { reason }));
@@ -363,7 +400,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
           setMoveFor(m.ev);
           return;
         }
-        toast.error(t("calendar.move.cannot", { reason }), { description: t("calendar.move.forceAdmin") });
+        toast.error(t("calendar.move.cannot", { reason }), { description: t(m.check.hard.some((h) => h.code === EXAM_TIME) ? "calendar.move.forceExamAdmin" : "calendar.move.forceAdmin") });
         return;
       }
       const bad = m.extra.filter((x) => !checkMove(model, x.ev, { ...x.target, mask: x.ev.mask }, new Set([m.ev.a.id, ...m.extra.map((y) => y.ev.a.id)])).ok);
@@ -394,10 +431,16 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       if (readOnly) return;
       const room = c.column.room ?? (vs.subject?.kind === "room" ? Number(vs.subject.id) : null);
       if (room === null) return;
+      const holiday = model ? closedDay(model, week, c.column.day) : null;
+      if (holiday) {
+        // ADM-002: neither a class nor a booking is made on a holiday (the keyboard asks here too)
+        setAnnounce(t("closedDays.noCreate", { name: holidayLine(holiday.name, t) }));
+        return;
+      }
       // the free slot's "+" is "reserve here" (owner report 2026-11-02); a drag on the board places a class
       setCreateReq({ column: c.column, room, sp: c.sp, ep: c.ep, anchor: c.anchor, defaultTab: c.via === "click" || vs.lens === "day" ? "booking" : "request" });
     },
-    [readOnly, vs.subject, vs.lens],
+    [readOnly, vs.subject, vs.lens, model, week, t],
   );
 
   // ------------------------------------------------------------------ navigation
@@ -484,6 +527,11 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
     return () => window.removeEventListener("keydown", onKey, true);
   }, [overlayOpen, setSidebarOpen]);
 
+  // ------------------------------------------------------------------ class menu (right-click, long-press, menu key)
+  const findEvent = useCallback((aid: number, room: number) => eventIn(model, aid, room), [model]);
+  const menuSelects = useCallback((ev: CalEvent) => setSelection((s) => (s.has(ev.a.id) ? s : new Set([ev.a.id]))), []);
+  const { menu, openAt: openMenu, close: closeMenu, handlers: menuHandlers } = useEventMenu(findEvent, menuSelects);
+
   // ------------------------------------------------------------------ keyboard map (calendar.md §12)
   useEffect(() => {
     if (embedded) return;
@@ -530,7 +578,11 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
         }
         return;
       }
-      if (e.key === "?") return void setShortcuts(true);
+      if (singleKeysBlocked(e)) return;
+      if (e.key === "?") {
+        e.preventDefault(); // this list, not the shell's as well
+        return void setShortcuts(true);
+      }
       if (e.code === "BracketRight" || e.code === "BracketLeft") {
         e.preventDefault();
         const dir = e.code === "BracketRight" ? 1 : -1;
@@ -592,22 +644,22 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   const chipLine2 = useCallback(
     (e: CalEvent) => {
       const room = model?.roomById.get(e.room);
-      const cap = model ? roomCap(model, room) : 0;
-      if (vs.lens === "week" && vs.subject?.kind !== "room") return `${room?.name ?? ""} · ${e.a.size}/${cap}`;
-      return e.a.size ? `${e.a.size}/${cap}${model?.exam ? ` ${lang === "tr" ? "sınav" : "exam"}` : ""}` : `—/${cap}`;
+      const cap = model ? seatsFor(model, e) : 0;
+      if (vs.lens === "week" && vs.subject?.kind !== "room") return `${room?.name ?? ""} · ${seated(e.a)}/${cap}`;
+      return e.a.size ? `${seated(e.a)}/${cap}${model?.exam ? ` ${lang === "tr" ? "sınav" : "exam"}` : ""}` : `—/${cap}`;
     },
     [model, vs.lens, vs.subject, lang],
   );
   const ariaFor = useCallback(
     (e: CalEvent) => {
       const room = model?.roomById.get(e.room);
-      const parts = [e.a.label, e.a.prog && e.a.year ? `${e.a.prog} ${e.a.year}${lang === "tr" ? ". sınıf" : ""}` : e.a.prog, room?.name, `${dayName(e.day, locale)} ${spanText(e.sp, e.ep)}`, e.a.size ? `${e.a.size} ${lang === "tr" ? "öğrenci" : "students"}` : null, room ? `${roomCap(model as CalendarModel, room)} ${lang === "tr" ? "koltuk" : "seats"}` : null, e.a.locked ? t("calendar.state.locked").toLocaleLowerCase(locale) : null, e.conflict ? `${t("calendar.state.conflict").toLocaleLowerCase(locale)}: ${e.a.reasons[0] ?? ""}` : null, selection.has(e.a.id) ? t("calendar.state.selected") : null];
+      const parts = [e.a.label, e.a.prog && e.a.year ? `${e.a.prog} ${e.a.year}${lang === "tr" ? ". sınıf" : ""}` : e.a.prog, room?.name, `${dayName(e.day, locale)} ${spanText(e.sp, e.ep)}`, e.a.size ? `${seated(e.a)} ${lang === "tr" ? "öğrenci" : "students"}` : null, room ? `${seatsFor(model as CalendarModel, e)} ${lang === "tr" ? "koltuk" : "seats"}` : null, e.a.locked ? t("calendar.state.locked").toLocaleLowerCase(locale) : null, model && !model.exam && closedDay(model, week, e.day) && !(meetingMask(model, e) & mask) ? t("closedDays.classOff", { name: holidayLine(closedDay(model, week, e.day)?.name, t) }) : null, e.conflict ? `${t("calendar.state.conflict").toLocaleLowerCase(locale)}: ${reasonText(e.a.reasons.find(isConflictReason) ?? "", lang, (id) => model?.eventByAid.get(id)?.[0]?.a.label)}` : null, selection.has(e.a.id) ? t("calendar.state.selected") : null];
       return parts.filter(Boolean).join(", ");
     },
-    [model, lang, locale, t, selection],
+    [model, lang, locale, t, selection, week, mask],
   );
 
-  const gridColumnsBoard = useMemo<GridColumn[]>(() => rooms.map((r) => ({ key: `r${r.id}`, room: r.id, day, label: r.name, sub: t(model?.exam ? "cizelge.colSeatsExam" : "cizelge.colSeats", { cap: r.capacity, exam: r.exam_capacity }), ariaLabel: t("cizelge.roomAria", { room: r.name, cap: r.capacity, exam: r.exam_capacity }), building: r.building, tag: r.tags.includes("TIP") ? "TIP" : r.tags.includes("PC") ? "PC" : undefined })), [rooms, day, model, t]);
+  const gridColumnsBoard = useMemo<GridColumn[]>(() => rooms.map((r) => ({ key: `r${r.id}`, room: r.id, day, label: r.name, sub: t(model?.exam ? "cizelge.colSeatsExam" : "cizelge.colSeats", { cap: r.capacity, exam: r.exam_capacity }), ariaLabel: t("cizelge.roomAria", { room: r.name, cap: r.capacity, exam: r.exam_capacity }), building: r.building, tag: r.tags.includes("TIP") ? "TIP" : r.tags.includes("PC") ? "PC" : undefined, closed: !!model && !!closedDay(model, week, day) })), [rooms, day, week, model, t]);
   const boardIndex = useMemo(() => new Map(rooms.map((r, i) => [r.id, i])), [rooms]);
 
   const subjectFilter = subjectKeep(vs.subject);
@@ -624,7 +676,10 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   }, [weekEvents, subjectFilter, vs.subject]);
   const weekDays = useMemo(() => [1, 2, 3, 4, 5, 6, 7].filter((d) => d <= 5 || weekLensEvents.some((e) => e.day === d)), [weekLensEvents]);
   const subjectRoom = vs.subject?.kind === "room" ? Number(vs.subject.id) : null;
-  const gridColumnsWeek = useMemo<GridColumn[]>(() => weekDays.map((d) => ({ key: `d${d}`, room: subjectRoom, day: d, label: `${dayName(d, locale, "short")} ${dates[d - 1]?.slice(8) ?? ""}`, ariaLabel: `${dayName(d, locale)} ${dates[d - 1] ?? ""}`, today: dates[d - 1] === now.iso })), [weekDays, subjectRoom, locale, dates, now.iso]);
+  const gridColumnsWeek = useMemo<GridColumn[]>(() => weekDays.map((d) => {
+    const holiday = model ? closedDay(model, week, d) : null;
+    return { key: `d${d}`, room: subjectRoom, day: d, label: `${dayName(d, locale, "short")} ${dates[d - 1]?.slice(8) ?? ""}`, sub: holiday ? holidayName(holiday.name, t) : undefined, ariaLabel: `${dayName(d, locale)} ${dates[d - 1] ?? ""}${holiday ? `, ${holidayLine(holiday.name, t)}` : ""}`, today: dates[d - 1] === now.iso, closed: !!holiday };
+  }), [weekDays, subjectRoom, locale, dates, now.iso, model, week, t]);
   const dayIndex = useMemo(() => new Map(weekDays.map((d, i) => [d, i])), [weekDays]);
 
   const termLong = useMemo(() => (model ? termLongBlocks(model, day).filter((b) => roomSet.has(b.room)) : []), [model, day, roomSet]);
@@ -660,11 +715,11 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
             </span>
           ))}
           {summary.size > 3 ? <span className="shrink-0">+{summary.size - 3}</span> : null}
-          {weekInfo && weekTypeKey(weekInfo.kind) === "holiday" ? <span className="font-semibold">{t("calendar.weekType.holiday")}</span> : null}
+          {closedDay(model, week, day) ? <span className="font-semibold" data-testid="board-holiday">{holidayName(closedDay(model, week, day)?.name, t)}</span> : null}
         </div>
       </>
     );
-  }, [model, rooms, vs.density, termLong, t, weekInfo, roomSort]);
+  }, [model, rooms, vs.density, termLong, t, week, day, roomSort]);
 
   const pendingList = pending && model
     ? [{ ev: pending.ev, col: vs.lens === "week" ? (dayIndex.get(pending.target.day) ?? -1) : (boardIndex.get(pending.target.room) ?? -1), sp: pending.target.sp, ep: pending.target.ep }].filter((x) => x.col >= 0)
@@ -677,19 +732,16 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       const r = model.roomById.get(Number(s.id));
       return r ? t("cizelge.roomHeader", { room: r.name, cap: r.capacity, exam: r.exam_capacity }) + (r.tags.length ? ` · ${r.tags.join(" ")}` : "") : null;
     }
-    const evs = model.events.filter(subjectKeep(s) ?? (() => false));
-    const ids = new Set(evs.map((e) => e.a.id));
+    const { any: e, n } = subjectWeek(model, week, subjectKeep(s) ?? (() => false));
     if (s.kind === "instructor") {
-      const e = evs[0];
       const i = e ? e.a.instr_ids.indexOf(Number(s.id)) : -1;
-      return e ? t("calendar.subject.instructorHeader", { name: e.a.instr[i] ?? "", n: ids.size }) : null;
+      return e ? t("calendar.subject.instructorHeader", { name: e.a.instr[i] ?? "", n }) : null;
     }
     if (s.kind === "cohort") {
-      const e = evs[0];
-      return e ? t("calendar.subject.cohortHeader", { name: t("calendar.subject.cohortLabel", { program: e.a.prog ?? "", year: e.a.year ?? "" }), n: ids.size }) : null;
+      return e ? t("calendar.subject.cohortHeader", { name: t("calendar.subject.cohortLabel", { program: e.a.prog ?? "", year: e.a.year ?? "" }), n }) : null;
     }
-    return evs[0]?.a.label ?? null;
-  }, [model, vs.subject, t]);
+    return e?.a.label ?? null;
+  }, [model, vs.subject, week, t]);
   // .ics of the subject (room / instructor / cohort) across the run's weeks, built from the loaded index
   const exportIcs = useCallback(() => {
     const keep = subjectKeep(vs.subject);
@@ -737,6 +789,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
           onResize={onResize}
           onZoom={(d) => zoomBy(d)}
           onAnnounce={setAnnounce}
+          onMenu={openMenu}
           readOnly={readOnly}
           nowMin={isTodayWeek && todayPos?.day === day ? now.minutes : null}
           nowCols={isTodayWeek && todayPos?.day === day ? rooms.map((_, i) => i) : []}
@@ -782,6 +835,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
           onResize={onResize}
           onZoom={(d) => zoomBy(d)}
           onAnnounce={setAnnounce}
+          onMenu={openMenu}
           readOnly={readOnly}
           nowMin={isTodayWeek ? now.minutes : null}
           nowCols={isTodayWeek && todayPos ? [dayIndex.get(todayPos.day) ?? -1].filter((x) => x >= 0) : []}
@@ -800,7 +854,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       const cur = todayPos?.day === day ? (periodAtMinute(now.minutes) ?? 0) : 0;
       const busyNow = new Set(evs.filter((e) => e.sp <= cur && cur <= e.ep).map((e) => e.room));
       const list = filters.freeNow ? [...rooms].sort((a, b) => Number(busyNow.has(a.id)) - Number(busyNow.has(b.id))) : rooms;
-      return <DayTimeline model={model} rooms={list} day={day} mask={mask} pxPerMin={MINUTE_PX_STEPS[vs.zoom - 1]} events={evs} blocks={blocksOf(model, week, day).filter((b) => roomSet.has(b.room))} bookings={bookingsOf(model, week, day).filter((b) => roomSet.has(b.room))} nowMin={now.minutes} isToday={isTodayWeek && todayPos?.day === day} selection={selection} readOnly={readOnly} onSelect={onSelect} onOpen={onOpen} onMove={onMove} onCreate={onCreate} onAnnounce={setAnnounce} ariaFor={ariaFor} label={t("calendar.timelineLabel", { day: dayName(day, locale) })} />;
+      return <DayTimeline model={model} rooms={list} day={day} mask={mask} pxPerMin={MINUTE_PX_STEPS[vs.zoom - 1]} events={evs} blocks={blocksOf(model, week, day).filter((b) => roomSet.has(b.room))} bookings={bookingsOf(model, week, day).filter((b) => roomSet.has(b.room))} nowMin={now.minutes} isToday={isTodayWeek && todayPos?.day === day} selection={selection} readOnly={readOnly} onSelect={onSelect} onOpen={onOpen} onMove={onMove} onCreate={onCreate} onMenu={openMenu} onAnnounce={setAnnounce} ariaFor={ariaFor} label={t("calendar.timelineLabel", { day: dayName(day, locale) })} />;
     }
     if (vs.lens === "month") return <MonthHeat model={model} heat={heat} metric={metric} onMetric={setMetric} unplacedByDay={unplacedByDay} todayIso={now.iso} onPick={(w, d) => update({ lens: "board", board: "day", week: w, day: d })} compareOn={!!compare} month={monthValue} onMonth={setMonth} />;
     if (vs.lens === "term") return <TermHeat model={model} heat={heat} metric={metric} onMetric={setMetric} unplacedByDay={unplacedByDay} todayIso={now.iso} onPick={(w, d) => update({ lens: "board", board: "day", week: w, day: d })} compareOn={!!compare} brush={brush} onBrush={setBrush} currentWeek={week} />;
@@ -846,10 +900,27 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
             else setTimeout(() => document.querySelector<HTMLElement>('[data-testid="calendar-mobile"] [data-testid="calendar-event"]')?.focus(), 360);
             return;
           }
-          // Enter in the search focuses the first match on the board (round-1 R1-S-26)
-          const chip = document.querySelector<HTMLElement>('[data-testid="calendar-event"]');
-          if (chip) chip.focus();
-          else setAnnounce(t("calendar.empty.filtered"));
+          // Enter in the search focuses the first match on the board (round-1 R1-S-26). Round-3 #68: the match is
+          // decided on the model, not the DOM - the day board shows one day and virtualises its room columns, so the
+          // class present that week was "not found"; the board switches to its day, scrolls to it, then focuses it
+          const target = searchTarget(weekEvents.filter((e) => roomSet.has(e.room)), day);
+          if (!target) {
+            setAnnounce(t("calendar.empty.filtered"));
+            return;
+          }
+          const dayView = vs.lens === "month" || vs.lens === "term" || vs.lens === "day" || (vs.lens === "board" && vs.board === "day");
+          const switchDay = dayView && target.day !== day;
+          if (vs.lens === "month" || vs.lens === "term") update({ lens: "board", board: "day", day: target.day, sel: target.a.id });
+          else update({ sel: target.a.id, ...(switchDay ? { day: target.day } : {}) });
+          gridRef.current?.scrollToEvent(target.a.id);
+          let tries = 0;
+          const land = () => {
+            const chip = document.querySelector<HTMLElement>(`[data-testid="calendar-event"][data-assignment-id="${target.a.id}"]`) ?? document.querySelector<HTMLElement>('[data-testid="calendar-event"]');
+            if (chip) chip.focus();
+            else if (++tries < 8) requestAnimationFrame(land);
+            else setAnnounce(t("calendar.empty.filtered"));
+          };
+          requestAnimationFrame(land);
         }}
         runs={data.runs}
         runId={runId}
@@ -885,10 +956,25 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       {t("calendar.skipToGrid")}
     </BareButton>
   );
+  // a week the run says nothing about: outside a WEEK run, or without a sheet on the imported board (#191)
+  const coverage =
+    model && runWeeks.length > 0 && !runWeeks.includes(liveWeek) ? (
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-fill-3 px-3 py-2 type-callout" role="status" data-testid="week-coverage">
+        {model.index.run.horizon === "WEEK" ? t("calendar.empty.outsideRun", { weeks: runWeeks.join(", ") }) : t("calendar.empty.noSheet", { n: liveWeek, weeks: weekRanges(runWeeks) })}
+        <Button size="xs" variant="secondary" className="pointer-coarse:min-h-11" onClick={() => setWeek(runWeeks[0])}>{t("calendar.empty.goToRunWeek", { n: runWeeks[0] })}</Button>
+      </div>
+    ) : null;
+
+  // the shown day is a holiday: its name, and what that means for the classes still on the board
+  const holidayHere = model ? closedDay(model, liveWeek, liveDay) : null;
+
   if (mobile && !embedded && model) {
     return (
       <>
-        <MobileCalendar model={model} week={liveWeek} day={liveDay} dates={liveDates} onDay={(d) => update({ day: d })} onWeek={setWeek} heat={heat} now={now} selection={selection} onSelect={onSelect} subject={vs.subject} onSubject={(s) => update({ subject: s })} runId={runId} termId={data.term?.id ?? null} actions={actions} readOnly={readOnly} canForce={isAdmin} lens={vs.lens} onLens={setLens} onOpenFilters={runId !== null ? () => setSidebarOpen(true) : undefined} keep={phoneKeep} filterCount={activeFilterCount(filters)} unplacedByDay={unplacedByDay} />
+        {/* round-3 #69: one collapsed line above the phone board, the board itself stays in the first viewport */}
+        <BrokenRulesBanner runId={runId} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-status-infeasible px-3 py-1.5 type-callout text-status-infeasible-fg" compact />
+        <ConflictBanner className="mb-3" />
+        <MobileCalendar notice={coverage || holidayHere ? <div className="flex flex-col gap-2">{coverage}{holidayHere ? <HolidayNote name={holidayHere.name} /> : null}</div> : null} model={model} week={liveWeek} day={liveDay} dates={liveDates} onDay={(d) => update({ day: d })} onWeek={setWeek} heat={heat} now={now} selection={selection} onSelect={onSelect} subject={vs.subject} onSubject={(s) => update({ subject: s })} runId={runId} termId={data.term?.id ?? null} actions={actions} readOnly={readOnly} canForce={isAdmin} lens={vs.lens} onLens={setLens} onOpenFilters={runId !== null ? () => setSidebarOpen(true) : undefined} keep={phoneKeep} filterCount={activeFilterCount(filters)} unplacedByDay={unplacedByDay} />
         {/* round-3 R3-M-05: the filters as a full-width bottom sheet with 44 px rows, a 16 px search and a sticky
             "show" action (MOBILE M-04 / M-02 / M-03 / M-05), not the desktop sidebar in a 293 px side panel */}
         <Sheet open={sidebarOpen} onOpenChange={(o) => setSidebarOpen(o)}>
@@ -910,7 +996,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
   const rangeStart = liveDates[0];
   const rangeEnd = liveDates[6];
   const title = vs.lens === "month"
-    ? new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${monthValue}-01T00:00:00Z`))
+    ? new Intl.DateTimeFormat(intlLocale(locale), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${monthValue}-01T00:00:00Z`))
     : vs.lens === "term"
       ? (data.term?.name ?? "")
       : rangeStart && rangeEnd
@@ -918,7 +1004,6 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
         : t("calendar.nav.weekTitle", { n: liveWeek, type: "" });
   const weekType = t(`calendar.weekType.${weekTypeKey(liveWeekInfo?.kind ?? "LECTURE")}`);
   const dayLens = (vs.lens === "board" && vs.board === "day") || vs.lens === "day";
-  const outside = runWeeks.length > 0 && !runWeeks.includes(liveWeek);
   const selected = selectedEvents.length === 1 ? selectedEvents[0] : null;
   const inspectorVisible = inspectorOpen && selectedEvents.length > 0 && !embedded;
   const docked = wide;
@@ -928,13 +1013,14 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
       {!embedded && model ? (skipSlot ? createPortal(skipLink, skipSlot) : skipLink) : null}
       {sidebarOpen ? sidebar(cn("w-[272px] shrink-0", !wide && "absolute bottom-0 left-0 z-40 shadow-elev-3"), false, !wide ? { top: overlayTop } : undefined) : null}
 
-      <section className="cal-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden" aria-label={t("calendar.lens.label")} onScrollCapture={(e) => {
+      <section className="cal-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl" aria-label={t("calendar.lens.label")} onScrollCapture={(e) => {
         const top = (e.target as HTMLElement).scrollTop ?? 0;
         const next = top > 24;
         if (next !== condensed) setCondensed(next);
       }}>
         <div className="px-3 pt-3">
           <BrokenRulesBanner runId={runId} />
+          {embedded ? null : <ConflictBanner className="mb-3" />}
           {model ? (
             <CapsuleToolbar
               model={model}
@@ -965,7 +1051,8 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
               runs={data.runs}
               compare={vs.compare}
               onCompare={(id) => update({ compare: id })}
-              onExport={(scope) => runId !== null && window.open(api.runs.exportUrl(runId, "xlsx", scope === "week" ? [liveWeek] : undefined), "_blank")}
+              onExport={(scope) => void exportRun(scope)}
+              exporting={exporting}
               onShortcuts={() => setShortcuts(true)}
               onSearch={() => {
                 setSidebarOpen(true);
@@ -1012,13 +1099,9 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
             <label className="flex items-center gap-1.5 pb-0.5 type-footnote"><input type="checkbox" checked={filters.freeNow} onChange={(e) => setFilters((f) => ({ ...f, freeNow: e.target.checked }))} className="accent-(--accent)" />{t("calendar.freeNow")}</label>
           ) : null}
         </div>
-        {outside && model ? (
-          <div className="mx-4 mb-2 flex items-center gap-2 rounded-xl bg-fill-3 px-3 py-2 type-callout" role="status">
-            {t("calendar.empty.outsideRun", { weeks: runWeeks.join(", ") })}
-            <Button size="xs" variant="secondary" onClick={() => setWeek(runWeeks[0])}>{t("calendar.empty.goToRunWeek", { n: runWeeks[0] })}</Button>
-          </div>
-        ) : null}
-        <div className="relative min-h-0 flex-1" aria-busy={stale || undefined} data-stale={stale ? "" : undefined} data-testid="calendar-canvas">
+        {coverage ? <div className="mx-4 mb-2">{coverage}</div> : null}
+        {dayLens && holidayHere ? <div className="mx-4 mb-2"><HolidayNote name={holidayHere.name} /></div> : null}
+        <div className="relative min-h-0 flex-1" {...menuHandlers} aria-busy={stale || undefined} data-stale={stale ? "" : undefined} data-testid="calendar-canvas">
           {data.loading && !model ? (
             <p className="flex h-full items-start gap-2 px-6 py-6 type-callout text-label-2" role="status"><BusyGlyph className="size-3.5 text-label-2" />{t("calendar.loading")}</p>
           ) : data.error && !model ? (
@@ -1060,9 +1143,11 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
               runId={runId}
               kind={model.exam ? "exams" : "meetings"}
               assignment={selected.a}
+              rooms={roomsFor(model, selected)}
               roomName={(id) => model.roomById.get(id)?.name ?? `#${id}`}
               roomCap={(ids) => ids.reduce((s, id) => s + roomCap(model, model.roomById.get(id)), 0)}
               roomSeats={(ids) => roomSeats(model, ids)}
+              labelOf={(id) => model.eventByAid.get(id)?.[0]?.a.label}
               allWeeks={model.weeks.filter((w) => w <= 16)}
               readOnly={readOnly}
               onClose={() => {
@@ -1093,6 +1178,21 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
 
       {model ? (
         <>
+          <EventMenu
+            menu={menu}
+            onClose={closeMenu}
+            selected={selectedEvents}
+            runId={runId}
+            readOnly={readOnly}
+            onDetails={(ev) => onSelect(ev.a.id, "replace")}
+            onWhy={(ev) => {
+              onSelect(ev.a.id, "replace");
+              setExplainSignal((x) => x + 1);
+            }}
+            onMove={setMoveFor}
+            onLock={(evs, locked) => void actions.lock(evs.map((e) => e.a.id), locked, evs[0].a.label)}
+            onSubject={(kind, id) => update({ lens: "week", subject: { kind, id: String(id) } })}
+          />
           <MovePopover
             model={model}
             pending={pending}
@@ -1122,7 +1222,7 @@ export function CalendarView({ embedded = false, runId: fixedRun, initialWeek, c
           <QuickCreate model={model} req={createReq} week={week} onClose={() => setCreateReq(null)} onMoveHere={async (aid, target) => {
             const ev = model.eventByAid.get(aid)?.[0];
             if (!ev) return false;
-            const c = checkMove(model, ev, target);
+            const c = checkMove(model, ev, { ...target, open: true });
             if (!c.ok) {
               toast.error(t("calendar.move.cannot", { reason: c.hard[0]?.text[lang] ?? "" }));
               return false;

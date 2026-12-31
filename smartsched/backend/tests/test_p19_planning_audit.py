@@ -92,7 +92,8 @@ async def test_single_move_and_lock_are_audited(env):  # noqa: F811
     assert ev.entity_id == str(a.id) and ev.term_id == env.term_id
     assert ev.before["room_ids"] == list(a.room_ids) and ev.after["room_ids"] == list(b.room_ids)
     assert ev.after["origin"] == "MANUAL" and ev.after["forced"] is True and ev.after["conflicts"]
-    assert ev.reason and "forced" in ev.reason
+    # the structured suffix follows the request language, Turkish by default (as for the bulk move below)
+    assert ev.reason and ev.reason.startswith("Bölüm başkanlığı onayı (1 çakışmaya rağmen zorlandı")
     r = await env.client.post(f"{url}/lock", params={"locked": False}, headers=env.planner)
     assert r.status_code == 200, r.text
     (lk,) = await _events("assignment.unlock")
@@ -114,7 +115,8 @@ async def test_forced_bulk_move_restore_and_bulk_lock_are_audited(env):  # noqa:
     # scope "all" moves the whole weekly series (the board has one row per week): a parent on the run + children
     events = await _events("assignment.bulk_move")
     (top,) = [e for e in events if e.parent_id is None]
-    assert top.reason and "forced" in top.reason and "1 conflict" in top.reason
+    # the structured suffix follows the request language, Turkish by default (flow-loop #56, PR #79)
+    assert top.reason and top.reason.startswith("Bölüm başkanlığı onayı (1 çakışmaya rağmen zorlandı")
     ev = next(e for e in events if e.entity_type == "assignment" and e.entity_id == str(a.id))
     assert ev.before["room_ids"] == list(a.room_ids) and ev.after["room_ids"] == list(b.room_ids)
     assert ev.after["origin"] == "MANUAL" and ev.before["origin"] == "IMPORT"

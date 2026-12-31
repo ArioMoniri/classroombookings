@@ -43,6 +43,8 @@ vi.mock("@/lib/api/client", async (orig) => {
       }
       if (path === "/calendar/feeds/tokens" || path === "/calendar/feeds/reset") {
         if (api.createError) throw new real.HttpError(409, "409", { detail: api.createError });
+        const s = api.sync as { feeds: object };
+        api.sync = { ...s, feeds: { ...s.feeds, tokens: [{ id: made.id, hint: made.hint }] } };
         return made;
       }
       if (path.endsWith("/connect")) return { authorize_url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" };
@@ -156,6 +158,22 @@ describe("CalendarSyncPanel consent step", () => {
     await screen.findByTestId("calendar-consent-step");
     await user.keyboard("{Escape}");
     expect(screen.queryByTestId("calendar-consent-step")).toBeNull();
+    expect(posts()).toEqual([]);
+  });
+
+  it("Not now and Escape give the focus back to the button that opened the step and say that nothing was made (#222)", async () => {
+    const user = userEvent.setup();
+    api.sync = sync({ required: true, granted: false });
+    renderIt(<CalendarSyncPanel />, "tr");
+    for (const [opener, step] of [["sync-create", "calendar-consent-step"], ["sync-connect-google", "sync-consent-google"]] as const)
+      for (const decline of [() => user.click(screen.getByTestId("calendar-consent-cancel")), () => user.keyboard("{Escape}")]) {
+        toast.message.mockClear();
+        await user.click(await screen.findByTestId(opener));
+        await screen.findByTestId(step);
+        await decline();
+        await waitFor(() => expect(screen.getByTestId(opener)).toHaveFocus());
+        expect(toast.message).toHaveBeenCalledExactlyOnceWith("Rıza vermediniz; yeni bir bağlantı oluşturulmadı.", { id: "calendar-consent-declined" });
+      }
     expect(posts()).toEqual([]);
   });
 

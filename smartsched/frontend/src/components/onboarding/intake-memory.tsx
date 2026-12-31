@@ -25,6 +25,7 @@ import { learningApi } from "@/lib/api/learning";
 import { useI18n } from "@/lib/i18n/provider";
 import { usePermissions } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
+import { serverDate } from "@/lib/server-time";
 
 export const memoryKey = ["council-memory"] as const;
 /** the sections of the view, in order (backend `GROUP_OF`) */
@@ -51,7 +52,7 @@ export function IntakeMemoryPanel({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [pending, setPending] = useState<Pending | null>(null);
   const lang = locale === "tr" ? "tr" : "en";
-  const date = (iso: string) => new Date(iso).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
+  const date = (iso: string) => serverDate(iso).toLocaleString(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: memoryKey });
@@ -102,7 +103,7 @@ export function IntakeMemoryPanel({ compact = false }: { compact?: boolean }) {
         {memory.isError ? (
           <p role="alert" className="type-footnote text-status-infeasible-fg">{t("intakeMemory.error")}</p>
         ) : !data ? (
-          <Skeleton className="h-24 w-full" />
+          <Skeleton data-settling className="h-24 w-full" />
         ) : data.total === 0 ? (
           <p className="type-callout text-label-2" data-testid="intake-memory-empty">{t("intakeMemory.empty")}</p>
         ) : (
@@ -204,7 +205,7 @@ export function IntakeMemoryPanel({ compact = false }: { compact?: boolean }) {
             <Button variant="ghost" onClick={() => setPending(null)} disabled={forget.isPending}>
               {t("common.cancel")}
             </Button>
-            <Button variant="destructive" onClick={() => pending && forget.mutate(pending)} disabled={forget.isPending} aria-busy={forget.isPending || undefined} data-testid="intake-memory-confirm-button">
+            <Button variant="destructive" onClick={() => pending && forget.mutate(pending)} busy={forget.isPending} data-testid="intake-memory-confirm-button">
               <BusyLabel busy={forget.isPending} label={t("busy.working")}>{pending?.kind === "group" ? t("intakeMemory.forgetAll") : t("intakeMemory.forget")}</BusyLabel>
             </Button>
           </DialogFooter>

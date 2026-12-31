@@ -6,11 +6,12 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 from app.importers import normalize as n
 from app.schemas import messages
 from app.schemas.common import ORMModel
+from app.schemas.names import ANY_NAME, DepartmentName, FeatureName, GroupName, OptionalRoomName, clean_name
 
 LimitInt = int | None
 
@@ -20,10 +21,7 @@ def _clean(v: str | None) -> str | None:
 
 
 def _required_clean(v: str) -> str:
-    text = n.clean_text(v)
-    if not text:
-        raise ValueError("must not be empty")
-    return text
+    return messages.validated(lambda x: clean_name(x, ANY_NAME), v)
 
 
 # --- roles -----------------------------------------------------------------------------------------
@@ -97,25 +95,15 @@ class ConstraintsIO(BaseModel):
 
 
 class DepartmentIn(BaseModel):
-    name: str = Field(max_length=255)
+    name: DepartmentName
     description: str | None = Field(default=None, max_length=255)
     icon: str | None = Field(default=None, max_length=255)
-
-    @field_validator("name")
-    @classmethod
-    def _req_name(cls, v: str) -> str:
-        return _required_clean(v)
 
 
 class DepartmentUpdate(BaseModel):
-    name: str | None = Field(default=None, max_length=255)
+    name: DepartmentName | None = None
     description: str | None = Field(default=None, max_length=255)
     icon: str | None = Field(default=None, max_length=255)
-
-    @field_validator("name")
-    @classmethod
-    def _name(cls, v: str | None) -> str | None:
-        return _required_clean(v) if v is not None else None
 
 
 class DepartmentOut(ORMModel):
@@ -169,18 +157,13 @@ class HolidayOut(ORMModel):
 
 
 class RoomGroupIn(BaseModel):
-    name: str = Field(max_length=32)
+    name: GroupName
     description: str | None = None
     room_ids: list[int] | None = None
 
-    @field_validator("name")
-    @classmethod
-    def _req_name(cls, v: str) -> str:
-        return _required_clean(v)
-
 
 class RoomGroupUpdate(BaseModel):
-    name: str | None = Field(default=None, max_length=32)
+    name: GroupName | None = None
     description: str | None = None
     room_ids: list[int] | None = None
 
@@ -207,7 +190,7 @@ class RoomBookingUpdate(BaseModel):
     icon: str | None = Field(default=None, max_length=255)
     notes: str | None = Field(default=None, max_length=255)
     is_bookable: bool | None = None
-    display_name: str | None = Field(default=None, max_length=64)
+    display_name: OptionalRoomName = None
     #: owner report 2026-11-02: exam seating ("Sınav kapasitesi") is edited next to the capacity
     exam_capacity: int | None = None
     #: owner report 2026-11-02 item 2: the faculty that alone may book the room (null = every faculty)
@@ -215,7 +198,9 @@ class RoomBookingUpdate(BaseModel):
 
     @field_validator("capacity", "exam_capacity")
     @classmethod
-    def _capacity(cls, v: int | None) -> int | None:
+    def _capacity(cls, v: int | None, info: ValidationInfo) -> int | None:
+        if info.field_name == "capacity":  # FL-R19-NAI-003: null was a 500 (a null exam_capacity keeps the value)
+            messages.never_empty(v, "capacity")
         if v is not None and v < 0:
             raise messages.coded(
                 "capacity_negative", "Kişi sayısı 0 ya da daha büyük olmalı.", "capacity must be 0 or more"
@@ -251,14 +236,9 @@ class RoomAdminOut(BaseModel):
 
 
 class CustomFieldIn(BaseModel):
-    name: str = Field(max_length=64)
+    name: FeatureName
     type: Literal["TEXT", "CHECKBOX", "SELECT"]
     options: list[str] = Field(default_factory=list)
-
-    @field_validator("name")
-    @classmethod
-    def _req_name(cls, v: str) -> str:
-        return _required_clean(v)
 
     @model_validator(mode="after")
     def _opts(self) -> CustomFieldIn:
@@ -442,6 +422,8 @@ class ApplyWeekIn(BaseModel):
 class OrgSettingsIn(BaseModel):
     name: str | None = Field(default=None, max_length=255)
     website: str | None = Field(default=None, max_length=255)
+    #: the institution's own privacy notice page, linked from the sign-in page instead of the published notice
+    kvkk_notice_url: str | None = Field(default=None, max_length=1024)
     displaytype: Literal["day", "room"] | None = None
     d_columns: Literal["periods", "rooms", "days"] | None = None
     timezone: str | None = None
@@ -480,9 +462,9 @@ class OrgSettingsIn(BaseModel):
     #: RF-11: "sign-in from a new device" e-mails for the organisation
     new_device_sign_in_mail: bool | None = None
 
-    @field_validator("website")
+    @field_validator("website", "kvkk_notice_url")
     @classmethod
-    def _website(cls, v: str | None) -> str | None:
+    def _website(cls, v: str | None, info: ValidationInfo) -> str | None:
         """B8: only http(s) links (the login page renders it as a link: no ``javascript:`` / ``data:``)."""
         if v is None:
             return None
@@ -493,7 +475,7 @@ class OrgSettingsIn(BaseModel):
 
         parts = urlsplit(text)
         if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
-            raise ValueError("website must be an http:// or https:// address")
+            raise ValueError(f"{info.field_name} must be an http:// or https:// address")
         return text
 
     @field_validator("languages")

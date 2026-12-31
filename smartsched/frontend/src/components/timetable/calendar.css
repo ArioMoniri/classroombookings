@@ -44,7 +44,7 @@
   --now: #ff453a;
   --now-strong: #ff453a;
   --now-strong-fg: #0b1220;
-  --cal-canvas: #0b1220;
+  --cal-canvas: var(--mat-regular-solid); /* the card's own grey: the navy canvas read as a second surface inside its grey header and footer */
   --cal-line: rgba(255, 255, 255, 0.08);
   --cal-line-strong: rgba(255, 255, 255, 0.14);
   --cal-past: rgba(255, 255, 255, 0.035);
@@ -63,6 +63,11 @@
   color: var(--label-1);
 }
 
+/* a pinned cell is opaque, so it covers its row's hairline (an inset shadow of the row) and draws its own */
+.hairline-b > :is(.cal-canvas, .cal-sticky).sticky {
+  box-shadow: var(--edge-hairline-b);
+}
+
 /* ---------------------------------------------------------------- event chip (Apple Calendar anatomy, §7.2) */
 
 .cal-chip {
@@ -73,7 +78,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 3px 6px 3px 9px;
   background: var(--chip-fill);
   color: var(--chip-ink);
@@ -104,6 +109,8 @@
   /* locked = double bar (two 1 px lines): a shape cue that survives grayscale */
   background: linear-gradient(90deg, var(--chip-bar) 0 1px, transparent 1px 2px, var(--chip-bar) 2px 3px);
 }
+/* a long-press opens the class menu: no text selection or link callout on top of it */
+.cal-canvas [data-assignment-id] { -webkit-touch-callout: none; user-select: none; }
 .cal-chip .cal-code { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: -0.003em; }
 .cal-chip .cal-line2 { font-weight: 500; }
 .cal-chip[data-editable="true"] { cursor: grab; }
@@ -136,7 +143,7 @@
 /* pre-occupied: hatched frost without backdrop blur (§7.3) */
 .cal-block {
   position: absolute;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background:
     repeating-linear-gradient(45deg, transparent 0 5px, var(--cal-line-strong) 5px 6px),
@@ -155,7 +162,7 @@
 /* compare ghost: dashed outline, no fill (§7.3) */
 .cal-ghost {
   position: absolute;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px dashed var(--label-3);
   color: var(--label-3);
   font-size: 10px;
@@ -169,14 +176,14 @@
 /* unplaced: dashed ink outline, no fill */
 .cal-unplaced {
   border: 1px dashed currentColor;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
 }
 
 /* drop slot / quick-create selection / lasso */
 .cal-slot {
   position: absolute;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   pointer-events: none;
   z-index: 5;
 }
@@ -219,6 +226,10 @@
 .cal-heat[data-out="true"] {
   background: radial-gradient(circle, var(--label-4) 0.6px, transparent 0.8px) 0 0 / 6px 6px, var(--fill-3);
   color: var(--label-3);
+}
+.cal-closed {
+  background: repeating-linear-gradient(45deg, transparent 0 7px, var(--cal-line-strong) 7px 8px);
+  opacity: 0.6;
 }
 .cal-heat[data-holiday="true"] {
   background: repeating-linear-gradient(45deg, transparent 0 5px, var(--cal-line-strong) 5px 6px), var(--heat-0);

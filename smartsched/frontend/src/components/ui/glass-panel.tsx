@@ -1,10 +1,13 @@
 // SmartSched Liquid Glass v2 — GlassPanel. Original work (docs/design/v2/liquid-glass.md §2, §9).
 // One piece of material. Pick the level by what sits *behind* it (rule G1): ultra-thin / thin /
-// regular only over the scene; thick / chrome may float over content.
+// regular only over the scene; thick / chrome may float over content and are the only two that blur. `regular` is solid
+// content (glisse sprint 2026-12, docs/design/v3/glisse-sprint-2026-12.md §1).
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
+
+import "@/components/ui/glisse/material.css"
 
 const glassPanelVariants = cva("relative isolate text-label-1", {
   variants: {

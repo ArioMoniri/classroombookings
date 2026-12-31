@@ -89,6 +89,13 @@ describe("Son işlemler in the sheet", () => {
     expect(screen.getByTestId("helper-recent-undo-41")).toHaveAccessibleName("Geri al: Not kaydedildi: Pazartesi sabahları B blok");
   });
 
+  it("#263: a booking that still waits says so, not 'Yapıldı'", async () => {
+    rows = [row({ id: 42, action: "create_booking", kind: "booking", label: { tr: "Talep gönderildi: A 206 · 25.02.2027 10:10", en: "Request sent: A 206 · 25 Feb 2027 10:10" }, state: { tr: "Onay bekliyor", en: "Waiting for approval" } })];
+    renderHelper(<RecentActions />);
+    expect(await screen.findByTestId("helper-recent-status-42")).toHaveTextContent("5 dakika önce · Onay bekliyor");
+    expect(screen.getByTestId("helper-recent-42")).not.toHaveTextContent("Yapıldı");
+  });
+
   it("Geri al posts the row's undo token, refetches and keeps the focus on the row", async () => {
     const undo = vi.spyOn(helperApi, "undo").mockImplementation(async () => {
       rows = rows.map((r) => (r.id === 41 ? { ...r, status: "undone", undoable: false, undo_token: null } : r));

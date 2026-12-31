@@ -79,11 +79,11 @@ async def test_approval_paths_keep_recipients_and_text(env, monkeypatch):  # noq
     c = env.client
     r = await c.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)
     assert r.status_code == 200, r.text
-    gid, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+    gid, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )
     aid, ayse = await env.user("ayse.yilmaz@uni.edu.tr", firstname="Ayşe", lastname="Yılmaz")
@@ -95,11 +95,11 @@ async def test_approval_paths_keep_recipients_and_text(env, monkeypatch):  # noq
     # approvers: the approver only (never the requester), plain text = the bell body, themed HTML in Turkish
     (row,) = await _rows("approval_requested")
     (bell,) = await _bell(gid, "approval.requested")
-    assert row.to_email == "gozde.ayrancigil@uni.edu.tr" and row.body == bell.body and row.subject == bell.title
+    assert row.to_email == "cantan.kuzudizen@uni.edu.tr" and row.body == bell.body and row.subject == bell.title
     assert row.status == "SENT" and row.link and row.link.startswith("/approvals?request=") and row.locale == "tr"
-    (msg,) = _sent_to("gozde.ayrancigil@uni.edu.tr")
+    (msg,) = _sent_to("cantan.kuzudizen@uni.edu.tr")
     (receipt,) = _sent_to("ayse.yilmaz@uni.edu.tr")  # RF-11: her own receipt, never the approver's notice
-    assert receipt["Subject"].startswith("Talebiniz alındı: A 102, 19.02.2026 P1")
+    assert receipt["Subject"].startswith("Talebiniz alındı: A 102, 19.02.2026 1. ders")
     plain, html = _parts(msg)
     assert plain.startswith(bell.body.strip()) and "Talebi incele: https://plan.uni.edu.tr/approvals?request=" in plain
     assert '<html lang="tr"' in html and "Onay bekliyor" in html and "/decide" not in html
@@ -109,7 +109,7 @@ async def test_approval_paths_keep_recipients_and_text(env, monkeypatch):  # noq
     r = await c.post(
         f"{APPR}/{req_id}/decide",
         json={"decision": "reject", "reason_code": "capacity", "note": "102 kişilik BME 419 sığmaz"},
-        headers=gozde,
+        headers=cantan,
     )
     assert r.status_code == 200, r.text
     await worker.wait_idle()
@@ -120,7 +120,7 @@ async def test_approval_paths_keep_recipients_and_text(env, monkeypatch):  # noq
     plain, html = _parts(msg)
     assert plain.startswith(bell.body.strip())
     assert 'data-block="reason"' in html and "BME 419" in html and "Reddedildi" in html
-    assert len(_sent_to("gozde.ayrancigil@uni.edu.tr")) == 1  # nothing more to the approver
+    assert len(_sent_to("cantan.kuzudizen@uni.edu.tr")) == 1  # nothing more to the approver
 
 
 async def test_booking_created_and_cancelled_keep_recipients_and_text(env, monkeypatch):  # noqa: F811
@@ -134,7 +134,7 @@ async def test_booking_created_and_cancelled_keep_recipients_and_text(env, monke
     bid = r.json()["id"]
     await worker.wait_idle()
     (row,) = await _rows("booking_created")
-    (bell,) = await _bell(tid, "booking.created")
+    (bell,) = await _bell(tid, "booking.created_for_you")  # #38: the bell's kind; the mail keeps booking_created
     assert row.to_email == "hatice.ozturk@uni.edu.tr" and row.body == bell.body
     (msg,) = _sent_to("hatice.ozturk@uni.edu.tr")
     plain, html = _parts(msg)
@@ -164,12 +164,30 @@ async def test_password_reset_is_the_themed_code_mail_and_keeps_no_code(env, mon
     plain, html = _parts(msg)
     code = next(line for line in plain.splitlines() if line and " " not in line)
     assert 'data-block="code"' in html and code in html and "Ümit Işık" in plain
-    assert "güvenlik e-postasıdır" in plain and "profile?tab=notifications" not in html
+    assert "güvenlik e-postasıdır" in plain and "profile#notifications" not in html
     assert msg["Subject"] == "Parola sıfırlama kodunuz"
     (row,) = await _rows("password_reset")
     assert code not in row.body and row.locale == "tr"
     ok = await env.client.post("/api/v1/auth/password-reset/confirm", json={"token": code, "password": "yeni-parola-9"})
     assert ok.status_code == 200
+
+
+async def test_444_the_self_service_link_carries_the_code_behind_the_hash_and_works_once(env, monkeypatch):  # noqa: F811
+    await _smtp(env, monkeypatch)
+    await env.user("unutkan@uni.edu.tr", firstname="Ü.", lastname="I.")
+    r = await env.client.post("/api/v1/auth/password-reset/request", json={"email": "unutkan@uni.edu.tr"})
+    assert r.status_code == 202, r.text
+    (msg,) = _sent_to("unutkan@uni.edu.tr")
+    plain, html = _parts(msg)
+    code = next(line for line in plain.splitlines() if line and " " not in line)
+    link = f"https://plan.uni.edu.tr/reset-password#token={code}"  # after the #: in no request, access log or Referer
+    assert link in plain and f'href="{link}"' in html and "?token=" not in plain + html
+    (row,) = await _rows("password_reset")
+    assert row.link == "/reset-password" and code not in f"{row.body}{row.subject}{row.details}"
+    body = {"token": code, "password": "yeni-parola-2026"}
+    assert (await env.client.post("/api/v1/auth/password-reset/confirm", json=body)).status_code == 200
+    again = await env.client.post("/api/v1/auth/password-reset/confirm", json=body)
+    assert again.status_code == 400 and again.json()["detail"]["code"] == "code_expired"
 
 
 async def test_rendering_failure_still_sends_plain_text(env, monkeypatch):  # noqa: F811

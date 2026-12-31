@@ -16,7 +16,7 @@
  */
 import { expect, request as pwRequest, test, type APIRequestContext, type Page } from "@playwright/test";
 import fs from "node:fs";
-import { ackPrivacyNotice, pickSegment } from "./helpers";
+import { ackPrivacyNotice, dismissWelcomeSheet, pickSegment } from "./helpers";
 import { pinLanguage } from "./language";
 
 const REAL = process.env.E2E_REAL === "1";
@@ -24,7 +24,7 @@ const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http
 const SEED_ADMIN = { email: process.env.E2E_ADMIN_EMAIL ?? "admin@smartsched.local", password: process.env.E2E_ADMIN_PASSWORD ?? "Admin-2026!" };
 const TERM_CODE = process.env.E2E_TERM_CODE ?? "2026-BAHAR";
 const STAMP = Date.now().toString(36);
-const ADMIN = { username: `e2e.yonetici.${STAMP}`, email: `e2e.yonetici.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
+const ADMIN = { username: `e2e.yonetici.${STAMP}`, email: `e2e.yonetici.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 const TEACHER = { username: `e2e.hoca.${STAMP}`, email: `e2e.hoca.${STAMP}@uni.edu.tr`, first: "Elif", last: "Şahin", password: "Ogretmen-2026!" };
 const MONDAY = "2026-02-16";
 const THURSDAY = "2026-02-19";
@@ -70,6 +70,7 @@ async function uiLogin(page: Page, identifier: string, password: string) {
   await page.click('[data-testid="login-submit"]');
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await ackPrivacyNotice(page); // a notice published by wave2.spec.ts would cover the app
+  await dismissWelcomeSheet(page); // a new account's welcome sheet would too, a moment after the page settles
 }
 
 test.beforeAll(async () => {
@@ -205,6 +206,7 @@ test("5. a recurring booking skips the 23 Nisan holiday", async ({ page }) => {
   await expect(holidayRow).toContainText("Ulusal Egemenlik ve Çocuk Bayramı");
   await expect(holidayRow).toContainText("Atlanır");
   await expect(sheet.getByTestId("recur-summary")).toContainText("1 tatil");
+  await page.waitForTimeout(500); // "Önizle" became "Rezerve et" in place: a double press on it books nothing (ui/press-once.ts)
   await sheet.getByTestId("book-submit").click();
   await expect(sheet).toBeHidden();
   const mine = await api<{ id: number; date: string; series_id: number | null; room_name: string }[]>("GET", `/bookings/mine?from=${THURSDAY}`, undefined, await loginToken(TEACHER.username, TEACHER.password));
@@ -230,9 +232,12 @@ test("6. the teacher cancels with a reason (one booking, then the whole series)"
   await page.goto("/my-bookings");
   await page.locator(`[data-booking-id="${ctx.seriesBookingId}"] button`).last().click();
   await page.getByTestId("booking-cancel").click();
-  await pickSegment(page, "Tüm seri");
+  // #50: each scope names the dates it takes and the confirm repeats the number (one date is the default)
+  await expect(page.getByRole("button", { name: "1 rezervasyonu iptal et", exact: true })).toBeVisible();
+  const booked = (await api<{ series_id: number | null; room_name: string; status: string }[]>("GET", "/bookings/mine", undefined, token)).filter((b) => b.series_id && b.room_name === "A 102" && b.status === "BOOKED").length;
+  await pickSegment(page, `Tüm seri (${booked} tarih)`);
   await page.locator("#cancel-reason").fill("Dönem planı değişti");
-  await page.getByRole("button", { name: "İptal et", exact: true }).click();
+  await page.getByRole("button", { name: `${booked} rezervasyonu iptal et`, exact: true }).click();
   await expect(page.getByTestId("booking-sheet")).toBeHidden();
   const left = await api<{ series_id: number | null; room_name: string }[]>("GET", "/bookings/mine", undefined, token);
   expect(left.filter((b) => b.series_id && b.room_name === "A 102")).toHaveLength(0);
@@ -288,7 +293,7 @@ test("9. grid orientation (display type × columns), room card and print view", 
     await api("PUT", "/org/settings", { displaytype: "day", d_columns: "periods" });
   }
   await page.goto(`/bookings?date=${MONDAY}&group=${ctx.groupA}`);
-  await expect(page.getByTestId("booking-grid").locator("thead th").first()).toHaveText("Salon");
+  await expect(page.getByTestId("booking-grid").locator("thead th").first()).toHaveText("Derslik");
   // room card from the grid header
   await page.getByTestId("room-info-A101").click();
   await expect(page.getByTestId("room-info")).toContainText("A 101");
@@ -302,7 +307,7 @@ test("9. grid orientation (display type × columns), room card and print view", 
   await expect(page.locator('[data-print-hide]').first()).toBeHidden();
   await expect(page.getByTestId("booking-grid")).toBeVisible();
   await page.emulateMedia({ media: "screen" });
-  await expect(page.getByTestId("print")).toBeVisible();
+  await expect(page.getByTestId("toolbar-more")).toBeVisible();
 });
 
 test("10. maintenance mode stops bookings for staff, administrators bypass it", async ({ browser }) => {
@@ -377,8 +382,14 @@ test("13. planners see bookings the published timetable overlaps (conflicts afte
     await expect(page.getByTestId("conflicts-list").locator("li")).toHaveCount(bookings);
   }
   await page.goto("/admin");
-  // listed in the setup tabs and in the overview's calendar group
-  await expect(page.getByRole("navigation", { name: "Kurulum" }).getByRole("link", { name: "Rezervasyon çakışmaları", exact: true })).toBeVisible();
+  // IA lane B: the tab strip is gone; the page is a row of the "Salonlar ve kurallar" section on the index and a
+  // rail entry on its sibling pages. #107: a section without an open checklist step starts folded, its header opens it
+  const rooms = page.getByTestId("setup-section-rooms");
+  const fold = rooms.getByRole("button", { name: /^Derslikler ve kurallar/ });
+  await expect(fold).toBeVisible();
+  if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  await expect(rooms.getByTestId("setup-row-conflicts")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Rezervasyon çakışmaları Yayımlanan/ })).toHaveAttribute("href", "/admin/conflicts");
 
   const teacher = await page.context().browser()!.newPage();
@@ -395,23 +406,26 @@ test("14. no escalation: a role manager without planning rights cannot grant, ed
   const roleName = `E2E Rol yöneticisi ${STAMP}`;
   const own = ["setup.roles", "setup.users", "room.view", "book_single.create"];
   const role = await api<{ id: number }>("POST", "/roles", { name: roleName, permissions: own });
-  const mgr = { username: `e2e.rolyon.${STAMP}`, password: "Rolyonetici-2026!" };
+  const mgr = { username: `e2e.rolyon.${STAMP}`, password: "Yesil-Kapi-2026!" };
   await api("POST", "/users", { username: mgr.username, email: `${mgr.username}@uni.edu.tr`, role_id: role.id, password: mgr.password });
   const roles = await api<{ id: number; code: string | null; name: string; permissions: string[] }[]>("GET", "/roles");
   const planner = roles.find((r) => r.code === "PLANNER")!;
   const plannerMissing = planner.permissions.filter((p) => !own.includes(p)).sort();
 
-  // the backend refuses with the missing permissions in the detail
+  // the backend refuses and says which permissions are missing
   const mgrToken = await loginToken(mgr.username, mgr.password);
   const refused = await ctx.api.fetch(`${API}/roles/${planner.id}`, { method: "PUT", data: { description: "x" }, headers: { Authorization: `Bearer ${mgrToken}` } });
   expect(refused.status()).toBe(403);
-  expect(await refused.text()).toContain(plannerMissing[0]!);
+  const tr = JSON.parse(fs.readFileSync("messages/tr.json", "utf-8")) as { crbs: { perm: Record<string, string> }; approvals?: { perm?: Record<string, string> } };
+  const permLabel = (name: string) => tr.crbs.perm[name.replace(".", "_")] ?? tr.approvals?.perm?.[name.replace(".", "_")] ?? name;
+  // in words, never by the code (#285)
+  const why = ((await refused.json()) as { message_tr: string }).message_tr;
+  expect(why).toContain("sizde olmayan izinler gerekiyor");
+  expect(why).not.toContain(plannerMissing[0]!);
 
   await uiLogin(page, mgr.username, mgr.password);
   // role editor: Planner is read-only (names what is missing), cannot be deleted. The built-in role reads as
   // "Planlamacı" (roleLabel, T-R1-30 / T-R1-06) and the missing permissions as their Turkish labels (T-R1-33)
-  const tr = JSON.parse(fs.readFileSync("messages/tr.json", "utf-8")) as { crbs: { perm: Record<string, string> }; approvals?: { perm?: Record<string, string> } };
-  const permLabel = (name: string) => tr.crbs.perm[name.replace(".", "_")] ?? tr.approvals?.perm?.[name.replace(".", "_")] ?? name;
   await page.goto("/admin/roles");
   await page.getByRole("button", { name: /^Planlamacı/ }).click();
   const editor = page.getByTestId("role-editor");

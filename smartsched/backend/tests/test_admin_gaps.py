@@ -27,7 +27,9 @@ async def test_setup_rooms_may_create_and_delete_rooms(env):  # noqa: F811
     _, clerk = await env.user("derslik.yonetici@uni.edu.tr", role=None, role_id=rid)
     c = env.client
     r = await c.post(
-        "/api/v1/rooms", json={"code": "Z 901", "display_name": "Z 901 Seminer", "capacity": 24}, headers=clerk
+        "/api/v1/rooms",
+        json={"code": "Z 901", "create_building": True, "display_name": "Z 901 Seminer", "capacity": 24},
+        headers=clerk,
     )
     assert r.status_code == 201, r.text
     room = r.json()
@@ -103,6 +105,9 @@ async def test_setup_rooms_may_read_the_room_list(env):  # noqa: F811
     r = await env.client.get("/api/v1/rooms", headers=clerk)
     assert r.status_code == 200, r.text
     assert any(x["code"] == "A101" for x in r.json())
-    # a teacher still cannot
+    # #34 (flow-loop round 2): a teacher (room.view) reads the list too; writing a room stays refused
     _, teacher = await env.user("ogretmen.liste@uni.edu.tr")
-    assert (await env.client.get("/api/v1/rooms", headers=teacher)).status_code == 403
+    assert (await env.client.get("/api/v1/rooms", headers=teacher)).status_code == 200
+    assert (
+        await env.client.post("/api/v1/rooms", json={"code": "Z998", "capacity": 5}, headers=teacher)
+    ).status_code == 403

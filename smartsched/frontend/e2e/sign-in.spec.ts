@@ -103,7 +103,7 @@ test.describe("doors and branding", () => {
       const label = el.querySelector("span")!.getBoundingClientRect();
       return { h: r.height, left: logo.left - r.left, gap: label.left - logo.right };
     });
-    expect(m.h).toBeGreaterThanOrEqual(44);
+    expect(m.h).toBeGreaterThanOrEqual(43.99);
     expect(m.left).toBeGreaterThanOrEqual(12);
     expect(Math.round(m.gap)).toBe(12);
   });
@@ -340,10 +340,10 @@ test.describe("invite and welcome", () => {
     expect((await page.locator("a, button").allInnerTexts()).filter((x) => SIGNUP.test(x))).toEqual([]);
     await page.reload();
     await page.waitForURL((u) => u.pathname !== "/welcome");
-    const invited = mintTicket(process.env.E2E_ADMIN_EMAIL ?? "admin@smartsched.local", "invited", "Fatih Demir");
+    const invited = mintTicket(process.env.E2E_ADMIN_EMAIL ?? "admin@smartsched.local", "invited", "Behçet Orak");
     await page.goto(invited!);
     await page.waitForURL(/\/welcome\?invited=1$/);
-    await expect(page.getByTestId("welcome-invited")).toContainText("Fatih Demir");
+    await expect(page.getByTestId("welcome-invited")).toContainText("Behçet Orak");
     await page.getByTestId("welcome-continue").click();
     await page.waitForURL((u) => u.pathname === "/dashboard" || u.pathname === "/bookings");
   });

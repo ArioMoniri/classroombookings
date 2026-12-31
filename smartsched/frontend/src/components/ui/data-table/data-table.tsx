@@ -208,7 +208,7 @@ export function DataTable<Row>({
                     <button
                       type="button"
                       onClick={col?.getToggleSortingHandler()}
-                      className={cn("inline-flex min-w-0 items-center gap-1 rounded-sm hover:text-label-1 focus-visible:outline-2 focus-visible:outline-(--focus)", c.align === "end" && "flex-row-reverse")}
+                      className={cn("inline-flex min-w-0 items-center gap-1 rounded-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 hover:text-label-1 focus-visible:outline-2 focus-visible:outline-(--focus)", c.align === "end" && "flex-row-reverse")}
                     >
                       <span className="truncate">{c.headerNode ?? c.header}</span>
                       {sorted === "asc" ? <ArrowUp aria-hidden className="size-3 shrink-0" /> : sorted === "desc" ? <ArrowDown aria-hidden className="size-3 shrink-0" /> : null}
@@ -347,7 +347,7 @@ function DataCard<Row>({
 
 /** Vercel-style status: an 8 px dot + one word; colour is never the only cue (G4). `pending` is a hollow ring in
  *  label-2 ("Davet bekliyor", "Bağlantı bekliyor"; sign-in.md §14): the shape, not a hue, says "not yet". */
-export function StatusDot({ tone, children, className }: { tone: "feasible" | "infeasible" | "warning" | "locked" | "neutral" | "tint" | "pending"; children: React.ReactNode; className?: string }) {
+export function StatusDot({ tone, children, className, wrap = false }: { /** a sentence that must be read whole (a list of missing fields) breaks into lines instead of ending in "…" */ wrap?: boolean; tone: "feasible" | "infeasible" | "warning" | "locked" | "neutral" | "tint" | "pending"; children: React.ReactNode; className?: string }) {
   const dot =
     tone === "neutral"
       ? "bg-label-3"
@@ -357,9 +357,9 @@ export function StatusDot({ tone, children, className }: { tone: "feasible" | "i
           ? "bg-tint"
           : { feasible: "bg-status-feasible-solid", infeasible: "bg-status-infeasible-solid", warning: "bg-status-warning-solid", locked: "bg-status-locked-solid" }[tone]
   return (
-    <span data-slot="status-dot" data-tone={tone} className={cn("inline-flex min-w-0 items-center gap-2 type-callout text-label-1", className)}>
-      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dot)} />
-      <span className="truncate">{children}</span>
+    <span data-slot="status-dot" data-tone={tone} className={cn("inline-flex min-w-0 gap-2 type-callout text-label-1", wrap ? "items-start" : "items-center", className)}>
+      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", wrap && "mt-1.5", dot)} />
+      <span className={wrap ? "min-w-0" : "truncate"}>{children}</span>
     </span>
   )
 }

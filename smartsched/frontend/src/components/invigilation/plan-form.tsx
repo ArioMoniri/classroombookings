@@ -45,7 +45,7 @@ export function validateParams(v: Values): Partial<Record<NumKey | "max_per_room
   return bad;
 }
 
-export function PlanFormDialog({ open, mode, onOpenChange, examRunId, parent, onStarted }: { open: boolean; mode: "new" | "rerun"; onOpenChange: (v: boolean) => void; examRunId: number; parent: PlanBrief | null; onStarted: (planId: number) => void }) {
+export function PlanFormDialog({ open, mode, onOpenChange, examRunId, parent, noSeats = false, onStarted }: { open: boolean; mode: "new" | "rerun"; onOpenChange: (v: boolean) => void; examRunId: number; parent: PlanBrief | null; /** an imported board: nothing to staff, said before the plan is made (#194) */ noSeats?: boolean; onStarted: (planId: number) => void }) {
   const { t, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const id = useId();
@@ -141,6 +141,7 @@ export function PlanFormDialog({ open, mode, onOpenChange, examRunId, parent, on
         }}
         noValidate
       >
+        {noSeats ? <Alert tone="warning" title={t("invigilation.boardRunTitle")} data-testid="invig-form-no-seats">{t("invigilation.boardRunBody")}</Alert> : null}
         <label className="flex flex-col gap-1" htmlFor={`${id}-label`}>
           <span className="type-footnote font-medium text-label-1">{t("invigilation.form.label")}</span>
           <Input id={`${id}-label`} maxLength={255} value={label} placeholder={t("invigilation.form.labelPlaceholder")} onChange={(e) => setLabel(e.target.value)} data-testid="invig-param-label" />

@@ -15,7 +15,7 @@
  *   E2E_REAL=1 NEXT_PUBLIC_API_URL=http://127.0.0.1:<api> PW_PORT=<web> npx playwright test vo-admin
  */
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, login } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, fillDate, login } from "./helpers";
 import { API, DESKTOP, FAKE_MIC, PHONE, ctxFor, focusNotOnBody, m01, m02m03 } from "./vo-setup";
 
 const BASE = `http://127.0.0.1:${process.env.PW_PORT ?? 3100}`;
@@ -60,6 +60,10 @@ test("1–4. providers, the voice route, the Ses card and voice limits at 1440; 
   await card.getByTestId("ai-key-deepgram-api_key").fill("e2e-placeholder-deepgram-key-0001");
   await card.getByTestId("ai-transfer-deepgram").locator("summary").click();
   await card.getByTestId("ai-transfer-mech-deepgram").selectOption("standard_contract");
+  await card.getByTestId("ai-transfer-zdr-deepgram").selectOption("true");
+  await card.getByLabel("Verinin işlendiği bölge").fill("test");
+  await fillDate(card.getByLabel("Standart sözleşme tarihi"), "2026-10-01");
+  await fillDate(card.getByLabel("Kurula bildirim tarihi"), "2026-10-02");
   const voiceBox = card.getByTestId("ai-transfer-voice-deepgram");
   if (!(await voiceBox.isChecked())) await voiceBox.click(); // a rerun finds it ticked
   await card.getByLabel("Ses kaydının sağlayıcıda saklanma süresi").fill("Saklanmaz");

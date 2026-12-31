@@ -10,12 +10,15 @@ import { memo, useMemo, useState, type PointerEvent as ReactPointerEvent } from 
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
+import { intlLocale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { dayName, formatDate } from "@/lib/time";
+import { holidayLine, holidayName } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
 import { dateOf, monthGrid, parseIso, weekDayOf, weekTypeKey } from "./model/dates";
 import { countStep, heatStep, weeklyMean, type HeatMetric, type HeatValue } from "./model/heat";
-import type { CalendarModel } from "./model/index-model";
+import { closedDay, type CalendarModel } from "./model/index-model";
+import { weeksCovered } from "./model/view-state";
 import { BareButton } from "@/components/shell/bare-button";
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -73,6 +76,9 @@ function TermHeatImpl(p: HeatLensProps & { onBrush: (weeks: [number, number] | n
   const max = useMax(p.model, p.heat, p.metric, p.unplacedByDay);
   const step = (v: number) => (p.metric === "occupancy" ? heatStep(v) : countStep(v, max));
   const weeks = p.model.weeks;
+  // a week the board has no sheet for is unknown, not free: it stays out of the average (#191)
+  const board = weeksCovered(p.model);
+  const covered = board.length ? board : weeks;
   const weekInfo = new Map(p.model.index.weeks.map((w) => [w.index, w]));
   const buildings = p.model.buildings;
 
@@ -80,7 +86,8 @@ function TermHeatImpl(p: HeatLensProps & { onBrush: (weeks: [number, number] | n
     const date = dateOf(p.model.index.weeks, w, d);
     const occ = v?.occupied ?? 0;
     const blk = v?.blocked ?? 0;
-    return `${t("calendar.heat.cell", { w, date: date ? formatDate(date, locale, { day: "numeric", month: "long" }) : "", p: Math.round((v?.occupancy ?? 0) * 100), occ: occ + blk, cap: v?.capacity ?? 0, c: v?.conflicts ?? 0 })} · ${t("calendar.heat.split2", { a: Math.round((occ / Math.max(1, v?.capacity ?? 1)) * 100), b: Math.round((blk / Math.max(1, v?.capacity ?? 1)) * 100) })}`;
+    const holiday = closedDay(p.model, w, d);
+    return `${holiday ? `${holidayLine(holiday.name, t)} · ` : ""}${t("calendar.heat.cell", { w, date: date ? formatDate(date, locale, { day: "numeric", month: "long" }) : "", p: Math.round((v?.occupancy ?? 0) * 100), occ: occ + blk, cap: v?.capacity ?? 0, c: v?.conflicts ?? 0 })} · ${t("calendar.heat.split2", { a: Math.round((occ / Math.max(1, v?.capacity ?? 1)) * 100), b: Math.round((blk / Math.max(1, v?.capacity ?? 1)) * 100) })}`;
   };
 
   const onCellDown = (e: ReactPointerEvent<HTMLButtonElement>, w: number) => {
@@ -123,9 +130,9 @@ function TermHeatImpl(p: HeatLensProps & { onBrush: (weeks: [number, number] | n
                 <BareButton
                   key={d}
                   role="gridcell"
-                  className={cn("cal-heat flex items-center justify-center rounded-[6px] type-caption font-semibold tabular-nums outline-offset-1", brushed && "outline-2 outline-(--accent)", w === p.currentWeek && !bld && "ring-1 ring-(--hairline-strong)")}
+                  className={cn("cal-heat flex items-center justify-center rounded-sm type-caption font-semibold tabular-nums outline-offset-1", brushed && "outline-2 outline-(--accent)", w === p.currentWeek && !bld && "ring-1 ring-(--hairline-strong)")}
                   data-step={s}
-                  data-holiday={kind === "holiday" ? "true" : undefined}
+                  data-holiday={kind === "holiday" || closedDay(p.model, w, d) ? "true" : undefined}
                   data-week={bld ? undefined : w}
                   data-day={bld ? undefined : d}
                   style={{ width: cellW, height: cellH }}
@@ -156,10 +163,10 @@ function TermHeatImpl(p: HeatLensProps & { onBrush: (weeks: [number, number] | n
       })}
       {bld ? null : (
         <div role="row" className="contents">
-          <span className="type-caption text-label-2">{t("calendar.heat.dayAvg")}</span>
+          <span role="rowheader" className="type-caption text-label-2">{t("calendar.heat.dayAvg")}</span>
           {DAYS.map((d) => {
-            const avg = weeks.reduce((s, w) => s + (p.heat.get(`${w}:${d}`)?.occupancy ?? 0), 0) / Math.max(1, weeks.length);
-            return <span key={d} className="text-center type-caption font-semibold tabular-nums">{t("calendar.heat.cellShort", { p: Math.round(avg * 100) })}</span>;
+            const avg = covered.reduce((s, w) => s + (p.heat.get(`${w}:${d}`)?.occupancy ?? 0), 0) / Math.max(1, covered.length);
+            return <span key={d} role="gridcell" className="text-center type-caption font-semibold tabular-nums">{t("calendar.heat.cellShort", { p: Math.round(avg * 100) })}</span>;
           })}
           <span />
         </div>
@@ -224,7 +231,7 @@ function HeatLegend({ metric, max }: { metric: HeatMetric; max: number }) {
     <div className="mt-3 flex flex-wrap items-center gap-1.5 type-caption text-label-2" aria-label={t("calendar.heat.legend")}>
       {labels.map((l, i) => (
         <span key={l + i} className="flex items-center gap-1">
-          <span className="cal-heat inline-block size-3.5 rounded-[4px] edge-hairline" data-step={i} />
+          <span className="cal-heat inline-block size-3.5 rounded-xs edge-hairline" data-step={i} />
           {l}
         </span>
       ))}
@@ -239,7 +246,7 @@ function MonthHeatImpl(p: HeatLensProps & { month: string; onMonth: (m: string) 
   const [y, m] = p.month.split("-").map(Number);
   const cells = useMemo(() => monthGrid(y, m), [y, m]);
   const max = useMax(p.model, p.heat, p.metric, p.unplacedByDay);
-  const title = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(parseIso(`${p.month}-01`));
+  const title = new Intl.DateTimeFormat(intlLocale(locale), { month: "long", year: "numeric", timeZone: "UTC" }).format(parseIso(`${p.month}-01`));
   const shift = (n: number) => {
     const d = new Date(Date.UTC(y, m - 1 + n, 1));
     p.onMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
@@ -274,24 +281,25 @@ function MonthHeatImpl(p: HeatLensProps & { month: string; onMonth: (m: string) 
                 const outMonth = Number(iso.slice(5, 7)) !== m;
                 const today = iso === p.todayIso;
                 const kind = pos ? weekTypeKey(p.model.index.weeks.find((x) => x.index === pos.week)?.kind ?? "LECTURE") : "lecture";
+                const holiday = pos ? closedDay(p.model, pos.week, pos.day) : null;
                 return (
                   <BareButton
                     key={iso}
                     role="gridcell"
                     aria-current={today ? "date" : undefined}
-                    aria-label={inTerm && pos ? `${formatDate(iso, locale, { day: "numeric", month: "long" })}, ${t("calendar.heat.cell", { w: pos.week, date: "", p: Math.round((v?.occupancy ?? 0) * 100), occ: (v?.occupied ?? 0) + (v?.blocked ?? 0), cap: v?.capacity ?? 0, c: v?.conflicts ?? 0 })}` : `${formatDate(iso, locale, { day: "numeric", month: "long" })}, ${t("calendar.heat.outOfTerm")}`}
+                    aria-label={inTerm && pos ? `${formatDate(iso, locale, { day: "numeric", month: "long" })}, ${holiday ? `${holidayLine(holiday.name, t)}, ` : ""}${t("calendar.heat.cell", { w: pos.week, date: "", p: Math.round((v?.occupancy ?? 0) * 100), occ: (v?.occupied ?? 0) + (v?.blocked ?? 0), cap: v?.capacity ?? 0, c: v?.conflicts ?? 0 })}` : `${formatDate(iso, locale, { day: "numeric", month: "long" })}, ${t("calendar.heat.outOfTerm")}`}
                     disabled={!inTerm}
-                    className={cn("cal-heat relative flex flex-col items-start justify-between rounded-[8px] p-2 text-left", outMonth && "opacity-60")}
+                    className={cn("cal-heat relative flex flex-col items-start justify-between rounded-md p-2 text-left", outMonth && "opacity-60")}
                     data-step={s}
                     data-out={!inTerm ? "true" : undefined}
-                    data-holiday={kind === "holiday" ? "true" : undefined}
+                    data-holiday={kind === "holiday" || holiday ? "true" : undefined}
                     onClick={() => pos && p.onPick(pos.week, pos.day)}
                   >
                     <span className={cn("flex size-6 items-center justify-center rounded-full type-footnote font-semibold tabular-nums", today && "bg-tint text-tint-foreground")}>{Number(iso.slice(8))}</span>
                     {inTerm ? (
                       <span className="flex w-full flex-col gap-0.5">
                         {kind === "final" ? <span className="type-caption">{t("calendar.weekType.final")}</span> : null}
-                        {kind === "holiday" ? <span className="type-caption">{t("calendar.weekType.holiday")}</span> : null}
+                        {kind === "holiday" || holiday ? <span className="w-full truncate type-caption">{holidayName(holiday?.name, t)}</span> : null}
                         {v?.conflicts ? <span className="type-caption">▲ {t("calendar.heat.conflictCount", { n: v.conflicts })}</span> : null}
                         <span className="type-title-2 leading-6 font-semibold tabular-nums">{cellText(p.metric, raw, t)}</span>
                       </span>

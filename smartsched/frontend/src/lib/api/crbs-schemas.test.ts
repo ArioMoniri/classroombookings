@@ -7,7 +7,7 @@ describe("crbs.ts response schemas keep the backend's additive fields (round-1 s
       created: 1,
       results: [
         { line: 1, username: "ayse", status: "success", error: null, warning: "Parola sıfırlanacak", warning_tr: "Parola sıfırlanacak", warning_en: "Password will be reset" },
-        { line: 2, username: "fatih", status: "password_empty", error: "Parola yok", error_tr: "Parola yok", error_en: "Password missing" },
+        { line: 2, username: "behcet", status: "password_empty", error: "Parola yok", error_tr: "Parola yok", error_en: "Password missing" },
       ],
       summary: { rows: 2, created: 1, password_empty: 1 },
       summary_tr: "2 satır: 1 oluşturuldu, 1 parola yok",

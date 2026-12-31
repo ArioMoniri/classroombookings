@@ -245,7 +245,7 @@ function HorizonForm({ past, grace }: { past: number; grace: number }) {
           </p>
         ) : null}
         <div>
-          <Button type="submit" variant="outline" shape="rect" disabled={save.isPending} aria-busy={save.isPending || undefined} data-testid="cal-admin-horizon-save">
+          <Button type="submit" variant="outline" shape="rect" busy={save.isPending} data-testid="cal-admin-horizon-save">
             <BusyLabel busy={save.isPending} label={t("busy.saving")}>
               {t("calendarExport.admin.saveHorizon")}
             </BusyLabel>
@@ -369,7 +369,7 @@ function PushBlocks({ s }: { s: ExportAdminSettings }) {
             aria-invalid={bad ? true : undefined}
             data-testid="cal-admin-domains"
           />
-          <Button type="submit" variant="outline" shape="rect" disabled={pending} aria-busy={pending || undefined} data-testid="cal-admin-domains-save">
+          <Button type="submit" variant="outline" shape="rect" busy={pending} data-testid="cal-admin-domains-save">
             <BusyLabel busy={pending} label={t("busy.saving")}>
               {t("calendarExport.admin.saveDomains")}
             </BusyLabel>

@@ -32,6 +32,14 @@ class PeakCell(BaseModel):
     occupancy: float  # share of bookable rooms occupied
 
 
+class PublishedDelta(BaseModel):
+    """The published plan against the plan that was published before it, measured on ``utilisation_week``."""
+
+    run_id: int
+    conflicts: int
+    utilisation: float
+
+
 class DashboardOut(BaseModel):
     term: TermOut
     current_week: int
@@ -56,4 +64,6 @@ class DashboardOut(BaseModel):
     peak_hours: list[PeakCell]
     blocks_week: int
     conflicts: int
+    #: change since the previously published run of the same kind; None = nothing was published before
+    since_previous: PublishedDelta | None = None
     last_runs: list[RunOut]

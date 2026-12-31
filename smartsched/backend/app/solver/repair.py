@@ -22,11 +22,12 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
+from app.solver.constraints import effective_constraints
 from app.solver.cpsat import solve
 from app.solver.domains import TimeOption, normalize_input, weeks_intersect
-from app.solver.evaluate import Violation, index_assignments
+from app.solver.evaluate import Evaluation, Violation, index_assignments
 from app.solver.model import Assignment, Event, SolverInput, SolverResult
-from app.solver.scoring import evaluate
+from app.solver.scoring import evaluate, soft_terms
 from app.solver.weeksplit import WeekSplit, split_blocked_weeks, split_by_rows, to_original
 
 #: largest chain of moved events :func:`minimal_change` puts back together (a swap cycle is 2; the Güz room
@@ -118,6 +119,15 @@ def _rows_by_event(inp: SolverInput, assignments: Iterable[Assignment]) -> dict[
     return out
 
 
+def _several_places(rows_by_root: Mapping[int, list[Assignment]]) -> dict[int, list[Assignment]]:
+    """The events whose rows differ in time or room (their room changes between weeks)."""
+    return {
+        root: rows
+        for root, rows in rows_by_root.items()
+        if len(rows) > 1 and len({(a.day, a.start, a.end, tuple(sorted(a.room_ids))) for a in rows}) > 1
+    }
+
+
 def _segment_rows(split: WeekSplit, rows_by_root: dict[int, list[Assignment]]) -> list[Assignment]:
     """One assignment per segment event: the stored row covering most of the segment's weeks, re-keyed to it."""
     out: list[Assignment] = []
@@ -138,6 +148,7 @@ def segment_view(
     *,
     split_weeks: bool = True,
     unlocked_forbidden_tags: Mapping[int, frozenset[str]] | None = None,
+    blocked_split: WeekSplit | None = None,
 ) -> SegmentView:
     """The segmented picture of ``assignments`` (several rows per event allowed: one per room set and week range).
 
@@ -145,21 +156,21 @@ def segment_view(
     common free room; ``unlocked_forbidden_tags`` = the tags an event may not use without its lock, as the bridge
     passes them to ``solve_segmented`` — a locked class's moved week never lands in a medicine room); an event whose
     stored rows change room between weeks without such a split is split along those rows
-    (:func:`weeksplit.split_by_rows`).  Every segment then has exactly one current placement."""
+    (:func:`weeksplit.split_by_rows`).  Every segment then has exactly one current placement.
+
+    ``blocked_split``: the ``split_blocked_weeks`` of ``inp`` when the caller has it already (it reads the rules and
+    the locks, never the placement)."""
     current = list(assignments)
     rows_by_root = _rows_by_event(inp, current)
     base = replace(inp, previous=tuple(a for rows in rows_by_root.values() for a in rows))
-    split = (
-        split_blocked_weeks(base, unlocked_forbidden_tags=unlocked_forbidden_tags)
-        if split_weeks
-        else WeekSplit(inp=normalize_input(base))
-    )
+    if blocked_split is not None:
+        split = blocked_split
+    elif split_weeks:
+        split = split_blocked_weeks(base, unlocked_forbidden_tags=unlocked_forbidden_tags)
+    else:
+        split = WeekSplit(inp=normalize_input(base))
     if split_weeks:
-        multi = {
-            root: rows
-            for root, rows in rows_by_root.items()
-            if len({(a.day, a.start, a.end, tuple(sorted(a.room_ids))) for a in rows}) > 1
-        }
+        multi = _several_places(rows_by_root)
         if multi:
             split = split_by_rows(split, multi)
     seg_current = _segment_rows(split, rows_by_root)
@@ -363,9 +374,7 @@ def minimal_change(view: SegmentView, result: SolverResult, scope: Iterable[int]
     if not reverted:
         return []
     final = [after[k] for k in sorted(after)]
-    hard, soft, breakdown = score(
-        replace(sinp, events=tuple(e for e in sinp.events if e.id in after), best_effort=False), final
-    )
+    ev = evaluate(replace(sinp, events=tuple(e for e in sinp.events if e.id in after), best_effort=False), final)
     restored = {eid for eid in reverted if eid not in {a.event_id for a in result.assignments}}
     if restored:
         # classes put back in their published cell are placed again: their "cannot be placed" lines go
@@ -384,8 +393,8 @@ def minimal_change(view: SegmentView, result: SolverResult, scope: Iterable[int]
             result.stats["unplaced_ids"] = [i for i in result.stats["unplaced_ids"] if i not in restored]
         result.stats["restored_to_published"] = sorted(view.roots(restored))
     result.assignments = final
-    result.hard_score, result.soft_score = hard, soft
-    result.objective_breakdown = breakdown
+    result.hard_score = ev.hard_score()
+    _set_soft(result, ev)
     return sorted(view.roots(reverted))
 
 
@@ -401,6 +410,103 @@ def _rows_clash(a: Assignment, ea: Event, b: Assignment, eb: Event) -> bool:
     if set(a.room_ids) & set(b.room_ids) and not (ea.share_room and eb.share_room):
         return True
     return bool(ea.cohort_keys & eb.cohort_keys or ea.instructor_keys & eb.instructor_keys)
+
+
+#: hard rules whose every breach names one class, or two classes that share a room, a cohort or an instructor at
+#: overlapping times (``no_room_overlap`` also judges the seat budget of the rooms exams share: see ``_RowsCheck``)
+_LOCAL_RULES = frozenset(
+    {
+        "building_preference",
+        "capacity",
+        "day_window",
+        "evening_programs_in_buildings",
+        "fixed_time",
+        "no_cohort_overlap",
+        "no_instructor_overlap",
+        "no_room_overlap",
+        "room_closed",
+        "room_forbid",
+        "room_pin",
+        "room_preference",
+        "room_reserved_for",
+        "room_tags",
+        "stability",
+    }
+)
+
+
+class _RowsCheck:
+    """Hard violations of a timetable given as rows per original event: the count of :func:`segment_view` +
+    :func:`_hard_count`, without rebuilding for every candidate what no candidate changes.
+
+    The split of the blocked weeks depends on the rules and the locks only, so it is made once.  When a candidate
+    changes the rows of a few events, only those events and the ones that can clash with them (same room, cohort or
+    instructor at an overlapping time, before or after the change) are counted before and after; every other breach
+    is the same on both sides.  An input with a hard rule that judges larger groups (exams per day, one room for a
+    group) is counted in full."""
+
+    def __init__(self, inp: SolverInput, unlocked_forbidden_tags: Mapping[int, frozenset[str]] | None) -> None:
+        self.split = split_blocked_weeks(inp, unlocked_forbidden_tags=unlocked_forbidden_tags)
+        self.events = {e.id: e for e in inp.events}
+        self.keys = {
+            e.id: frozenset([("c", k) for k in e.cohort_keys] + [("i", k) for k in e.instructor_keys])
+            for e in inp.events
+        }
+        self.parts: dict[int, list[Event]] = defaultdict(list)
+        for e in self.split.inp.events:
+            self.parts[self.split.origin_of(e.id)].append(e)
+        self.first_free_id = min([0, *(e.id for e in self.split.inp.events)]) - 1
+        self.local = all(c.kind in _LOCAL_RULES for c in effective_constraints(self.split.inp)[0] if c.hard)
+
+    def view(self, rows: Mapping[int, list[Assignment]]) -> SegmentView:
+        flat = [a for k in sorted(rows) for a in rows[k]]
+        return segment_view(self.split.inp, flat, blocked_split=self.split)
+
+    def count(self, rows: Mapping[int, list[Assignment]], only: Iterable[int] | None = None) -> int:
+        """Hard violations of ``rows``; ``only`` = of the timetable reduced to these events."""
+        if only is None:
+            view = self.view(rows)
+            return _hard_count(view.inp, view.current)
+        part = {i: rows[i] for i in sorted(only) if i in rows}
+        events = tuple(e for i in part for e in self.parts[i])
+        split = replace(self.split, inp=replace(self.split.inp, events=events, previous=()))
+        multi = _several_places(part)
+        if multi:
+            split = split_by_rows(split, multi, next_id=self.first_free_id)
+        return _hard_count(split.inp, _segment_rows(split, part))
+
+    def count_after(
+        self, before: Mapping[int, list[Assignment]], v_before: int, after: Mapping[int, list[Assignment]]
+    ) -> int:
+        """Hard violations of ``after``, given the ``v_before`` of ``before``."""
+        changed = {i for i in before if after.get(i) is not before[i]} | {i for i in after if i not in before}
+        if not changed:
+            return v_before
+        if not self.local:
+            return self.count(after)
+        near = changed | self._near(changed, before) | self._near(changed, after)
+        return v_before - self.count(before, near) + self.count(after, near)
+
+    def _near(self, changed: set[int], rows: Mapping[int, list[Assignment]]) -> set[int]:
+        """The events of ``rows`` that can clash with an event of ``changed`` placed there, sharing events as one
+        group (their seats are counted together)."""
+        mine = [(a, frozenset(a.room_ids), self.keys[i]) for i in changed for a in rows.get(i, ())]
+        days = {a.day for a, _r, _k in mine}
+        out: set[int] = set()
+        for y, theirs in rows.items():
+            for b in theirs:
+                if b.day in days and any(
+                    a.day == b.day
+                    and a.start <= b.end
+                    and b.start <= a.end
+                    and not (rooms.isdisjoint(b.room_ids) and keys.isdisjoint(self.keys[y]))
+                    for a, rooms, keys in mine
+                ):
+                    out.add(y)
+                    break
+        if any(self.events[i].share_room for i in changed | out):
+            out |= {i for i in rows if self.events[i].share_room}
+        return out
 
 
 def _cells(rows: list[Assignment]) -> frozenset[tuple[int, int, int, tuple[int, ...], frozenset[int]]]:
@@ -444,19 +550,31 @@ def keep_published(
 
     events = {e.id: e for e in inp.events}
     scope_ids = {int(i) for i in scope}
-    base: dict[int, list[Assignment]] = _rows_by_event(inp, current)
+    # the published rows in the weeks the class has now: the board can show it in a week it no longer has
+    in_weeks = (
+        replace(a, weeks=a.weeks & w) if (w := events[a.event_id].weeks) else a for a in current if a.event_id in events
+    )
+    base: dict[int, list[Assignment]] = _rows_by_event(inp, (a for a in in_weeks if a.weeks))
     after: dict[int, list[Assignment]] = _rows_by_event(inp, result.assignments)
     cost_inp = replace(inp, previous=tuple(a for rows in base.values() for a in rows))
 
-    def flat(rows: dict[int, list[Assignment]]) -> list[Assignment]:
-        return [a for k in sorted(rows) for a in rows[k]]
-
-    def violations(rows: dict[int, list[Assignment]]) -> int:
-        view = segment_view(inp, flat(rows), unlocked_forbidden_tags=unlocked_forbidden_tags)
-        return _hard_count(view.inp, view.current)
+    check = _RowsCheck(inp, unlocked_forbidden_tags)
 
     def pair_clash(x: int, mine: list[Assignment], y: int, theirs: list[Assignment]) -> bool:
         return any(_rows_clash(a, events[x], b, events[y]) for a in mine for b in theirs)
+
+    def whole(eid: int) -> bool:
+        """The published rows are the class as it is asked for now: every row as long as its lesson, and no week lost
+        that the solve placed.  Else putting it back would shorten it, which the count of hard violations misses."""
+        e = events[eid]
+        length = e.locked.end - e.locked.start + 1 if e.locked else e.duration
+        if any(a.end - a.start + 1 != length for a in base[eid]):
+            return False
+
+        def weeks(rows: list[Assignment]) -> frozenset[int]:
+            return frozenset().union(*(a.weeks or e.weeks for a in rows))
+
+        return eid not in after or weeks(after[eid]) & e.weeks <= weeks(base[eid])
 
     def clashing(rows: dict[int, list[Assignment]], eid: int, mine: list[Assignment]) -> list[int]:
         """The events in the way of ``eid`` at ``mine``; an unmoved published class that already shared the cell with it
@@ -476,7 +594,7 @@ def keep_published(
         ]
 
     after_before = dict(after)  # the solve's own rows (an evicted newcomer's cell, for its diagnosis)
-    v_now = violations(after)
+    v_now = check.count(after)
     cost_now = pol.cost(cost_inp, after)
     reverted: list[int] = []
     restored: list[int] = []
@@ -488,17 +606,17 @@ def keep_published(
         for eid in sorted(base):
             if eid in scope_ids or eid not in after or _cells(after[eid]) == _cells(base[eid]):
                 continue
-            if clashing(after, eid, base[eid]):
+            if not whole(eid) or clashing(after, eid, base[eid]):
                 continue
             trial = {**after, eid: base[eid]}
-            v = violations(trial)
+            v = check.count_after(after, v_now, trial)
             if v <= v_now:
                 after, v_now = trial, v
                 reverted.append(eid)
                 changed = True
         # 2) a published class that was dropped: put back, evicting newcomers of no higher rank
         lost = sorted(
-            (x for x in base if x not in after and x not in scope_ids),
+            (x for x in base if x not in after and x not in scope_ids and whole(x)),
             key=lambda x: (*(-r for r in _rank(events[x])), x),
         )
         for eid in lost:
@@ -518,7 +636,7 @@ def keep_published(
                         else:
                             del trial[y]
                             out_now.append(y)
-                    elif _cells(trial[y]) != _cells(base[y]) and y not in back:
+                    elif _cells(trial[y]) != _cells(base[y]) and y not in back and whole(y):
                         trial[y] = base[y]
                         back.append(y)
                         queue.append(y)
@@ -529,13 +647,13 @@ def keep_published(
                         break
             if not ok:
                 continue
-            v = violations(trial)
+            v = check.count_after(after, v_now, trial)
             if v > v_now or pol.cost(cost_inp, trial) > cost_now:
                 continue
             for y in list(out_now):  # an evicted newcomer that fits after all stays
                 if not clashing(trial, y, after[y]):
                     t2 = {**trial, y: after[y]}
-                    v2 = violations(t2)
+                    v2 = check.count_after(trial, v, t2)
                     if v2 <= v:
                         trial, v = t2, v2
                         out_now.remove(y)
@@ -547,16 +665,15 @@ def keep_published(
             changed = True
     if not (reverted or restored or evicted):
         return {"reverted": [], "restored": [], "evicted": []}
-    final = flat(after)
+    view = check.view(after)
+    final = [a for k in sorted(after) for a in after[k]]
     gone = set(evicted)
     back_in = set(restored)
     result.assignments = final
     # the solver's hard score stands (no hard violation was added); the soft score follows the new placement
-    view = segment_view(inp, final, unlocked_forbidden_tags=unlocked_forbidden_tags)
     placed = {a.event_id for a in view.current}
     sub = replace(view.inp, events=tuple(e for e in view.inp.events if e.id in placed), best_effort=False)
-    _hard, soft, breakdown = score(sub, view.current)
-    result.soft_score, result.objective_breakdown = soft, breakdown
+    _set_soft(result, evaluate(sub, view.current))
     diags = [
         d
         for d in result.diagnoses
@@ -692,6 +809,12 @@ def moved_diff(before: Iterable[Assignment], after: Iterable[Assignment]) -> lis
 def validate(inp: SolverInput, assignments: Iterable[Assignment]) -> list[Violation]:
     """Every hard violation (``hard=True``) and soft penalty (``hard=False``) of the assignments."""
     return evaluate(inp, list(assignments)).violations
+
+
+def _set_soft(result: SolverResult, ev: Evaluation) -> None:
+    result.soft_score = ev.soft_score()
+    result.objective_breakdown = dict(sorted(ev.penalties.items()))
+    result.stats["soft_terms"] = soft_terms(ev)
 
 
 def score(inp: SolverInput, assignments: Iterable[Assignment]) -> tuple[int, int, dict[str, int]]:

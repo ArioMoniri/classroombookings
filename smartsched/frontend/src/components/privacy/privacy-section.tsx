@@ -1,7 +1,7 @@
 "use client";
 /**
  * Profil › Gizlilik (A4 KVKK; `GET /me/privacy`): the institution's current privacy notice with the acknowledgement,
- * the consents with what withdrawing each one does (it applies at once: SMS deletes the linked phone numbers, photo the
+ * the consents with what each one allows and what withdrawing it does (it applies at once: SMS deletes the linked phone numbers, photo the
  * stored photo, calendar sync revokes the feed links and disconnects the calendars — each confirmed first —, AI keeps the
  * person's data out of later AI requests; the toast shows the server's `effects[]` sentences), and the
  * data requests (KVKK Art. 11): a self-service export (a zip built at download time, 7 days), and erasure,
@@ -50,7 +50,7 @@ export function PrivacySection() {
     <section aria-labelledby="pf-privacy" id="privacy" className="scroll-mt-20" data-testid="privacy-section">
       <SectionTitle id="pf-privacy">{t("privacy.title")}</SectionTitle>
       <div className="flex flex-col gap-4">
-        {q.isLoading ? <Skeleton className="h-32 rounded-xl" /> : null}
+        {q.isLoading ? <Skeleton data-settling className="h-32 rounded-xl" /> : null}
         {q.isError ? <Alert tone="error">{errorText(wave1Error(q.error), locale)}</Alert> : null}
         {q.data ? (
           <>
@@ -112,11 +112,20 @@ function NoticeCard({ notice, needsAck }: { notice: { id: number; version: numbe
   );
 }
 
+/** what switching a consent on allows (#223); the AI row says it in its own text ({@link aiConsentText}) */
+const ALLOWS: Partial<Record<Purpose, MessageKey>> = {
+  sms: "privacy.consent.allows.sms",
+  photo: "privacy.consent.allows.photo",
+  calendar_sync: "privacy.consent.allows.calendar_sync",
+  voice: "privacy.consent.allows.voice",
+};
+
 const CONSEQUENCE: Record<Purpose, MessageKey> = {
   sms: "privacy.consent.consequence.sms",
   photo: "privacy.consent.consequence.photo",
   calendar_sync: "privacy.consent.consequence.calendar_sync",
   ai_personal: "privacy.consent.consequence.ai_personal",
+  voice: "privacy.consent.consequence.voice",
 };
 
 /** The ai_personal row: is the person kept out of AI requests now (the server's `ai_excluded`), and why. */
@@ -164,6 +173,7 @@ function ConsentsCard({ consents, aiDefault, aiExcluded }: { consents: Consent[]
         {consents.map((c) => {
           const id = `consent-${c.purpose}`;
           const purpose = c.purpose as Purpose;
+          const allows = ALLOWS[purpose];
           const ai = purpose === "ai_personal" ? aiConsentText(c, aiDefault, aiExcluded) : null;
           return (
             <li key={c.purpose} className="flex items-start justify-between gap-4 py-3 not-last:edge-hairline-b" data-testid={`consent-${c.purpose}`}>
@@ -179,7 +189,10 @@ function ConsentsCard({ consents, aiDefault, aiExcluded }: { consents: Consent[]
                     <p className="type-footnote text-label-2" data-testid="consent-ai-text">{t(ai.key)}</p>
                   </>
                 ) : (
-                  <p className="type-footnote text-label-2">{CONSEQUENCE[purpose] ? t(CONSEQUENCE[purpose]) : null}</p>
+                  <>
+                    {allows ? <p className="type-footnote text-label-2">{t(allows)}</p> : null}
+                    {CONSEQUENCE[purpose] ? <p className="type-footnote text-label-2">{t(CONSEQUENCE[purpose])}</p> : null}
+                  </>
                 )}
                 <p className="type-footnote text-label-3">{c.granted ? t("privacy.consent.since", { date: when(c.granted_at) }) : c.withdrawn_at ? t("privacy.consent.withdrawnOn", { date: when(c.withdrawn_at) }) : t("privacy.consent.never")}</p>
               </div>

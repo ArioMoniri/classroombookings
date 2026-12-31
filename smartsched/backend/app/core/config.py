@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     metrics_token: str | None = None  # bearer token for scraping /metrics without a user session
     jwt_expire_minutes: int = 60 * 12
+    #: a session started at the identity provider (SSO) ends after this many minutes: an account closed there keeps an
+    #: open SmartSched session until it expires (no SCIM yet). 0 = like every other session; never longer than those
+    sso_session_minutes: int = Field(default=0, ge=0)
 
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     #: proxy hops whose X-Forwarded-For is believed (docs/SECURITY.md F3 / F8): loopback and the Docker bridge
@@ -90,6 +93,10 @@ class Settings(BaseSettings):
     #: how browsers reach the panel (deploy/.env.example PUBLIC_URL); calendar feed links and OAuth redirect URIs
     #: are built from it unless the admin setting integrations.public_url overrides it
     public_url: str | None = None
+
+    #: webhook targets inside the server's own network the operator allows (``activepieces, n8n:5678``; docs/deploy/
+    #: calendar-oauth.md). Empty: none. Cloud metadata and link-local addresses stay refused (services/webhooks.py)
+    webhook_allowed_hosts: str = ""
 
     admin_email: str | None = None
     admin_password: str | None = None
@@ -109,6 +116,9 @@ class Settings(BaseSettings):
     run_cancel_grace_s: float = 30.0  # wait this long for a stopped search to return
     max_active_runs_per_user: int = 3  # QUEUED + RUNNING runs one user may have (429 above)
     sqlite_busy_timeout_ms: int = 15_000
+    # database connections of one process: kept open + extra under load (PostgreSQL's own limit is 100 by default)
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
 
     upload_dir: str = "./uploads"
     #: KVKK guard of recording / test stacks (app/core/kvkk_guard.py, FIX-J E2EA-F01): refuse uploads that still

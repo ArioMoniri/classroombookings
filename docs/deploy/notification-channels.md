@@ -1,8 +1,8 @@
 # Notification channels: what to request from the university, and how to switch each one on
 
 Status: the backend ships complete and tested without real credentials (ledger `notify-channels-apprise-2026-10-15`).
-Every channel is **off** until an administrator enters the institution's sender and the KVKK officer's sign-off is
-recorded. No demo or placeholder sender exists. Design: [docs/product/2026-10-15-integrations-options.md](../product/2026-10-15-integrations-options.md).
+Every channel is **off** until an administrator enters the institution's sender, the KVKK officer's sign-off is
+recorded and the channel's entry in the transfer register is complete. No demo or placeholder sender exists. Design: [docs/product/2026-10-15-integrations-options.md](../product/2026-10-15-integrations-options.md).
 
 Enter the values in the admin settings (the API is `PUT /api/v1/channels/admin/{kind}`; the settings page follows),
 **never in chat, e-mail or a ticket**. The secrets are stored Fernet-encrypted with `APP_SECRET` and are never shown
@@ -14,10 +14,12 @@ again; the page shows only "configured". Rotating `APP_SECRET` makes them unread
 |---|---|---|
 | The public URL of SmartSched (for example `https://smartsched.uni.edu.tr`) | IT / devops | Calendar settings `public_url` (or `PUBLIC_URL` env). Links in messages and the Telegram webhook use it |
 | **KVKK sign-off per channel**: the officer's name, the legal basis (KVKK Art. 9 after Law 7499; for example the Board's standard contract and the date it was notified to the Board) | KVKK officer | `kvkk_signoff: {signed: true, officer, legal_basis}` on each channel. Who signed and when is recorded from the signed-in administrator |
+| **Transfer register entry per channel** (W3E-04): transfer basis, region, zero data retention (yes / no) or the retention period, and for a standard contract its date and the date the Board was notified | KVKK officer, from the agreement with the provider | `transfer: {...}` on each channel ("KVKK aktarım kaydı" on the card). Nothing is prefilled; `transfer_missing` lists the open fields, and the channel sends nothing while one is open |
 | The content mode per channel: `link_only` (default; "SmartSched'de yeni bildirim" + a link, no personal data) or `full` (room, date, periods, decision, reason; never names or notes) | KVKK officer + owner | `content_mode` |
 
 All channels are abroad (Telegram, Meta, Twilio / Vonage, Microsoft, Slack, the browser push services), so each one
-needs its own sign-off. Withdrawing a sign-off (`{signed: false}`) stops sending at once, including rows already queued.
+needs its own sign-off and register entry. A channel that sent before the register existed stops until its entry is
+filled in. Withdrawing a sign-off (`{signed: false}`) stops sending at once, including rows already queued.
 
 ## 1. Browser / phone push (Web Push, VAPID)
 
@@ -124,7 +126,9 @@ officer whether booking notices need İYS registration or count as informational
 ## 5. Microsoft Teams and Slack (department channels)
 
 Phase 1 posts **new requests awaiting approval** to a department's channel (approvers opt in under Profile >
-Notification preferences). A decision about one person never goes to a shared channel. Personal DMs are phase 2
+Notification preferences). The channel is the one of the **room's department**, whichever department the approver
+belongs to: the department of the person responsible for the room, else the departments of the faculty that owns the
+room. A room without either posts to the approver's department; a department without a channel gets no post. A decision about one person never goes to a shared channel. Personal DMs are phase 2
 (a Teams bot app installed by policy; Slack: "Sign in with Slack" plus a bot token).
 
 | Service | Request | Where |
@@ -139,5 +143,7 @@ allowlist and the webhook SSRF guard when saved and before every post.
 
 1. `GET /api/v1/channels/admin`: each channel's `missing` list must be empty and `enabled` true.
 2. A test user links the channel on Profile and presses "Test gönder" (`POST /api/v1/me/channels/{id}/test`).
-3. `GET /api/v1/channels/admin/deliveries` shows `SENT`, or the redacted error and the next retry (1 min, 5 min,
+3. The channel's card shows how many messages the provider accepted this month (rows of removed addresses and erased
+   accounts are not counted, so the provider's invoice stays the reference).
+4. `GET /api/v1/channels/admin/deliveries` shows `SENT`, or the redacted error and the next retry (1 min, 5 min,
    30 min, 2 h, 6 h, then `FAILED`).

@@ -102,7 +102,7 @@ git add infra/aws/POD_ACTION && git commit -m "pod: up" && git push
 
 Append `region=<aws-region>` to override the region, and `pod=universal` (or `branch=claude/smartsched-universal`)
 to act on the second pod: `up pod=universal <timestamp>`, `down destroy pod=universal`. The default pod is
-`gracious` (`claude/gracious-cerf-w1598m`, starts with the institution's imported data); `universal` deploys
+`gracious` (`claude/gracious-cerf-w1598m`, starts with the institution's room list; the workbooks are uploaded, see ONE-CLICK.md); `universal` deploys
 `claude/smartsched-universal`, which starts empty (setup wizard). What a pod loads comes from its branch's
 `smartsched/deploy/profile.env` (smartsched/deploy/README.md "Seed profile"). The pods share nothing: names
 `smartsched-pod*` / `smartsched-universal-pod*`, SSM prefixes `/smartsched` / `/smartsched-universal`, a `Pod`

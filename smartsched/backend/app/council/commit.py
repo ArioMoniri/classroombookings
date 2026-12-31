@@ -14,7 +14,9 @@ rule the university path has. General-path files are written here:
 * timetable entries that are not course codes ("HAZIRLIK", "Staff meeting") as blocks. Course entries
   of a timetable are reported as *observed* and are not imported as bookings, because the requests
   come from the request lists;
-* weeks from the planner; staff as instructors.
+* weeks from the planner; staff as instructors;
+* the holidays of an academic calendar a person accepted in the review (:mod:`app.council.holidays`); exam weeks
+  and the calendar's other rows are only reported.
 
 Every written meeting request carries the planning-list importer's natural key (T-R2-19, D14 / I5:
 ``PL:<term>:id:<digest>#<occurrence>`` = section key + days + occurrence among that section's rows on those days,
@@ -46,26 +48,31 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import safe_files
-from app.council import airows, critic, fastpath, formats, storage
+from app.council import airows, critic, fastpath, formats, holidays, storage, term_dates
 from app.council import text as tx
 from app.council.baseline import as_baseline_run, target_run
 from app.council.dryrun import ChangeRecorder, summarize
 from app.council.memory import legacy_merge_item_id, merge_item_id
 from app.council.reconcile import rid, room_key
 from app.council.review import build_items, decisions, effective_plan
-from app.importers.catalog import Catalog
-from app.importers.identity import meeting_identity, occurrences, plain, time_sort_key
+from app.importers.adopt import HandMadeSections, is_hand_made
+from app.importers.catalog import Catalog, merged_names
+from app.importers.exam_list import exam_snapshot_values
+from app.importers.identity import meeting_identity, meeting_snapshot_fp, occurrences, plain, source_ref, time_sort_key
 from app.importers.normalize import PERIODS, non_person_reason, parse_section_label, parse_weeks
-from app.importers.planning_list import _META, _merge
+from app.importers.planning_list import _META, _merge, _program_key, keep_imported_values
 from app.importers.report import ImportReport
+from app.importers.weekly_grid import ParsedGrid
 from app.models import (
     Block,
     Building,
+    CatalogAlias,
     CouncilJob,
     ExamRequest,
     ImportedSnapshot,
     Instructor,
     MeetingRequest,
+    Program,
     Room,
     Section,
     SectionInstructor,
@@ -74,7 +81,10 @@ from app.models import (
     Week,
 )
 from app.models.base import utcnow
+from app.schemas.names import BUILDING_CODE, BUILDING_NAME, ROOM_CODE, ROOM_NAME, TERM_CODE, TERM_NAME, fit
 from app.services.events import publish_event
+from app.services.term_weeks import add_missing_weeks, weeks_without_sheet
+from app.services.week_snapshots import remember_imported_week
 
 SECTION_MODES = {"F2F", "ONLINE", "HYBRID", "UZEM", "ASYNC", "HOSPITAL", "SIMULATION", "OTHER"}
 
@@ -144,7 +154,7 @@ async def _term(session: AsyncSession, spec: dict[str, Any], *, match: bool = Fa
     """The term of a commit: the one of ``spec.code``; with ``match`` (the code is the planner's, not the caller's)
     else the one existing term the group matches (:mod:`app.council.term_match`: "2026-GUZ" for "2026-2027-GUZ");
     else a new term."""
-    code = str(spec.get("code") or "").strip()[:32]
+    code = fit(spec.get("code"), TERM_CODE)[0]
     if not code:
         raise CommitError("a term code is needed (term.code or a planner group)")
     term = (await session.execute(select(Term).where(Term.code == code))).scalar_one_or_none()
@@ -158,7 +168,7 @@ async def _term(session: AsyncSession, spec: dict[str, Any], *, match: bool = Fa
         start = spec.get("start_date")
         term = Term(
             code=code,
-            name=str(spec.get("name") or code)[:128],
+            name=fit(spec.get("name"), TERM_NAME)[0] or code,
             kind=str(spec.get("kind") or "REGULAR")[:16],
             week_count=int(spec.get("week_count") or 14),
             start_date=date.fromisoformat(start) if start else None,
@@ -178,8 +188,11 @@ class Writer:
         periods: list[dict[str, Any]],
         shas: dict[int, str] | None = None,
         on_conflict: str = "keep",
+        joins: dict[str, int] | None = None,
     ) -> None:
         self.s = session
+        #: "same class" answers of the review (:func:`app.importers.adopt.class_key` -> hand-made section id)
+        self.joins = joins or {}
         #: planner edits (studio snapshots) vs the file: keep the planner's value (default) or take the file's
         self.take = on_conflict == "take"
         self.conflicts: list[dict[str, Any]] = []
@@ -201,6 +214,11 @@ class Writer:
         #: the term's committed meeting requests matched by content in this commit (T-R1-25: one row each)
         self.claimed: set[int] = set()
         self.created: set[int] = set()
+        #: the term's hand-made sections, read when a record has no section yet
+        self.hand_made: HandMadeSections | None = None
+        #: the keys of the term's sections before the general-path records, and the names each programme had
+        self.section_keys: set[str] | None = None
+        self.program_names: dict[int, list[str]] = {}
 
     def key(self, fi: int, i: int) -> str:
         """The key rows had before natural keys (job / file sha + record index): looked up to re-key them."""
@@ -258,20 +276,23 @@ class Writer:
         if k in self.rooms:
             return self.rooms[k]
         room = (await self.s.execute(select(Room).where(Room.code == k))).scalar_one_or_none()
+        if room is None and len(k) > ROOM_CODE.limit:  # a sentence in the code column is no room (FL-R17-ADM-001)
+            self.notes.append(f"room {k[:32]}…: the code is longer than {ROOM_CODE.limit} characters, not created")
+            return None
         if room is None:
             building_id = None
-            if rec.get("building"):
-                bcode = str(rec["building"]).strip().upper()[:16]
+            bcode = fit(str(rec.get("building") or "").upper(), BUILDING_CODE)[0]
+            if bcode:
                 b = (await self.s.execute(select(Building).where(Building.code == bcode))).scalar_one_or_none()
                 if b is None:
-                    b = Building(code=bcode, name=str(rec["building"])[:128])
+                    b = Building(code=bcode, name=fit(rec["building"], BUILDING_NAME)[0] or bcode)
                     self.s.add(b)
                     await self.s.flush()
                 building_id = b.id
             cap = int(rec.get("capacity") or 0)
             room = Room(
                 code=k,
-                display_name=str(rec.get("label") or rec.get("code") or k).splitlines()[0][:64],
+                display_name=fit(str(rec.get("label") or rec.get("code") or k).splitlines()[0], ROOM_NAME)[0] or k,
                 building_id=building_id,
                 floor=(str(rec["floor"])[:8] if rec.get("floor") else None),
                 capacity=cap,
@@ -374,11 +395,30 @@ class Writer:
 
     async def section_key(self, r: dict[str, Any]) -> str:
         """``course|programme canonical|label``: the planning-list importer's section key, so both paths share
-        the term's sections (and, through :func:`meeting_identity`, its meeting requests)."""
+        the term's sections (and, through :func:`meeting_identity`, its meeting requests). A section keeps the key
+        of its first import when its programme is renamed or merged into another (#359), so the file's own spelling
+        and the programme's earlier names are tried before a new key is made."""
         faculty = await self.cat.faculty(r.get("faculty"))
         program = await self.cat.program(r.get("program"), faculty)
         label = _section(r.get("section")) or None
-        return f"{r['course_code']}|{program.canonical_name if program else ''}|{label or ''}"
+        if program is None:
+            return f"{r['course_code']}||{label or ''}"
+        if self.section_keys is None:
+            q = select(Section.source_key).where(Section.term_id == self.term.id)
+            self.section_keys = set((await self.s.execute(q)).scalars())
+        for name in await self.names_of(program, r.get("program")):
+            if (key := f"{r['course_code']}|{name}|{label or ''}") in self.section_keys:
+                return key
+        return f"{r['course_code']}|{program.canonical_name}|{label or ''}"
+
+    async def names_of(self, program: Program, text: Any) -> list[str]:
+        """The canonical names ``program`` may be known by in a key: the file's, its own, its earlier ones."""
+        if program.id not in self.program_names:
+            q = select(CatalogAlias.alias).where(CatalogAlias.entity == "program", CatalogAlias.target_id == program.id)
+            self.program_names[program.id] = sorted((await self.s.execute(q)).scalars())
+        return list(
+            dict.fromkeys([_program_key(text, program), program.canonical_name, *self.program_names[program.id]])
+        )
 
     async def plan_meetings(
         self, records: list[tuple[int, int, dict[str, Any]]]
@@ -469,7 +509,11 @@ class Writer:
             if k in ("source_key", "section_id", "parse_warnings"):
                 continue
             cur = getattr(mr, k)
-            if k in ("source_row_index", "archived"):  # bookkeeping; an archived row the file lists comes back
+            if k in (
+                "source_row_index",
+                "source_ref",
+                "archived",
+            ):  # bookkeeping; an archived row the file lists comes back
                 out[k] = v
             elif k in ("start_period", "end_period"):
                 # a pair: both or neither (a row with one end snapped and the other unknown is no gap to fill)
@@ -514,6 +558,14 @@ class Writer:
             ).scalar_one_or_none()
             if section is not None:
                 break
+        if section is None:  # typed by hand before the file came: the same class, not a twin (L740)
+            if self.hand_made is None:
+                self.hand_made = await HandMadeSections.load(self.s, self.term.id, self.joins)
+            section = self.hand_made.take(r["course_code"], program.id if program else None, label, r.get("program"))
+            if section is not None:
+                section.source_key = skey
+                section.program_id = program.id if program else section.program_id
+                self.counts["sections_adopted"] += 1
         mode = r.get("mode") if r.get("mode") in SECTION_MODES else "F2F"
         years = planned.class_years or list(r.get("class_years") or [])
         enrolment = planned.enrolment if planned.enrolment is not None else r.get("enrolment")
@@ -533,6 +585,7 @@ class Writer:
             )
             self.s.add(section)
             await self.s.flush()
+            keep_imported_values(self.s, {}, [], {section.id: section})
             self.counts["sections"] += 1
         elif planned.merged_rows:  # the section gains the merged class years too (as the importer's does)
             union = sorted({*(int(y) for y in (section.class_years or [])), *years})
@@ -585,6 +638,7 @@ class Writer:
             notes=r.get("notes"),
             source_key=planned.key,
             source_row_index=r["source"].get("row"),
+            source_ref=source_ref(r["source"].get("file"), r["source"].get("sheet"), r["source"].get("row")),
             archived=False,
         )
         # the row under its natural key (either path's), else under a key this writer used before (re-keyed)
@@ -595,10 +649,13 @@ class Writer:
             if repeated:
                 self.counts["duplicates_skipped"] += 1
                 return
+            if mr is not None and is_hand_made(mr.source_key):
+                mr.source_key = planned.key  # the next upload finds it by its key
         if mr is None:
             new = MeetingRequest(**fields)
             self.s.add(new)
             await self.s.flush()
+            keep_imported_values(self.s, {("section", section.id): None}, [new], {section.id: section})
             self.created.add(new.id)  # a row this commit wrote is never the "committed" match of another record
             self.counts["meeting_requests"] += 1
         else:
@@ -610,6 +667,8 @@ class Writer:
                 self.counts["meeting_requests_updated"] += 1
             else:
                 self.unchanged["meeting_requests"] += 1
+            if snap is not None:
+                snap.fingerprint = meeting_snapshot_fp(section.source_row, mr.source_key, mr.source_row_index)
 
     async def exam(self, fi: int, i: int, r: dict[str, Any]) -> None:
         faculty = await self.cat.faculty(r.get("faculty"))
@@ -647,16 +706,29 @@ class Writer:
                 "E", r["course_code"], program.canonical_name if program else "", r.get("date"), r.get("start")
             ),
             source_row_index=r["source"].get("row"),
+            source_ref=source_ref(r["source"].get("file"), r["source"].get("sheet"), r["source"].get("row")),
             archived=False,
         )
-        ex = await self.find(ExamRequest, fields["source_key"], self.key(fi, i))
+        earlier = [
+            self.natural("E", r["course_code"], name, r.get("date"), r.get("start"))
+            for name in (await self.names_of(program, r.get("program")) if program else [])
+            if program and name != program.canonical_name
+        ]
+        ex = await self.find(ExamRequest, fields["source_key"], *earlier, self.key(fi, i))
         if ex is None:
-            self.s.add(ExamRequest(**fields))
+            ex = ExamRequest(**fields)
+            self.s.add(ex)
+            await self.s.flush()
             self.counts["exam_requests"] += 1
         elif self.assign(ex, fields):
             self.counts["exam_requests_updated"] += 1
         else:
             self.unchanged["exam_requests"] += 1
+        snap = await self.snapshot("exam", ex.id)
+        if snap is None:
+            snap = ImportedSnapshot(entity="exam", entity_id=ex.id)
+            self.s.add(snap)
+        snap.values = exam_snapshot_values(fields)
 
     async def booking(self, fi: int, i: int, r: dict[str, Any], week_of: dict[str, int]) -> None:
         if r.get("course_codes"):  # course entries go to the baseline run (app/council/baseline.py)
@@ -707,6 +779,7 @@ class Writer:
         existing = {
             w.index: w for w in (await self.s.execute(select(Week).where(Week.term_id == self.term.id))).scalars()
         }
+        added = await weeks_without_sheet(self.s, list(existing.values()))
         out: dict[str, int] = {}
         for w in group.get("weeks", []):
             idx = int(w["index"])
@@ -714,7 +787,13 @@ class Writer:
                 continue  # beyond the term's own length (a file's longer guess): no week row, no label (R3-S-04)
             if w.get("label"):
                 out[w["label"]] = idx
-            if idx in existing:
+            row = existing.get(idx)
+            if row is not None:
+                if row.index in added and not row.edited:  # a week no board had a sheet for: this file has it
+                    row.label = w.get("label") or None
+                    row.start_date = date.fromisoformat(w["start_date"]) if w.get("start_date") else row.start_date
+                    row.kind = w.get("kind") or "LECTURE"
+                    await remember_imported_week(self.s, row)
                 continue
             self.s.add(
                 Week(
@@ -726,6 +805,7 @@ class Writer:
                 )
             )
             self.counts["weeks"] += 1
+        await add_missing_weeks(self.s, self.term)  # #191: the term's other weeks too
         return out
 
 
@@ -772,9 +852,12 @@ async def _import_fast(
     year: int,
     week_count: int,
     on_conflict: str,
+    joins: dict[str, int],
+    board: ParsedGrid | None = None,
 ) -> ImportReport:
     """One fast-path file through its university importer. A csv / tsv / ods / xls / json / xml export of a
-    known shape is read from its workbook transcoding (:func:`app.council.formats.workbook_for`)."""
+    known shape is read from its workbook transcoding (:func:`app.council.formats.workbook_for`). ``board``: a weekly
+    grid that was already parsed."""
     if shape == "room-master":
         from app.importers.room_master import import_room_master
 
@@ -784,16 +867,61 @@ async def _import_fast(
     if shape == "weekly-grid":
         from app.importers.weekly_grid import import_weekly_grid
 
-        return await import_weekly_grid(session, path, term_code, year=year, filename=name)
+        return await import_weekly_grid(session, path, term_code, year=year, filename=name, parsed=board)
     if shape == "planning-list":
         from app.importers.planning_list import import_planning_list
 
         return await import_planning_list(
-            session, path, term_code, filename=name, week_count=week_count, on_conflict=on_conflict
+            session, path, term_code, filename=name, week_count=week_count, on_conflict=on_conflict, joins=joins
         )
     from app.importers.exam_list import import_exam_list
 
-    return await import_exam_list(session, path, term_code, filename=name)
+    return await import_exam_list(session, path, term_code, filename=name, on_conflict=on_conflict)
+
+
+def _term_values(term: Term) -> dict[str, Any]:
+    return {k: plain(getattr(term, k)) for k in ("name", "week_count", "start_date", "end_date")}
+
+
+def _changes(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, Any]]:
+    return [{"field": k, "from": v, "to": after[k]} for k, v in before.items() if after[k] != v]
+
+
+async def _dated_boards(
+    session: AsyncSession, job: CouncilJob, term: Term, year: int, files: list[int]
+) -> dict[int, ParsedGrid]:
+    """The weekly boards among ``files``, parsed as the importer will write them into ``term`` (which has dates to
+    compare them with; else empty and the importer parses them itself)."""
+    from app.importers.weekly_grid import parse_weekly_grid
+
+    if not files or await term_dates.term_span(session, term) is None:
+        return {}
+    kind = "EXAM" if term.kind in {"FINAL", "BUT"} else "LECTURE"
+    out: dict[int, ParsedGrid] = {}
+    for f in job.files:
+        if f["index"] in files:
+            path = await safe_files.run_isolated(formats.workbook_for, storage.file_path(job.id, f), f["filename"])
+            out[f["index"]] = await safe_files.run_isolated(parse_weekly_grid, path, year, default_kind=kind)
+    return out
+
+
+async def _refuse_outside_dates(
+    session: AsyncSession,
+    job: CouncilJob,
+    term: Term,
+    year: int,
+    boards: dict[int, ParsedGrid],
+    group_weeks: list[dict[str, Any]],
+) -> None:
+    """Refuse a commit that would date the existing ``term``'s weeks outside its own dates (#439)."""
+    sheets = [term_dates.FileWeek(s.week_index, s.start_date, s.kind) for b in boards.values() for s in b.sheets]
+    weeks = await term_dates.written_weeks(session, term, sheets, group_weeks)
+    names = [str(f["filename"]) for f in job.files if f["index"] in boards]
+    names += [s.name for b in boards.values() for s in b.sheets] + [str(w.get("label") or "") for w in group_weeks]
+    says_year = bool(job.year_hint) or any(tx.years_in(x) for x in names)
+    why = await term_dates.refusal(session, term, weeks, assumed_year=None if says_year else year)
+    if why is not None:
+        raise CommitError(**why)
 
 
 async def commit(
@@ -811,13 +939,19 @@ async def commit(
     on_conflict: str = "keep",
     recorder: ChangeRecorder | None = None,
     baseline: dict[str, Any] | None = None,
+    add_holidays: bool = False,
+    confirm_outside_dates: bool = False,
 ) -> dict[str, Any]:
     """Write the chosen files into a term (see the module notes). ``on_conflict``: ``keep`` a planner's studio
     edit when the file changed the same field (default) or ``take`` the file's value; both are reported.
     ``recorder`` (the dry-run's) collects the row changes; otherwise the commit records its own counts.
     ``baseline``: where the schedule maps' course entries go: ``{"mode": "auto"}`` (default, the term's one
     baseline run), ``{"mode": "skip"}`` (not written; ``baseline_run.skipped``) or ``{"mode": "run", "run_id": n}``
-    (another COURSE run of the term, :func:`app.council.baseline.target_run`)."""
+    (another COURSE run of the term, :func:`app.council.baseline.target_run`). ``add_holidays``: the person who
+    writes may add holidays (the Holidays page's permission); without it the accepted ones are reported, not added.
+    ``confirm_outside_dates``: a person saw that the files' weeks lie outside the existing term and wants them written
+    (:mod:`app.council.term_dates`); without it such a commit, and its dry run, is refused before anything is
+    written."""
     if on_conflict not in ("keep", "take"):
         raise CommitError("on_conflict must be keep or take")
     base_mode = str((baseline or {}).get("mode") or "auto")
@@ -866,6 +1000,11 @@ async def commit(
         and it.get("file_index") in chosen
         and it.get("existing_id") is not None  # FIX-A: a pair of two new people writes nothing at the first commit
     ]
+    # "Aynı ders mi?" answered yes: the class typed by hand is the file's class (the first answer per class counts)
+    joins: dict[str, int] = {}
+    for it in items:
+        if it["kind"] == "class_match" and concerns(it, chosen) and (it["decision"] or {}).get("action") == "accept":
+            joins.setdefault(it["class_key"], int(it["section_id"]))
     if pending and not allow_pending:
         # T-R2-21 / R2-S-13: counts only - a merge item's title names two people, and a refusal body is no place
         # for names (KVKK); the review list has them for those who may see them
@@ -883,6 +1022,15 @@ async def commit(
         term_created = False
     else:
         term, term_created = await _term(session, {**g, **(term_spec or {})}, match=not (term_spec or {}).get("code"))
+    year = int(g.get("year") or job.year_hint or utcnow().year)
+    routes = {f["index"]: f.get("route") or "" for f in job.files}
+    entries = {f["index"]: f for f in job.files}
+    boards: dict[int, ParsedGrid] = {}
+    if not term_created:
+        boards = await _dated_boards(session, job, term, year, [i for i in chosen if routes[i] == "fast:weekly-grid"])
+        if not confirm_outside_dates:
+            await _refuse_outside_dates(session, job, term, year, boards, g.get("weeks") or [])
+    before = _term_values(term)
     periods = plan.get("period_grid", {}).get("periods") or []
     if term.periods_json:
         periods = [
@@ -900,7 +1048,6 @@ async def commit(
     await session.commit()
     term_code, tid = term.code, term.id
 
-    year = int(g.get("year") or job.year_hint or utcnow().year)
     # one term, one length (T-R2-19, R3-S-04): the importers read "Tüm dönem" as the TERM's weeks, never as this
     # job's guess. A new term took its length from the request (or the planner group) when _term made it; an existing
     # term keeps its own, whatever a later file guesses (the workbook + English CSV group guessed 16 weeks, the cp1254
@@ -908,25 +1055,36 @@ async def commit(
     week_count = int(term.week_count or 14)
     reports: list[dict[str, Any]] = []
     records = await storage.records_by_file(session, job)
-    routes = {f["index"]: f.get("route") or "" for f in job.files}
     fast = sorted(
         (i for i in chosen if routes[i].startswith("fast:") and routes[i][5:] in fastpath.IMPORTER_SHAPES),
         key=lambda i: fastpath.COMMIT_ORDER.get(routes[i][5:], 9),
     )
-    entries = {f["index"]: f for f in job.files}
+    dataset_art = await storage.latest(session, job.id, "dataset")
+    dataset = dataset_art.payload if dataset_art is not None else {}
+    # near-duplicate rooms and people the reviewer said are one: both the importers and the writer below use them
+    same = [
+        m
+        for m in dataset.get("merges", [])
+        if (decided.get(merge_item_id(m)) or decided.get(legacy_merge_item_id(m)) or {}).get("action") == "accept"
+    ]
+    same_rooms = {room_key(m["b"]): room_key(m["a"]) for m in same if m["kind"] == "room"}
+    same_people = {m["b"]: m["a"] for m in same if m["kind"] != "room"}
     for i in fast:
         shape = routes[i][5:]
         name = entries[i]["filename"]
-        rep = await _import_fast(
-            session,
-            shape,
-            storage.file_path(job.id, entries[i]),
-            name,
-            term_code,
-            year=year,
-            week_count=week_count,
-            on_conflict=on_conflict,
-        )
+        with merged_names(session, rooms=same_rooms, people=same_people):
+            rep = await _import_fast(
+                session,
+                shape,
+                storage.file_path(job.id, entries[i]),
+                name,
+                term_code,
+                year=year,
+                week_count=week_count,
+                on_conflict=on_conflict,
+                joins=joins,
+                board=boards.pop(i, None),
+            )
         d = rep.to_dict()
         reports.append(
             {
@@ -945,13 +1103,8 @@ async def commit(
     term = await session.get(Term, tid)
     assert term is not None
     shas = {int(f["index"]): str(f.get("sha256") or "") for f in job.files}
-    writer = Writer(session, term, job.id, periods, shas, on_conflict=on_conflict)
-    dataset_art = await storage.latest(session, job.id, "dataset")
-    dataset = dataset_art.payload if dataset_art is not None else {}
-    for m in dataset.get("merges", []):
-        md = decided.get(merge_item_id(m)) or decided.get(legacy_merge_item_id(m))
-        if not md or md.get("action") != "accept":
-            continue
+    writer = Writer(session, term, job.id, periods, shas, on_conflict=on_conflict, joins=joins)
+    for m in same:
         if m["kind"] == "room":
             writer.room_alias[room_key(m["b"])] = room_key(m["a"])
         else:
@@ -1016,7 +1169,7 @@ async def commit(
                 if ins is not None and r.get("email") and not ins.email:
                     ins.email = r["email"]
                 writer.counts["instructors"] += 1 if ins is not None else 0
-            elif r["type"] == "calendar":
+            elif r["type"] == "calendar" and r.get("kind") != "HOLIDAY":
                 writer.counts["calendar_entries_reported"] += 1
         await writer.cat.finalize_rooms(lecture_side=True)
         await session.commit()
@@ -1046,6 +1199,12 @@ async def commit(
             target = await session.get(type(target), target.id)  # the same row in this (possibly new) identity map
         baseline = await as_baseline_run(session, term, schedule, grid, run=target)
         await session.commit()
+
+    term = await session.get(Term, tid)
+    assert term is not None
+    calendar = await holidays.write(session, job, decided, chosen, term, actor, allowed=add_holidays)
+    if calendar and calendar["counts"]["already"]:
+        writer.unchanged["holidays"] += calendar["counts"]["already"]
 
     created_rules: list[int] = []
     rejected_rules: list[dict[str, Any]] = []
@@ -1100,6 +1259,8 @@ async def commit(
         "term_id": tid,
         "term_code": term_code,
         "term_created": term_created,
+        # what the files changed on the existing term itself (a board one week longer): the screens name it (#439)
+        "term_changes": [] if term_created else _changes(before, _term_values(term)),
         "files": chosen,
         "fast_path": reports,
         "general": dict(writer.counts),
@@ -1108,6 +1269,7 @@ async def commit(
         "constraints_rejected": rejected_rules,
         "unchanged": dict(writer.unchanged),
         "baseline_run": baseline,
+        "calendar": calendar,
         "conflicts": writer.conflicts[:500],
         "on_conflict": on_conflict,
         "at": utcnow().isoformat(),
@@ -1138,8 +1300,11 @@ async def commit(
         "council_job",
         job.id,
         after={
-            k: result[k]
-            for k in ("term_code", "term_created", "files", "general", "constraints_created", "constraints_total")
+            **{
+                k: result[k]
+                for k in ("term_code", "term_created", "files", "general", "constraints_created", "constraints_total")
+            },
+            **({"calendar": calendar["counts"]} if calendar else {}),
         },
         actor=actor,
         term_id=tid,

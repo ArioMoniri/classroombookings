@@ -133,4 +133,5 @@ rooms, programs, instructors, courses), [`models/scheduling.py`](../../smartsche
 [`models/approvals.py`](../../smartsched/backend/app/models/approvals.py),
 [`models/system.py`](../../smartsched/backend/app/models/system.py) (users, import_jobs),
 [`models/audit.py`](../../smartsched/backend/app/models/audit.py),
-[`alembic/versions/0035_rls_policies.py`](../../smartsched/backend/alembic/versions/0035_rls_policies.py).
+[`alembic/versions/0035_rls_policies.py`](../../smartsched/backend/alembic/versions/0035_rls_policies.py),
+[`0051_rls_links.py`](../../smartsched/backend/alembic/versions/0051_rls_links.py).

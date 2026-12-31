@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import encrypt_secret
 from app.importers import normalize as n
 from app.models import Program, User
+from app.models.catalog import Room
 from app.models.channels import ChannelDepartmentTarget
 from app.services import audit
 from app.services.channels.config import ConfigError
@@ -89,6 +90,32 @@ async def for_department(session: AsyncSession, kind: str, department_id: int | 
         ChannelDepartmentTarget.kind == kind, ChannelDepartmentTarget.department_id == department_id
     )
     return (await session.execute(q)).scalar_one_or_none()
+
+
+async def any_for(session: AsyncSession, kind: str) -> bool:
+    q = select(ChannelDepartmentTarget.id).where(ChannelDepartmentTarget.kind == kind).limit(1)
+    return (await session.execute(q)).first() is not None
+
+
+async def for_room(
+    session: AsyncSession, kind: str, room: Room | None, approver: User
+) -> list[ChannelDepartmentTarget]:
+    """The channel(s) of the department ``room`` belongs to: the department of the person who looks after the room,
+    else the mapped departments of the faculty that owns it. A room that belongs to nobody posts to the approver's
+    department, as before. A room of a department without a mapped channel posts nowhere: another department's
+    channel must not read about it."""
+    keeper = await session.get(User, room.owner_user_id) if room is not None and room.owner_user_id else None
+    department_id = keeper.department_id if keeper is not None else None
+    if department_id is None and room is not None and room.owner_faculty_id is not None:
+        q = (
+            select(ChannelDepartmentTarget)
+            .join(Program, Program.id == ChannelDepartmentTarget.department_id)
+            .where(ChannelDepartmentTarget.kind == kind, Program.faculty_id == room.owner_faculty_id)
+            .order_by(ChannelDepartmentTarget.id)
+        )
+        return list((await session.execute(q)).scalars())
+    found = await for_department(session, kind, department_id or approver.department_id)
+    return [found] if found is not None else []
 
 
 async def put(session: AsyncSession, kind: str, department_id: int, url: Any, admin: User) -> dict[str, Any]:

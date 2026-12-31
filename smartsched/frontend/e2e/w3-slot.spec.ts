@@ -124,7 +124,7 @@ test.afterAll(async () => {
 
 test("SD: the admin changes the slot display; the teacher's grid and /reserve follow (1440)", async ({ browser }) => {
   const admin = await open(browser, DESKTOP, { id: ADMIN_EMAIL, password: ADMIN_PASSWORD });
-  await admin.goto("/settings?tab=slots");
+  await admin.goto("/admin/planning#slot-display");
   const card = admin.getByTestId("slot-display-settings");
   await expect(card).toBeVisible();
   await expect(admin.getByTestId("slot-preview")).toBeVisible();

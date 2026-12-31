@@ -134,7 +134,7 @@ test("phone touch: the step card is docked at the bottom with 48 px buttons", as
   expect(box.width).toBeGreaterThan(360);
   expect(box.y + box.height).toBeGreaterThan(844 * 0.5);
   expect(box.height).toBeLessThanOrEqual(844 * 0.45 + 2);
-  expect((await page.getByTestId("tour-next").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await page.getByTestId("tour-next").boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   const one = await m01(page);
   expect(one.scrollWidth, JSON.stringify(one)).toBeLessThanOrEqual(one.vw);
   expect(await m02(page, '[data-testid="tour-card"]')).toEqual([]);

@@ -6,12 +6,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.names import FeatureName
+
 FeatureType = Literal["BOOLEAN", "CHECKBOX", "NUMBER", "SELECT", "MULTISELECT", "TEXT"]
 Category = Literal["av", "seating", "accessibility", "lab", "other"]
 
 
 class FeatureIn(BaseModel):
-    name: str = Field(max_length=64)
+    name: FeatureName
     type: FeatureType
     options: list[str] = Field(default_factory=list, max_length=200)
     filterable: bool = True

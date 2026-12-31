@@ -144,7 +144,13 @@ class AIError(RuntimeError):
 
 
 class AIConfigError(AIError):
-    """No API key configured (HTTP 409 at the API)."""
+    """No API key configured (HTTP 409 at the API). ``provider`` / ``feature`` name the route that could not be
+    served, so the API can say exactly which switch is missing (``app.api.v1.chat.not_configured``)."""
+
+    provider: str | None = None
+    feature: str | None = None
+    #: ``no_key`` (no credentials) · ``disabled`` (the provider is switched off) · ``provider`` (adapter error)
+    cause: str = "no_key"
 
 
 class AIRefusal(AIError):
@@ -549,13 +555,21 @@ async def get_client(
     provider = rr.route.provider
     if not ctx.usable(provider):
         if provider == "anthropic":
-            raise AIConfigError("no Anthropic API key configured; set it under Settings > AI")
-        raise AIConfigError(f"no credentials configured for the AI provider {provider!r}; set them under Admin > AI")
+            err = AIConfigError("no Anthropic API key configured; set it under Settings > AI")
+        else:
+            err = AIConfigError(
+                f"no credentials configured for the AI provider {provider!r}; set them under Admin > AI"
+            )
+        err.provider, err.feature = provider, feat
+        err.cause = "disabled" if configs.get(provider, {}).get("enabled", True) is False else "no_key"
+        raise err
     chosen = (model or "").strip() if (model and PROVIDERS[provider].claude) else rr.route.model
     try:
         adapter = ctx.adapter(provider, chosen, rr.route.temperature)
     except ProviderError as exc:
-        raise AIConfigError(str(exc)) from exc
+        err = AIConfigError(str(exc))
+        err.provider, err.feature, err.cause = provider, feat, "provider"
+        raise err from exc
     client = AIClient("", chosen, adapter=adapter, provider=provider, gateway=ctx)
     client._key_fingerprint = f"...{(secrets.get(provider, {}).get('api_key') or '')[-4:]}"
     client.redactor = await load_redactor(session)  # KVKK ai_personal withdrawals (app/ai/personal.py)

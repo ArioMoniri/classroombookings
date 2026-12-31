@@ -6,13 +6,12 @@
  * nodes `dashboard-hero` and the admin column). On those routes the slot and the page now appear together, once
  * GET /welcome has answered (or failed), at most SETTLE_CAP_MS later. Every other route renders as before.
  */
-import { skipToken, useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { SettleGate } from "@/components/common/settle-gate";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMeFull } from "@/lib/api/shell-extra";
-import { welcomeKeys, type WelcomeState } from "@/lib/api/welcome";
+import { useWelcomeCache } from "@/lib/api/welcome";
 import { useHydrated } from "@/lib/use-hydrated";
 
 /** The routes where the checklist card can open above the page (welcome/content.ts CHECKLIST_HOMES). */
@@ -50,10 +49,10 @@ export function WelcomeSettle({ children }: { children: ReactNode }) {
   const hydrated = useHydrated();
   const me = useMeFull();
   // read-only observer of the provider's GET /welcome (welcome-provider.tsx fetches it)
-  const welcome = useQuery<WelcomeState>({ queryKey: welcomeKeys.state, queryFn: skipToken });
+  const welcome = useWelcomeCache();
   const onHoldRoute = (WELCOME_HOLD_ROUTES as readonly string[]).includes(pathname);
   const slotLoaded = useSlotChunk(onHoldRoute && hydrated);
-  const hold = welcomeHold({ pathname, hydrated, meLoading: me.isLoading, meKnown: !!me.data, welcomePending: welcome.status === "pending", slotLoaded });
+  const hold = welcomeHold({ pathname, hydrated, meLoading: me.isLoading, meKnown: !!me.data, welcomePending: !welcome || welcome.status === "pending", slotLoaded });
   return (
     <SettleGate
       ready={!hold}

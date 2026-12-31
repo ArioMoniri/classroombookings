@@ -170,7 +170,11 @@ async def test_sso_tenant_common_is_refused_in_turkish(sso) -> None:  # noqa: F8
 
 async def test_room_photo_of_the_wrong_type_is_refused_in_turkish(client: AsyncClient) -> None:
     admin = await login(client)
-    room = (await client.post(f"{API}/rooms", json={"code": "T 101", "capacity": 40}, headers=admin)).json()
+    room = (
+        await client.post(
+            f"{API}/rooms", json={"code": "T 101", "capacity": 40, "create_building": True}, headers=admin
+        )
+    ).json()
     files = {"file": ("foto.png", b"this is a text file, not a png\n", "image/png")}
     r = await client.post(f"{API}/room-admin/rooms/{room['id']}/photo", files=files, headers=admin)
     assert r.status_code == 400, r.text
@@ -257,7 +261,7 @@ async def test_csv_header_row_names_the_columns(client: AsyncClient) -> None:
         "kullanıcı adı,ad,soyad,e-posta,parola,rol,bölüm\nayse.yilmaz,Ayşe,Yılmaz,,parola-1234,Teacher,\n",
     )
     assert [x["status"] for x in res["results"]] == ["success"]
-    res = await _import(client, admin, "murat.kaya,Murat,Kaya,,parola-1234,Teacher,\n")
+    res = await _import(client, admin, "ilgul.kepce,Ilgul,Kepce,,parola-1234,Teacher,\n")
     assert [x["status"] for x in res["results"]] == ["success"] and res["results"][0]["line"] == 1
     # a header that names no known column is refused, in Turkish
     r = await client.post(
@@ -276,7 +280,9 @@ async def test_room_admin_edits_capacity_and_follows_the_group_building(client: 
     admin = await login(client)
     room = (
         await client.post(
-            f"{API}/rooms", json={"code": "T 101", "display_name": "Test dersliği", "capacity": 40}, headers=admin
+            f"{API}/rooms",
+            json={"code": "T 101", "display_name": "Test dersliği", "capacity": 40, "create_building": True},
+            headers=admin,
         )
     ).json()
     assert room["code"] == "T101"

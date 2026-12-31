@@ -9,6 +9,7 @@
  * | room    | periods   | days    | periods |
  * | room    | days      | periods | days    |
  */
+import { isUnnamedHoliday } from "@/lib/holiday";
 import type { Grid, GridPeriod, GridRoom, GridSlot, DateInfo } from "@/lib/api/crbs";
 
 export type AxisKind = "room" | "period" | "date";
@@ -122,7 +123,7 @@ export interface SlotText {
  * blanks `user_name` / `notes` when the viewer may not see them (`user_hidden`, `notes_hidden`), so the
  * label falls back to a neutral "Booked" instead of a name.
  */
-export function slotText(slot: GridSlot | undefined, labels: { booked: string; mine: string; class?: string; pending?: string }): SlotText {
+export function slotText(slot: GridSlot | undefined, labels: { booked: string; mine: string; class?: string; pending?: string; /** a holiday week nobody named */ holiday?: string }): SlotText {
   if (!slot) return { primary: null, secondary: null };
   if (slot.status === "booked" && slot.booking) {
     const b = slot.booking;
@@ -133,7 +134,7 @@ export function slotText(slot: GridSlot | undefined, labels: { booked: string; m
   }
   // solver rows without a course label fall back to a localised "Class" (never a hard-coded word)
   if (slot.status === "timetable") return { primary: slot.label || labels.class || null, secondary: null };
-  if (slot.status === "unavailable" && slot.reason === "holiday") return { primary: slot.label ?? null, secondary: null };
+  if (slot.status === "unavailable" && slot.reason === "holiday") return { primary: (isUnnamedHoliday(slot.label) ? labels.holiday : null) ?? slot.label ?? null, secondary: null };
   return { primary: null, secondary: null };
 }
 
@@ -163,4 +164,53 @@ export function crosshairCss(scope: string, pos: { r: number; c: number } | null
   if (!pos) return "";
   const tint = "box-shadow: inset 0 0 0 999px color-mix(in oklab, var(--status-warning-solid) 16%, transparent);";
   return `[data-grid-scope="${scope}"] tr[data-r="${pos.r}"] > td > button[data-tone="available"], [data-grid-scope="${scope}"] td[data-c="${pos.c}"] > button[data-tone="available"] { ${tint} }`;
+}
+
+/* ------------------------------------------------------------------------ flow-loop round 1 helpers */
+
+/**
+ * R1 #17 (PER-F10 reopened): the backend sends one reason code `past` for a day that is over and for a period that
+ * started today; the page knows `today` (`/bookings/dates`), so a past *day* reads "Geçmiş gün", not "başladı".
+ */
+export function isPastDay(slot: Pick<GridSlot, "date" | "reason"> | undefined, today: string | undefined | null): boolean {
+  return !!slot && slot.reason === "past" && !!today && slot.date < today;
+}
+
+/**
+ * R1 #11: rooms the viewer may not book at all on the shown grid (every slot of the room is `unavailable` with
+ * reason `permissions`, e.g. another faculty's room). The grid names the restriction in the row header and the
+ * free-slot list says how many rooms it left out, instead of lock icons with a hover-only reason (MOBILE.md M-11).
+ */
+export function restrictedRooms(grid: Pick<Grid, "rooms" | "slots"> | undefined | null): GridRoom[] {
+  if (!grid) return [];
+  const seen = new Map<number, boolean>();
+  for (const s of grid.slots) {
+    const blocked = s.status === "unavailable" && s.reason === "permissions";
+    seen.set(s.room_id, (seen.get(s.room_id) ?? true) && blocked);
+  }
+  return grid.rooms.filter((r) => seen.get(r.id) === true);
+}
+
+/**
+ * R1 #18 (U-04 kept): the viewer may record a period that already started when the backend still offers such a slot
+ * as reservable (`past: true`, `allow_*`); the phone free-slot list then shows the same periods the grid offers.
+ */
+export function mayBookStarted(grid: Pick<Grid, "slots"> | undefined | null): boolean {
+  return !!grid && grid.slots.some((s) => !!s.past && isSelectable(s));
+}
+
+/** R1 #24: "606" or "c606" finds "C 606" (code or name, spaces and case ignored). */
+export function roomMatches(room: Pick<GridRoom, "code" | "name">, query: string): boolean {
+  const norm = (x: string) => x.toLocaleLowerCase("tr").replace(/\s+/g, "");
+  const q = norm(query);
+  return q === "" || norm(room.code).includes(q) || norm(room.name).includes(q);
+}
+
+/** R1 #24: the last room group the user opened, per user (localStorage, like the department lens). */
+export const groupStorageKey = (userId: number) => `smartsched.reserve.group.${userId}`;
+
+export function rememberedGroup(raw: string | null | undefined, groups: readonly { id: number }[]): number | undefined {
+  const n = Number(raw);
+  if (raw === null || raw === undefined || raw === "" || !Number.isInteger(n)) return undefined;
+  return groups.some((g) => g.id === n) ? n : undefined;
 }

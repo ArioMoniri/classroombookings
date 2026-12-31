@@ -34,7 +34,7 @@ describe("PublicScheduleAdmin", () => {
     state.put.mockReset();
     state.put.mockImplementation(async (b: { enabled?: boolean }) => {
       const next = { ...(state.settings as object), ...b } as Record<string, unknown>;
-      if (b.enabled !== undefined) next.signoff = { enabled: b.enabled, by: "Fatih Bey", by_user_id: 1, at: "2026-10-16T09:00:00Z", features: ["public_schedule"], legal_basis: PUBLIC_LEGAL_BASIS };
+      if (b.enabled !== undefined) next.signoff = { enabled: b.enabled, by: "Behçet Bey", by_user_id: 1, at: "2026-10-16T09:00:00Z", features: ["public_schedule"], legal_basis: PUBLIC_LEGAL_BASIS };
       state.settings = next;
       return next;
     });
@@ -56,12 +56,12 @@ describe("PublicScheduleAdmin", () => {
     await userEvent.click(screen.getByTestId("public-confirm"));
     await waitFor(() => expect(state.put).toHaveBeenCalledWith({ enabled: true }));
     const record = await screen.findByTestId("public-signoff");
-    expect(record).toHaveTextContent("Fatih Bey");
+    expect(record).toHaveTextContent("Behçet Bey");
     expect(record).toHaveTextContent("veri en aza indirme");
   });
 
   it("switching off needs no acknowledgement", async () => {
-    state.settings = { enabled: true, signoff: { enabled: true, by: "Fatih Bey", at: "2026-10-16T09:00:00Z", features: [], legal_basis: PUBLIC_LEGAL_BASIS }, show_bookings: "busy" };
+    state.settings = { enabled: true, signoff: { enabled: true, by: "Behçet Bey", at: "2026-10-16T09:00:00Z", features: [], legal_basis: PUBLIC_LEGAL_BASIS }, show_bookings: "busy" };
     renderCard();
     await userEvent.click(await screen.findByTestId("public-schedule-switch"));
     await waitFor(() => expect(state.put).toHaveBeenCalledWith({ enabled: false }));

@@ -176,14 +176,14 @@ async def test_keep_new_adds_the_person_and_an_exact_name_asks_nothing(client):
 
 async def test_a_renamed_instructor_in_a_reuploaded_planning_list_keeps_one_person(client):
     """The T-R1-25 case on the fast path: the office's cp1254 export of the Bahar list with one instructor's surname
-    respelled ("Kırımlı" -> "Kırımlu") in every row. The importer would create a second person; the review asks, and
+    respelled ("Tokpınar" -> "Tokpınur") in every row. The importer would create a second person; the review asks, and
     a merge leaves the term with one person whose sections are all still theirs."""
     from tests.council import exports
 
     h = await login(client)
     await _bahar(client, h)
     async with get_session_factory()() as s:
-        known = (await s.execute(select(Instructor).where(Instructor.full_name.like("%Elgün Kırımlı%")))).scalar_one()
+        known = (await s.execute(select(Instructor).where(Instructor.full_name.like("%Sevmen Tokpınar%")))).scalar_one()
         known_id, known_name = known.id, known.full_name
         sections = set(
             (
@@ -195,9 +195,12 @@ async def test_a_renamed_instructor_in_a_reuploaded_planning_list_keeps_one_pers
     text = exports.csv_bytes(BAHAR_LIST, delimiter=";", encoding="cp1254", decimal=",", dotted_times=True).decode(
         "cp1254"
     )
-    assert text.count("Kırımlı") >= 1
+    assert text.count("Tokpınar") >= 1
     job = await upload(
-        client, h, ("bahar_listesi_noktali_virgul.csv", text.replace("Kırımlı", "Kırımlu").encode("cp1254")), ai="false"
+        client,
+        h,
+        ("bahar_listesi_noktali_virgul.csv", text.replace("Tokpınar", "Tokpınur").encode("cp1254")),
+        ai="false",
     )
     assert job["files"][0]["route"] == "fast:planning-list"
     items = await _items(client, h, job["id"])
@@ -219,10 +222,59 @@ async def test_a_renamed_instructor_in_a_reuploaded_planning_list_keeps_one_pers
     assert await _people() == people
     async with get_session_factory()() as s:
         names = set((await s.execute(select(Instructor.full_name))).scalars())
-        assert known_name in names and not any("Kırımlu" in x for x in names)
+        assert known_name in names and not any("Tokpınur" in x for x in names)
         now = set(
             (
                 await s.execute(select(SectionInstructor.section_id).where(SectionInstructor.instructor_id == known_id))
             ).scalars()
         )
     assert sections <= now
+
+
+HEAD = (
+    "Fakülte;Bölüm/Program;Sınıf;Ders Kodu;Ders Adı;Şube;Öğrenci Sayısı;Dersin Günü;Başlangıç;Bitiş;"
+    "Derslik Talebi;Kesinleşen Derslik;1. Öğretim Elemanı"
+)
+
+
+async def test_two_spellings_in_one_planning_list_become_one_person_when_merged(client):
+    """L577: "same person" said about two spellings inside a file the planning-list importer reads itself."""
+    rows = [
+        f"Fen;Biyoloji;1;TST {100 + i};Ders {i};1;30;{day};09:00;10:40;Derslik;A 10{i};{who}"
+        for i, (day, who) in enumerate(
+            [("Pazartesi", "Zerdali Örnekoğlu"), ("Salı", "Zerdali Örnekoğlu"), ("Çarşamba", "Zerdali Örnekoglo")], 1
+        )
+    ]
+    h = await login(client)
+    job = await upload(client, h, ("liste.csv", "\n".join([HEAD, *rows]).encode()), ai="false")
+    assert job["files"][0]["route"] == "fast:planning-list", job["files"][0]
+    review = (await client.get(f"/api/v1/council/jobs/{job['id']}/review", headers=h)).json()["items"]
+    (it,) = [i for i in review if i["kind"] == "merge"]
+    r = await client.post(
+        f"/api/v1/council/jobs/{job['id']}/review",
+        headers=h,
+        json={"decisions": [{"id": it["id"], "action": "accept"}]},
+    )
+    assert r.status_code == 200, r.text
+    body = {"group": 0, "term": TERM, "allow_pending": True}
+    r = await client.post(f"/api/v1/council/jobs/{job['id']}/commit", headers=h, json=body)
+    assert r.status_code == 200, r.text
+    async with get_session_factory()() as s:
+        people = (await s.execute(select(Instructor.id).where(Instructor.full_name.like("Zerdali%")))).scalars().all()
+        links = (await s.execute(select(SectionInstructor.instructor_id))).scalars().all()
+    assert len(people) == 1 and links == people * 3
+
+
+async def test_a_merged_room_is_written_under_the_other_code_and_only_adds(client):
+    from app.importers.catalog import Catalog, merged_names
+    from app.importers.report import ImportReport
+    from app.models import Room
+
+    async with get_session_factory()() as s:
+        with merged_names(s, rooms={"LABX12": "LAB12"}, people={}):
+            cat = Catalog(s, ImportReport(kind="t"))
+            a = await cat.room("LAB12", capacity=40)
+            b = await cat.room("LABX12", capacity=99, exam_capacity=20, tags=["PC"])
+        assert a is b and (a.capacity, a.exam_capacity, a.tags) == (40, 20, ["PC"])
+        assert (await Catalog(s, ImportReport(kind="t")).room("LABX12", create=False)) is None  # only while open
+        assert (await s.execute(select(func.count()).select_from(Room).where(Room.code == "LABX12"))).scalar_one() == 0

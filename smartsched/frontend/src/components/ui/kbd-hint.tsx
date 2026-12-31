@@ -8,6 +8,7 @@
 // A caller that needs a fuller name sets its own aria-label on the control and hides the kbd (top-bar.tsx).
 import * as React from "react"
 import { cn } from "cn"
+import { useUiStore } from "@/stores/ui"
 
 const subscribe = () => () => {}
 const isApple = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
@@ -22,6 +23,10 @@ const SYMBOLS: Record<string, { apple: string; other: string; appleLabel: string
   alt: { apple: "⌥", other: "Alt", appleLabel: "Option", label: "Alt" },
   enter: { apple: "↩", other: "Enter", appleLabel: "Enter", label: "Enter" },
   esc: { apple: "esc", other: "Esc", appleLabel: "Esc", label: "Esc" },
+  home: { apple: "Home", other: "Home", appleLabel: "Home", label: "Home" },
+  end: { apple: "End", other: "End", appleLabel: "End", label: "End" },
+  pageup: { apple: "PgUp", other: "PgUp", appleLabel: "PgUp", label: "PgUp" },
+  pagedown: { apple: "PgDn", other: "PgDn", appleLabel: "PgDn", label: "PgDn" },
 }
 
 /** The modifier's key word for the current platform ("Ctrl" / "Cmd"), for names such as "Komut paleti (Ctrl+K)". */
@@ -40,6 +45,9 @@ type KbdHintProps = React.ComponentProps<"kbd"> & {
 
 function KbdHint({ keys, sequence = false, thenLabel = "then", size = "sm", className, ...props }: KbdHintProps) {
   const apple = usePlatformMod()
+  // a sequence is a single-key shortcut: no hint for one the person switched off (FL-R19-NAI-001)
+  const singleKeys = useUiStore((s) => s.singleKeys)
+  if (sequence && !singleKeys) return null
   const cap = size === "sm" ? "h-[18px] min-w-[18px] px-1 type-caption" : "h-[22px] min-w-[22px] px-1.5 type-footnote"
   return (
     <kbd

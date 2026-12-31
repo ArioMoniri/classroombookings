@@ -28,7 +28,7 @@ def test_outbox_columns_round_trip(tmp_path) -> None:
     con.execute(
         "insert into notification_outbox (id, kind, to_email, subject, body, status, attempts, created_at) "
         "values (5, 'booking_created', 'ayse.yilmaz@uni.edu.tr', 'Sizin adınıza rezervasyon yapıldı', "
-        "'Fatih Bey sizin adınıza 1 rezervasyon yaptı:\n- A 102', 'UNSENT', 0, '2026-02-16 08:00:00')"
+        "'Behçet Bey sizin adınıza 1 rezervasyon yaptı:\n- A 102', 'UNSENT', 0, '2026-02-16 08:00:00')"
     )
     con.commit()
     con.close()
@@ -44,7 +44,7 @@ def test_outbox_columns_round_trip(tmp_path) -> None:
     con.close()
     assert row == (
         "Sizin adınıza rezervasyon yapıldı",
-        "Fatih Bey sizin adınıza 1 rezervasyon yaptı:\n- A 102",
+        "Behçet Bey sizin adınıza 1 rezervasyon yaptı:\n- A 102",
         None,
         None,
     )

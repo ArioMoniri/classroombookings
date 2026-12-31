@@ -170,7 +170,7 @@ async def test_relinking_the_same_instructor_writes_no_audit_row(sso):  # noqa: 
     from app.models import Instructor
 
     async with dbmod.get_session_factory()() as s:
-        a = Instructor(full_name="DR. ÖĞR. ÜYESİ ŞEHRİBAN SERBEST", canonical_name="sehriban serbest r2f")
+        a = Instructor(full_name="DR. ÖĞR. ÜYESİ MÜŞERREF TEKÇALI", canonical_name="muserref tekcali r2f")
         s.add(a)
         await s.commit()
         ia = a.id

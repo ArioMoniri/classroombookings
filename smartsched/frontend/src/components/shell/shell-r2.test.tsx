@@ -41,6 +41,7 @@ function stubFetch(permissions: string[]) {
       if (path === "/api/v1/requests/meetings") return json({ items: [], total: 139, page: 1, page_size: 1 });
       if (path === "/api/v1/approvals/inbox") return json([]);
       if (path === "/api/v1/health") return json({ version: "1.4.0" });
+      if (path === "/api/v1/me/classes/week") return json({ linked: true, classes: [] });
       if (path.startsWith("/api/v1/me/notifications") || path === "/api/v1/runs" || path === "/api/v1/terms") return json([]);
       return json({ detail: "not in this test" }, 404);
     }),
@@ -63,10 +64,10 @@ describe("T-R2-04: tab-bar labels fit their column", () => {
     nav.pathname = "/my-bookings";
     stubFetch(ACADEMICIAN);
     wrap(<TabBar />);
-    await waitFor(() => expect(tabs().length).toBeGreaterThanOrEqual(3));
+    await waitFor(() => expect(tabs().length).toBeGreaterThanOrEqual(4));
     const names = tabs().map((a) => a.getAttribute("aria-label"));
-    // W3-SLOT follow-up: "Rezerve et" (/reserve, the quick reservation) is the teacher's first tab
-    expect(names).toEqual(["Rezerve et", "Takvim", "Benim", "Talepler"]); // F-MA-2: ≤ 8-letter words fit a 58 px column // the grid tab reads "Takvim", never confused with "Rezerve et"
+    // ia-simplify §3.2: Rezerve et · Taleplerim · Derslerim · Derslik (FLT R2 #46: the product word, ≤ 8 letters); a ten-letter word wraps to two centred lines
+    expect(names).toEqual(["Rezerve et", "Talepler", "Dersler", "Derslik"]);
     expect(tabs()[0]).toHaveAttribute("href", "/reserve");
     for (const a of tabs()) {
       const label = a.querySelector("[data-slot=tab-label]")!;
@@ -76,7 +77,7 @@ describe("T-R2-04: tab-bar labels fit their column", () => {
       expect(a.textContent!.trim().startsWith(a.getAttribute("aria-label")!)).toBe(true);
     }
     // the tab-only keys are shorter than the sidebar words in both languages
-    for (const [tab, full] of [["nav.tab.reserve", "quickReserve.title"], ["nav.tab.bookings", "crbs.nav.bookings"], ["nav.tab.myBookings", "crbs.nav.myBookings"], ["nav.tab.findRoom", "wave1.nav.findRoom"]] as [MessageKey, MessageKey][])
+    for (const [tab, full] of [["nav.tab.reserve", "quickReserve.title"], ["nav.tab.bookings", "crbs.nav.bookings"], ["nav.tab.myBookings", "crbs.nav.myBookings"], ["nav.tab.findRoom", "wave1.nav.findRoom"], ["nav.tab.myClasses", "myClasses.title"], ["nav.tab.myRequests", "crbs.nav.myRequests"]] as [MessageKey, MessageKey][])
       for (const l of ["tr", "en"] as const) expect(translate(l, tab).length).toBeLessThan(translate(l, full).length + 1);
   });
 
@@ -103,7 +104,7 @@ describe("T-R2-08: the academician's Taleplerim crumb", () => {
     expect(breadcrumbs("/moderation/people/157", tr, { planner: false, ownPersonId: 157 }).map((c) => c.label)).toEqual(["Taleplerim", "Geçmişim"]);
   });
   it("top-bar passes the planning permission into the crumb context", () => {
-    expect(readFileSync(join(process.cwd(), "src/components/shell/top-bar.tsx"), "utf8")).toMatch(/planner = perms \? can\("planning\.view"\)/);
+    expect(readFileSync(join(process.cwd(), "src/components/shell/top-bar.tsx"), "utf8")).toMatch(/planner = hydrated && perms \? can\("planning\.view"\)/); // R1 #9: the server snapshot through hydration;
   });
 });
 

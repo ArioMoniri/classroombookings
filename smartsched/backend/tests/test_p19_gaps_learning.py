@@ -27,7 +27,13 @@ async def test_restore_undoes_dismiss_snooze_and_accept(env: Env) -> None:  # no
     assert rad["id"] not in {i["id"] for i in await _suggestions(env, term)}
     r = await env.client.post(f"{url}/restore", headers=env.planner)
     assert r.status_code == 200, r.text
-    assert r.json() == {"id": rad["id"], "state": "open", "undone": "dismissed", "disabled_constraint_id": None}
+    assert r.json() == {
+        "id": rad["id"],
+        "state": "open",
+        "undone": "dismissed",
+        "deleted_constraint_id": None,
+        "disabled_constraint_id": None,
+    }
     again = _pick(await _suggestions(env, term), "course", "building", "RAD 202")
     assert again["id"] == rad["id"] and again["state"] == "open"
     assert again["confidence"] == rad["confidence"]  # the memory is as before the dismissal
@@ -41,17 +47,16 @@ async def test_restore_undoes_dismiss_snooze_and_accept(env: Env) -> None:  # no
     r = await env.client.post(f"{url}/restore", headers=env.planner)
     assert r.json()["undone"] == "snoozed"
     assert rad["id"] in {i["id"] for i in await _suggestions(env, term)}
-    # accept -> restore: the rule is switched off and the suggestion is open (it can be accepted again)
+    # accept -> restore: the rule is deleted (#112: no disabled leftover) and the suggestion is open again
     r = await env.client.post(f"{url}/accept", json={}, headers=env.planner)
     assert r.status_code == 201 and r.json()["scope"] == "term"
     cid = r.json()["constraint_id"]
     accepted = await _suggestions(env, term, state="accepted")
     assert [(i["id"], i["scope"]) for i in accepted] == [(rad["id"], "term")]
     r = await env.client.post(f"{url}/restore", headers=env.planner)
-    assert r.json()["undone"] == "accepted" and r.json()["disabled_constraint_id"] == cid
+    assert r.json()["undone"] == "accepted" and r.json()["deleted_constraint_id"] == cid
     async with _session() as s:
-        rule = await s.get(ConstraintRow, cid)
-        assert rule is not None and rule.enabled is False
+        assert await s.get(ConstraintRow, cid) is None
         acts = [
             a for (a,) in (await s.execute(select(AuditEvent.action).where(AuditEvent.action.like("suggestion.%"))))
         ]

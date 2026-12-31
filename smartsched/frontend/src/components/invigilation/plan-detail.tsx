@@ -8,10 +8,11 @@
  */
 import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FadePanel } from "@/components/analytics/fade-panel";
 import { ResponsiveDialog } from "@/components/moderation/responsive-dialog";
+import { focusSoon } from "@/components/studio/focus-after";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { BusyButton, BusyGlyph } from "@/components/ui/busy-label";
@@ -28,6 +29,7 @@ import { DiagnosisList } from "./diagnosis-list";
 import { allInstructorsParams, knownPhase, planIsEmpty, planStatusKey, planTone, poolEmptyDiag, progressView } from "./invigilation-model";
 import { PeopleView } from "./people-view";
 import { PostsView } from "./posts-view";
+import { UnmatchedPeople } from "./unmatched-people";
 
 function useElapsed(since: string | null, running: boolean): number | null {
   const [now, setNow] = useState(() => Date.now());
@@ -41,7 +43,7 @@ function useElapsed(since: string | null, running: boolean): number | null {
   return Number.isFinite(start) ? Math.max(0, Math.round((now - start) / 1000)) : null;
 }
 
-export function PlanDetailView({ planId, canEdit, onOpenPlan, onRerun }: { planId: number; canEdit: boolean; onOpenPlan: (id: number) => void; onRerun: () => void }) {
+export function PlanDetailView({ planId, canEdit, focusTitle = false, onOpenPlan, onRerun }: { planId: number; canEdit: boolean; /** the plan was just started or opened here: its title takes the focus */ focusTitle?: boolean; onOpenPlan: (id: number) => void; onRerun: () => void }) {
   const { t, n, locale } = useI18n();
   const lang = locale === "tr" ? "tr" : "en";
   const params = useSearchParams();
@@ -52,7 +54,13 @@ export function PlanDetailView({ planId, canEdit, onOpenPlan, onRerun }: { planI
   const q = usePlan(planId, null);
   const p = q.data;
   const running = p ? PLAN_ACTIVE.has(p.status) : false;
-  const elapsed = useElapsed(p?.created_at ?? null, running);
+  const elapsed = useElapsed(p?.started_at ?? p?.created_at ?? null, running);
+  const title = useRef<HTMLHeadingElement>(null);
+  const loaded = p !== undefined;
+  useEffect(() => {
+    // the button that started the plan left with the old plan (#194); a form still closing counts as left
+    if (focusTitle && loaded) focusSoon(title.current, undefined, document.querySelector('[data-testid="invig-form"]'));
+  }, [focusTitle, loaded]);
   const [ask, setAsk] = useState<"publish" | "delete" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const activate = useActivatePlan();
@@ -71,6 +79,7 @@ export function PlanDetailView({ planId, canEdit, onOpenPlan, onRerun }: { planI
   if (!p) return <div className="flex flex-col gap-3" aria-busy="true" aria-label={t("invigilation.loadingPlan")}><Skeleton className="h-12 w-2/3" /><Skeleton className="h-24 w-full" /><Skeleton className="h-96 w-full" /></div>;
 
   const finished = !running;
+  const empty = planIsEmpty(p);
   const publishable = finished && !p.is_active && ["OPTIMAL", "FEASIBLE", "INFEASIBLE"].includes(p.status) && !planIsEmpty(p);
   const confirm = async () => {
     setActionError(null);
@@ -93,7 +102,7 @@ export function PlanDetailView({ planId, canEdit, onOpenPlan, onRerun }: { planI
     <article className="flex min-w-0 flex-col gap-4" aria-labelledby="invig-plan-title" data-testid="invig-plan" data-status={p.status}>
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 id="invig-plan-title" className="type-title-2">{p.label?.trim() || t("invigilation.planN", { id: p.id })}</h2>
+          <h2 id="invig-plan-title" ref={title} tabIndex={-1} className="rounded-md type-title-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus)">{p.label?.trim() || t("invigilation.planN", { id: p.id })}</h2>
           <StatusDot tone={planTone(p)}>
             <span data-testid="invig-plan-status">{t(planStatusKey(p) as MessageKey)}</span>
           </StatusDot>
@@ -146,7 +155,8 @@ export function PlanDetailView({ planId, canEdit, onOpenPlan, onRerun }: { planI
       ) : (
         <FadePanel panelKey={`done-${p.id}`} className="flex min-w-0 flex-col gap-4">
           <Result p={p} canEdit={canEdit} onOpenPlan={onOpenPlan} />
-          <DiagnosisList items={p.diagnosis} onPost={(key) => go({ view: null, post: key, person: null })} postLabel={(key) => { const x = p.posts.find((y) => y.key === key); return x ? `${x.room} · ${x.date.slice(8, 10)}.${x.date.slice(5, 7)} ${x.time}` : key; }} />
+          {empty && !p.diagnosis.length ? null : <DiagnosisList items={p.diagnosis} onPost={(key) => go({ view: null, post: key, person: null })} postLabel={(key) => { const x = p.posts.find((y) => y.key === key); return x ? `${x.room} · ${x.date.slice(8, 10)}.${x.date.slice(5, 7)} ${x.time}` : key; }} />}
+          {empty ? null : <>
           <div className="flex flex-wrap items-center gap-3">
             <SegmentedControl
               aria-label={t("invigilation.views")}
@@ -171,6 +181,7 @@ export function PlanDetailView({ planId, canEdit, onOpenPlan, onRerun }: { planI
               <PeopleView plan={p} canEdit={canEdit} onPerson={(key) => go({ view: null, person: key })} />
             )}
           </div>
+          </>}
         </FadePanel>
       )}
 
@@ -196,10 +207,12 @@ export function PlanDetailView({ planId, canEdit, onOpenPlan, onRerun }: { planI
   );
 }
 
-/** phase + the backend's percentage; while solving (pct stays at 30) the elapsed time against the limit moves */
+/** phase + the backend's percentage; while solving (pct stays at 30) the elapsed time against the limit moves. No text
+ *  ever shows more seconds than the limit (#193): past it, the line says the limit is reached. */
 export function RunningPanel({ p, elapsed }: { p: Pick<PlanDetail, "status" | "progress" | "params">; elapsed: number | null }) {
   const { t, n } = useI18n();
   const v = progressView(p, elapsed);
+  const spent = Math.min(v.limit, elapsed ?? 0);
   const phase = knownPhase(v.phase) ? t(`invigilation.phase.${v.phase}`) : v.phase;
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-tint-soft px-4 py-3" data-testid="invig-running" data-phase={v.phase} data-pct={v.pct ?? undefined}>
@@ -214,12 +227,14 @@ export function RunningPanel({ p, elapsed }: { p: Pick<PlanDetail, "status" | "p
         </Progress>
       ) : null}
       {v.solving && v.meter !== null ? (
-        <Progress value={v.meter} max={v.limit} aria-label={t("invigilation.solveTime")} getAriaValueText={() => t("invigilation.solveTimeValue", { s: n(elapsed ?? 0), limit: n(v.limit) })} className="gap-1.5" data-testid="invig-solve-time">
+        <Progress value={v.meter} max={v.limit} aria-label={t("invigilation.solveTime")} getAriaValueText={() => t("invigilation.solveTimeValue", { s: n(spent), limit: n(v.limit) })} className="gap-1.5" data-testid="invig-solve-time">
           <ProgressLabel className="type-footnote font-medium text-label-2">{t("invigilation.solveTime")}</ProgressLabel>
-          <span className="ml-auto type-footnote text-label-2 tnum" aria-hidden>{t("invigilation.solveTimeValue", { s: n(elapsed ?? 0), limit: n(v.limit) })}</span>
+          <span className="ml-auto type-footnote text-label-2 tnum" aria-hidden>{t("invigilation.solveTimeValue", { s: n(spent), limit: n(v.limit) })}</span>
         </Progress>
       ) : null}
-      <p className="type-callout text-label-2 tnum">{t("invigilation.elapsed", { s: n(elapsed ?? 0), limit: n(v.limit) })}</p>
+      <p className="type-callout text-label-2 tnum" data-testid="invig-elapsed">
+        {p.status === "QUEUED" ? t("invigilation.waited", { s: n(elapsed ?? 0) }) : (elapsed ?? 0) > v.limit ? t("invigilation.elapsedOver", { limit: n(v.limit) }) : t("invigilation.elapsed", { s: n(elapsed ?? 0), limit: n(v.limit) })}
+      </p>
       {v.solving ? <p className="type-footnote text-label-2">{t("invigilation.solvingNote")}</p> : null}
       <p className="type-footnote text-label-2">{t("invigilation.runningHint")}</p>
     </div>
@@ -232,6 +247,8 @@ function Result({ p, canEdit, onOpenPlan }: { p: PlanDetail; canEdit: boolean; o
   const c = p.counts;
   const st = p.stats;
   const pool = p.pool ?? null;
+  // nothing to staff: one sentence and the zeros, no headline, pool or fairness line repeating it (#194)
+  const empty = planIsEmpty(p);
   const emptyPool = poolEmptyDiag(p.diagnosis);
   const rerun = useRerunPlan();
   const [poolError, setPoolError] = useState<string | null>(null);
@@ -262,7 +279,7 @@ function Result({ p, canEdit, onOpenPlan }: { p: PlanDetail; canEdit: boolean; o
   ];
   return (
     <section aria-label={t("invigilation.result")} className="flex flex-col gap-3">
-      {planIsEmpty(p) ? (
+      {empty ? (
         <Alert tone="warning" title={t("invigilation.emptyTitle")} data-testid="invig-empty">
           {p.empty_reason ? pairOf(p.empty_reason, lang) : t("invigilation.emptyBody")}
         </Alert>
@@ -294,8 +311,9 @@ function Result({ p, canEdit, onOpenPlan }: { p: PlanDetail; canEdit: boolean; o
           {poolError ? <span className="mt-1 block text-status-infeasible-fg">{poolError}</span> : null}
         </Alert>
       ) : null}
-      {p.headline ? <p className="type-title-3" data-testid="invig-headline">{pairOf(p.headline, lang)}</p> : null}
-      {poolLine ? <p className="type-footnote text-label-2 tnum" data-testid="invig-pool-line">{poolLine}</p> : null}
+      {p.headline && !empty ? <p className="type-title-3" data-testid="invig-headline">{pairOf(p.headline, lang)}</p> : null}
+      {poolLine && !empty ? <p className="type-footnote text-label-2 tnum" data-testid="invig-pool-line">{poolLine}</p> : null}
+      {canEdit && pool && pool.ambiguous + pool.unmatched > 0 ? <UnmatchedPeople examRunId={p.exam_run_id} /> : null}
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5" data-testid="invig-counts">
         {tiles.map((x) => (
           <li key={x.key} className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-card p-3 edge-hairline" data-key={x.key}>
@@ -304,7 +322,7 @@ function Result({ p, canEdit, onOpenPlan }: { p: PlanDetail; canEdit: boolean; o
           </li>
         ))}
       </ul>
-      {typeof st.max_periods === "number" && typeof st.fair_share_periods === "number" ? (
+      {!empty && typeof st.max_periods === "number" && typeof st.fair_share_periods === "number" ? (
         <p className="type-footnote text-label-2 tnum">{t("invigilation.fairness", { max: n(st.max_periods), fair: n(st.fair_share_periods), wall: n(Number(st.wall_s ?? 0)) })}</p>
       ) : null}
     </section>

@@ -32,6 +32,8 @@ export const Pin = z.object({
   required_tags: z.array(z.string()).nullable().optional(),
   size: z.number().nullable().optional(),
   max_rooms: z.number().nullable().optional(),
+  /** why an administrator keeps the class in a room that is too small (#76) */
+  reason: z.string().nullable().optional(),
 });
 export type Pin = z.infer<typeof Pin>;
 
@@ -52,6 +54,15 @@ export const DraftParams = z
     parent_run_id: z.number().nullable().optional(),
     /** which classes give way when not everything fits; absent / null = the term setting (backend run_params) */
     relaxation_policy: z.enum(["lock_first", "most_classes_first"]).nullable().optional().catch(null),
+    /** run modes (advanced box, `run-modes.tsx`); absent / null = the bridge's default */
+    trust_locked_rooms: z.boolean().nullable().optional().catch(null),
+    fixed_conflicts_as_warnings: z.boolean().nullable().optional().catch(null),
+    best_effort: z.boolean().nullable().optional().catch(null),
+    definitive_rooms: z.enum(["lock", "prefer", "ignore"]).nullable().optional().catch(null),
+    /** exam drafts (`exam-dates.tsx`): the solver chooses the date of exams without one, inside this period */
+    schedule_exam_dates: z.boolean().nullable().optional().catch(null),
+    exam_window_start: z.string().nullable().optional().catch(null),
+    exam_window_end: z.string().nullable().optional().catch(null),
   })
   .catchall(z.unknown());
 export type DraftParams = z.infer<typeof DraftParams>;
@@ -128,6 +139,8 @@ export const ClassRow = z.object({
   days: z.array(z.number()).default([]),
   start_period: z.number().nullable().default(null),
   end_period: z.number().nullable().default(null),
+  /** set with no start_period: the solver chooses the time of a class this long */
+  duration_periods: z.number().nullable().default(null),
   time_label: z.string().nullable().default(null),
   date: z.string().nullable().optional(),
   weeks: z.array(z.number()).default([]),
@@ -142,6 +155,7 @@ export const ClassRow = z.object({
   definitive_room_ids: z.array(z.number()).default([]),
   definitive_room_codes: z.array(z.string()).default([]),
   requested_room_count: z.number().nullable().optional(),
+  requested_venue_text: z.string().nullable().optional(),
   status: z.string(),
   locked: z.boolean().default(false),
   instructors: z.array(z.string()).default([]),
@@ -174,6 +188,8 @@ export interface MeetingPatch {
   flexible_day?: boolean;
   start_period?: number | null;
   end_period?: number | null;
+  /** a length without a start: the solver chooses the time */
+  duration_periods?: number | null;
   weeks?: number[];
   requested_room_ids?: number[];
   requested_building?: string | null;
@@ -220,7 +236,8 @@ export type PrecheckItem = z.infer<typeof PrecheckItem>;
 export const Readiness = z.enum(["ready", "needs_look", "blocked"]);
 export type Readiness = z.infer<typeof Readiness>;
 
-export const Estimate = z.object({ low: z.number(), high: z.number(), words: Text2.optional() });
+/** from earlier finished runs like this one; null = too few of them */
+export const Estimate = z.object({ low: z.number().nullable(), high: z.number().nullable(), runs: z.number().optional(), words: Text2.optional() });
 export type Estimate = z.infer<typeof Estimate>;
 
 export const PrecheckGroup = z.object({
@@ -242,6 +259,8 @@ export const Precheck = z.object({
   estimate_s: Estimate,
   summary: Text2,
   duration_s: z.number().default(0),
+  /** the classes, rooms and rules the check ran on; "" = not known */
+  data_version: z.string().default(""),
 });
 export type Precheck = z.infer<typeof Precheck>;
 
@@ -336,6 +355,14 @@ export type ProposedSectionEdit = z.infer<typeof ProposedSectionEdit>;
 export const Unparsed = z.object({ text: z.string().default(""), reason: z.string().default(""), source_ref: SourceRef.nullable().optional(), /** a proposal the AI source policy refused (untargeted, soft structural ...): the planner decides */ decision: z.boolean().optional() });
 export type Unparsed = z.infer<typeof Unparsed>;
 
+/** Rows of an uploaded table around what was read (`source_rows`): for the review only, never stored with a rule. */
+export const SourceRows = z.object({ sheet: z.string().nullable().default(null), header: z.array(z.string()).default([]), rows: z.array(z.object({ row: z.number(), cells: z.array(z.string()) })) });
+export type SourceRows = z.infer<typeof SourceRows>;
+
+/** `GET /terms/{id}/preferences/uploads/{upload_id}` while the upload's own request runs. */
+export const UploadStage = z.object({ stage: z.enum(["file", "rules"]), part: z.number().default(0), parts: z.number().default(0) });
+export type UploadStage = z.infer<typeof UploadStage>;
+
 /** `POST /terms/{id}/preferences/upload` (IngestOut) and NL elicit (ElicitOut), studio view. */
 export const Extraction = z.object({
   proposals: z.array(ProposedConstraint).default([]),
@@ -346,8 +373,17 @@ export const Extraction = z.object({
   file_kind: z.string().optional(),
   warnings: z.array(z.string()).default([]),
   detected_columns: z.record(z.string(), z.string()).default({}),
+  source_rows: z.array(SourceRows).default([]),
 });
 export type Extraction = z.infer<typeof Extraction>;
+
+/** `GET /terms/{id}/venue-requests/unclear`: venue requests of the lists no rule could be read from, one per text. */
+export const UnclearVenues = z.object({
+  items: z.array(z.object({ text: z.string(), row: z.number().nullable(), request_ids: z.array(z.number()), courses: z.array(z.string()) })),
+  /** the AI may read them: key, consent and switch are there */
+  ai: z.boolean(),
+});
+export type UnclearVenues = z.infer<typeof UnclearVenues>;
 
 export const AcceptOut = z.object({
   created: z.array(z.number()),
@@ -399,6 +435,7 @@ export const MappingProposals = z.object({
   section_edits: z.array(ProposedSectionEdit).default([]),
   unparsed: z.array(Unparsed).default([]),
   counts: z.record(z.string(), z.number()).default({}),
+  source_rows: z.array(SourceRows).default([]),
 });
 export type MappingProposals = z.infer<typeof MappingProposals>;
 
@@ -470,6 +507,8 @@ export const StudioSummary = z.object({
   weeks: z.array(z.number()).default([]),
   holiday_weeks: z.array(z.number()).default([]),
   readiness: z.string().default("unknown"),
+  /** the data as it was when this summary was made (compare with the pre-check's) */
+  data_version: z.string().default(""),
   estimate_s: Estimate,
   sentence: Text2,
   human_summary: Text2,

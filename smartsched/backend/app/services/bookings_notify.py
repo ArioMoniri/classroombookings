@@ -24,7 +24,7 @@ from app.models import Booking, BookingPeriod, NotificationOutbox, User
 from app.models.base import utcnow
 from app.models.catalog import Room
 from app.services import bookings_events as events
-from app.services import bookings_i18n
+from app.services import bookings_i18n, slot_labels
 from app.services.bookings_settings import get_group, get_value
 
 log = logging.getLogger(__name__)
@@ -48,7 +48,9 @@ _RENDER_CTX: weakref.WeakKeyDictionary[NotificationOutbox, dict[str, Any]] = wea
 async def _rendered(session: AsyncSession, row: NotificationOutbox) -> Any:
     """The themed HTML + plain text of ``row`` (wave 3b W3-MAIL): the stored subject and body themed by the renderer
     of the row's kind, in the reader's language. A rendering failure never stops the e-mail: it goes as plain text."""
-    from app.services import mail
+    from app.emails.strings import shipped
+    from app.services import mail, mail_details, mail_links
+    from app.services.calendar_feeds import public_base
 
     try:
         user = await session.get(User, row.user_id) if row.user_id else None
@@ -58,8 +60,18 @@ async def _rendered(session: AsyncSession, row: NotificationOutbox) -> Any:
             return await mail.render_for(session, row.kind, locale, **ctx)
         name = mail.display_name(user)
         what = row.subject.split(": ", 1)[1] if ": " in row.subject else ""
+        labels = {**shipped(locale), **await mail.overrides(session, locale)}
         return await mail.render_for(
-            session, row.kind, locale, subject=row.subject, body=row.body, link=row.link, name=name, what=what
+            session,
+            row.kind,
+            locale,
+            subject=row.subject,
+            body=row.body,
+            link=row.link,
+            name=name,
+            what=what,
+            details=mail_details.rows(row.details, locale, labels),
+            calendar_url=await mail_links.calendar_url(session, row, (await public_base(session))[0]),
         )
     except Exception:  # noqa: BLE001 - the plain-text e-mail still goes out
         log.exception("e-mail rendering failed for outbox row %s (%s)", row.id, row.kind)
@@ -68,7 +80,8 @@ async def _rendered(session: AsyncSession, row: NotificationOutbox) -> Any:
 
 async def deliver(session: AsyncSession, row: NotificationOutbox) -> NotificationOutbox:
     """Try to send ``row`` now (also used by the outbox "retry")."""
-    from app.services import mail
+    from app.services import mail, mail_links
+    from app.services.calendar_feeds import public_base
 
     smtp = await get_group(session, "smtp", reveal=True)
     if not row.to_email:
@@ -81,7 +94,16 @@ async def deliver(session: AsyncSession, row: NotificationOutbox) -> Notificatio
     # an admin override of the subject (translation set "email") reaches the e-mail; otherwise it is the stored one
     subject = rendered.subject if rendered is not None else row.subject
     text = rendered.text if rendered is not None else row.body
-    msg = mail.build_message(smtp, to=row.to_email, rendered=rendered, subject=subject, text=text, link=row.link)
+    base, _ = await public_base(session)
+    msg = mail.build_message(
+        smtp,
+        to=row.to_email,
+        rendered=rendered,
+        subject=subject,
+        text=text,
+        link=row.link,
+        unsubscribe=mail_links.unsubscribe_url(row, base),
+    )
     row.attempts = (row.attempts or 0) + 1
     try:
         await asyncio.to_thread(_send, smtp, msg)
@@ -105,6 +127,7 @@ async def notify(
     link: str | None = None,
     locale: str | None = None,
     ctx: dict[str, Any] | None = None,
+    details: dict[str, Any] | None = None,
 ) -> NotificationOutbox:
     """Record an e-mail in the outbox. Without an address or SMTP it is ``UNSENT`` at once. ``deliver_now`` (password
     reset codes, the SMTP test: the caller needs the result) sends inside the request as before; everything else is
@@ -112,7 +135,8 @@ async def notify(
 
     Wave 3b W3-MAIL: the e-mail goes as ``multipart/alternative`` -- this plain-text ``body`` first, the themed HTML of
     ``kind`` (app.emails) second. ``link`` is the button's panel path, ``locale`` the reader's language (both stored);
-    ``ctx`` is the template context of a message sent at once (``deliver_now``; never stored)."""
+    ``ctx`` is the template context of a message sent at once (``deliver_now``; never stored); ``details`` are the facts
+    of the details card (:func:`app.services.mail_details.facts`; stored)."""
     row = NotificationOutbox(
         kind=kind,
         to_email=to_email,
@@ -122,6 +146,7 @@ async def notify(
         booking_id=booking_id,
         link=(link or None) and link[:500],
         locale=locale,
+        details=details,
     )
     session.add(row)
     await session.flush()
@@ -194,12 +219,13 @@ def _who(u: User | None) -> str:
 
 
 async def _describe(session: AsyncSession, b: Booking, fmt: bookings_i18n.Formatter) -> str:
-    """``A 101, Salı 17 Şubat 2026 P1 08:30-09:10`` with the organisation's date and time patterns."""
+    """``A 101, Salı 17 Şubat 2026 1. ders 08:30-09:10`` with the organisation's date and time patterns and its way of
+    naming a slot (:mod:`app.services.slot_labels`)."""
     room = await session.get(Room, b.room_id)
     period = await session.get(BookingPeriod, b.period_id)
     times = f"{fmt.time(period.time_start)}-{fmt.time(period.time_end)}" if period else ""
-    pname = period.name if period else ""
-    return f"{room.display_name if room else b.room_id}, {fmt.long(b.date)} {pname} {times}".strip()
+    pname = (await slot_labels.load(session)).name(period, fmt.language)
+    return " ".join(x for x in (f"{room.display_name if room else b.room_id}, {fmt.long(b.date)}", pname, times) if x)
 
 
 async def _language(session: AsyncSession, user: User | None) -> str:
@@ -222,10 +248,12 @@ async def _dispatch(
     link: str,
     rows: list[Booking],
     data: dict[str, Any],
+    kind: str | None = None,
 ) -> None:
     """Hand one booking notice to :mod:`app.services.notify_dispatch`: the user's channel preferences apply, the
     e-mail keeps its outbox kind (``booking.created`` -> ``booking_created``) and its template text, the in-app copy
-    carries the same title and body, and the ledger key makes a re-run of the hook a no-op."""
+    carries the same title and body (and ``kind`` when the bell needs a finer one), and the ledger key makes a re-run
+    of the hook a no-op."""
     from app.services import notify_dispatch as nd  # notify_dispatch imports this module
 
     await nd.dispatch(
@@ -239,6 +267,7 @@ async def _dispatch(
             link=link,
             booking_id=rows[0].id,
             data={"booking_ids": [b.id for b in rows], "room_id": rows[0].room_id, **data},
+            kind=kind,
         ),
     )
 
@@ -260,18 +289,36 @@ async def _on_created(session: AsyncSession, payload: dict[str, Any], *, to_owne
     if to_owner and first.user_id and first.user_id != (actor.id if actor else None):
         target = await session.get(User, first.user_id)
         if target is not None:
+            # #38: "A 202, Per 4 Şub P5 adınıza rezerve edildi (… tarafından)", one notice per submission (a series
+            # names the count), linking to the booking's own sheet in Rezervasyonlarım
             lang = await _language(session, target)
             what = await items(lang)
+            room = await session.get(Room, first.room_id)
+            room_name = room.display_name if room else str(first.room_id)
+            if len(rows) == 1:
+                period = await session.get(BookingPeriod, first.period_id)
+                when = bookings_i18n.format_pattern(first.date, "EEE d MMM", lang)
+                slot_name = (await slot_labels.load(session)).name(period, lang)
+                slot = f"{room_name}, {when} {slot_name or (f'{period.time_start:%H:%M}' if period else '')}".strip()
+                subject = await T(session, lang, "booking_created_for_you.subject", what=slot)
+            else:
+                subject = await T(
+                    session, lang, "booking_created_for_you.subject_many", room=room_name, count=len(rows)
+                )
+            link = f"/my-bookings?booking={first.id}"
+            if series:
+                link = f"/my-bookings?series={series}&booking={first.id}"
             await _dispatch(
                 session,
                 target,
                 event="booking.created",
                 key=f"booking:{first.id}:created",
-                subject=await T(session, lang, "booking_created.subject", actor=_who(actor), count=len(rows)),
-                body=await T(session, lang, "booking_created.body", actor=_who(actor), count=len(rows), items=what),
-                link="/bookings/mine",
+                subject=subject,
+                body=await T(session, lang, "booking_created_for_you.body", actor=_who(actor), items=what),
+                link=link,
                 rows=rows,
-                data=who,
+                data={**who, "on_behalf": True, "count": len(rows)},
+                kind="booking.created_for_you",
             )
     room = await session.get(Room, first.room_id)
     if (
@@ -300,9 +347,60 @@ async def _on_created(session: AsyncSession, payload: dict[str, Any], *, to_owne
             )
 
 
+#: #318, the bell only (no template of its own: nothing is mailed)
+_MADE_BY_YOU = {
+    "tr": (
+        "Yaptığınız rezervasyon iptal edildi: {what}",
+        "{who}, kendisi için yaptığınız rezervasyonu iptal etti: {what}.",
+    ),
+    "en": ("A booking you made was cancelled: {what}", "{who} cancelled the booking you made for them: {what}."),
+}
+
+
+async def _tell_creators(session: AsyncSession, payload: dict[str, Any], actor: User | None) -> None:
+    """#318: the person a booking was made for cancels it: whoever made it reads that in the bell (room, day, period,
+    reason). No rule asks for a mail here, so no mail and no linked channel."""
+    from app.services import approvals
+    from app.services import notify_dispatch as nd
+
+    if actor is None:
+        return
+    made: dict[tuple[int, int], list[Booking]] = {}
+    for bid in payload.get("booking_ids", []):
+        b = await session.get(Booking, bid)
+        if b is not None and b.user_id == actor.id and b.created_by and b.created_by != actor.id:
+            made.setdefault((b.created_by, b.room_id), []).append(b)
+    for (uid, room_id), rows in made.items():
+        creator, room = await session.get(User, uid), await session.get(Room, room_id)
+        if creator is None or not creator.is_active or room is None:
+            continue
+        lang = "tr" if await _language(session, creator) == "tr" else "en"
+        what, facts = await approvals.summary(session, room, rows, lang)
+        title, body = (x.format(who=_who(actor), what=what) for x in _MADE_BY_YOU[lang])
+        reason = await bookings_i18n.cancel_reason(session, lang, payload.get("reason"))
+        if reason:
+            body += f"\n{'Gerekçe' if lang == 'tr' else 'Reason'}: {approvals.sentence(reason)}"
+        first = min(rows, key=lambda b: (b.date, b.start_period, b.id))
+        await nd.dispatch(
+            session,
+            creator,
+            nd.Notice(
+                event="booking.cancelled",
+                key=f"booking:{first.id}:cancelled_by_user:{first.cancelled_at}",
+                title=title,
+                body=body,
+                link=f"/bookings?booking={first.id}",
+                booking_id=first.id,
+                data={**facts, "actor": {"id": actor.id, "name": _who(actor)}, "reason": payload.get("reason")},
+                channels=frozenset({"in_app"}),
+            ),
+        )
+
+
 async def _on_cancelled(session: AsyncSession, payload: dict[str, Any]) -> None:
     actor_id = payload.get("actor_id")
     actor = await session.get(User, actor_id) if actor_id else None
+    await _tell_creators(session, payload, actor)
     by_user: dict[int, list[Booking]] = {}
     for bid in payload.get("booking_ids", []):
         b = await session.get(Booking, bid)
@@ -351,6 +449,8 @@ async def _on_series(session: AsyncSession, payload: dict[str, Any]) -> None:
     if payload.get("booking_ids"):
         from app.services import mail_senders
 
+        # #38: a series made on someone's behalf stays ONE ``series_created`` notice to its owner (RF-11: "sizin için
+        # … her Perşembe P1", every date listed, ``by: other``); the single-booking wording below is for singles
         await _on_created(session, payload, to_owner=False)
         await mail_senders.series_created(session, payload)
 

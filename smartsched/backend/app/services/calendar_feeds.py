@@ -18,7 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -42,7 +42,7 @@ from app.models.base import utcnow
 from app.models.booking import BOOKED, CANCELLED, PENDING
 from app.models.catalog import Room
 from app.services import bookings as booking_svc
-from app.services import settings_service
+from app.services import settings_service, slot_labels
 from app.services.bookings_collation import tr_sort_key
 from app.services.bookings_export import IcsEvent, render_calendar
 from app.services.bookings_perms import Access
@@ -211,7 +211,14 @@ async def create_token(session: AsyncSession, user: User, label: str | None = No
     if count >= MAX_TOKENS_PER_USER:
         raise OverflowError(f"at most {MAX_TOKENS_PER_USER} calendar links per user; revoke one first")
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
-    row = CalendarFeedToken(user_id=user.id, token_hash=hash_token(token), hint=token[-4:], label=_clean_label(label))
+    row = CalendarFeedToken(
+        user_id=user.id,
+        token_hash=hash_token(token),
+        hint=token[-4:],
+        label=_clean_label(label),
+        #: the consent the link was made under, for a /my-bookings link (no scope) as for the others
+        consent_id=await active_consent_id(session, user.id),
+    )
     session.add(row)
     await session.flush()
     return row, token
@@ -272,6 +279,8 @@ class EventView:
     description: str | None
     status: str  # CONFIRMED | TENTATIVE | CANCELLED
     fingerprint: str  # of the full content (independent of the viewer)
+    slot: str = ""  # how the period is named (app.services.slot_labels); "" = by its time only
+    note: str | None = None  # the booking's note, when this viewer may read it
 
 
 def _display(u: User | None) -> str | None:
@@ -291,9 +300,23 @@ def changed_at(b: Booking) -> datetime:
 
 
 class _Cache:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, reader_id: int | None = None) -> None:
+        """``reader_id``: the one person the calendar is for."""
         self.session = session
+        self.reader_id = reader_id
         self._rows: dict[tuple[type, int], Any] = {}
+        self._slots: tuple[slot_labels.SlotNames, str] | None = None
+
+    async def slot(self, period: BookingPeriod) -> str:
+        """The period's name as the administrator wants slots named: in the person's language when the calendar is
+        one person's (R20 NAI-003), else in the organisation's (a department or room feed has many readers)."""
+        if self._slots is None:
+            from app.services.bookings_notify import _language
+
+            lang = await _language(self.session, await self.get(User, self.reader_id))
+            self._slots = (await slot_labels.load(self.session), lang)
+        names, lang = self._slots
+        return names.name(period, lang)
 
     async def get(self, model: type, key: int | None) -> Any:
         if key is None:
@@ -301,6 +324,19 @@ class _Cache:
         if (model, key) not in self._rows:
             self._rows[(model, key)] = await self.session.get(model, key)
         return self._rows[(model, key)]
+
+
+TITLE_NOTE_CHARS = 40
+
+
+def _summary(room: str, slot: str | None, note: str | None) -> str:
+    """The event's title. Persona A-15: what the booking is for (the note's first line) and the room, since the start
+    and end carry the time; without a note the reader may see, the room and its period."""
+    first = " ".join(((note or "").strip().splitlines() or [""])[0].split())
+    if first:
+        short = first if len(first) <= TITLE_NOTE_CHARS else first[:TITLE_NOTE_CHARS].rstrip() + "…"
+        return f"{short} ({room})"
+    return f"{room} – {slot}" if slot else room
 
 
 async def event_view(cache: _Cache, access: Access | None, b: Booking) -> EventView | None:
@@ -330,25 +366,36 @@ async def event_view(cache: _Cache, access: Access | None, b: Booking) -> EventV
     fingerprint = hashlib.sha256(json.dumps(full, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     lines: list[str] = []
     owner_view = access is None
-    if b.notes and (owner_view or booking_svc.can_view_notes(access, b, room)):  # type: ignore[arg-type]
-        lines.append(b.notes)
+    note = b.notes if b.notes and (owner_view or booking_svc.can_view_notes(access, b, room)) else None  # type: ignore[arg-type]
+    if note:
+        lines.append(note)
     own = access is not None and booking_svc.is_owner(access, b)
     if user is not None and not owner_view and not own and booking_svc.can_view_user(access, b, room):  # type: ignore[arg-type]
         lines.append(_display(user) or "")
     if dep is not None:
         lines.append(dep.name)
+    slot = await cache.slot(period)
     return EventView(
         booking=b,
         room=room,
         period=period,
         start=start,
         end=end,
-        summary=f"{room.display_name} – {period.name}",
+        summary=_summary(room.display_name, slot, note),
         location=room.display_name,
         description="\n".join(x for x in lines if x) or None,
         status=status,
         fingerprint=fingerprint,
+        slot=slot,
+        note=note,
     )
+
+
+def _block_slot(first: EventView, final: EventView) -> str | None:
+    """``3.-4. ders`` / ``Periods 3-4``: the block's periods in the language its slots are named in (#316)."""
+    a, b = first.booking.start_period, final.booking.end_period
+    lang = "en" if first.slot.startswith("Period") else "tr"
+    return slot_labels.join(first.slot, final.slot, a, b, lang) or None
 
 
 def merge_blocks(views: list[EventView]) -> list[EventView]:
@@ -385,14 +432,45 @@ def merge_blocks(views: list[EventView]) -> list[EventView]:
                 period=first.period,
                 start=first.start,
                 end=final.end,
-                summary=f"{first.room.display_name} – {first.period.name}–{final.period.name}",
+                summary=_summary(first.room.display_name, _block_slot(first, final), first.note),
                 location=first.location,
                 description="\n".join(notes) or None,
                 status=first.status,
                 fingerprint=hashlib.sha256("|".join(x.fingerprint for x in block).encode()).hexdigest(),
+                slot=first.slot,
+                note=first.note,
             )
         )
     return sorted(out, key=lambda x: (x.start, x.booking.id))
+
+
+async def _booking_events(session: AsyncSession, views: list[EventView]) -> list[IcsEvent]:
+    revs = await revisions(session, views)
+    return [
+        IcsEvent(
+            uid=f"booking-{v.booking.id}@smartsched",
+            start=v.start,
+            end=v.end,
+            summary=v.summary,
+            location=v.location,
+            description=v.description,
+            status=v.status,
+            sequence=revs[v.booking.id][0],
+            last_modified=revs[v.booking.id][1],
+        )
+        for v in views
+    ]
+
+
+async def bookings_file(session: AsyncSession, rows: list[Booking]) -> str:
+    """These bookings of one person as one calendar file with the UIDs of the feeds (a subscriber does not see them
+    twice); room, time and state only, without notes."""
+    cache = _Cache(session, rows[0].user_id if rows else None)
+    views = [v for v in [await event_view(cache, None, b) for b in rows] if v is not None]
+    bare = [replace(v, note=None, summary=_summary(v.room.display_name, v.slot, None)) for v in views]
+    events = await _booking_events(session, [replace(v, description=None) for v in merge_blocks(bare)])
+    tz_name = str(await settings_service.get_value(session, "timezone") or "Europe/Istanbul")
+    return render_calendar("SmartSched", tz_name, events)
 
 
 async def revisions(session: AsyncSession, views: list[EventView]) -> dict[int, tuple[int, datetime]]:
@@ -559,7 +637,7 @@ async def build_feed(
     if scope.kind in BOOKING_KINDS:
         statuses = {BOOKED, CANCELLED} | ({PENDING} | ENDED if include_pending else set())
         q = q.where(Booking.status.in_(sorted(statuses))).order_by(Booking.date, Booking.start_period, Booking.id)
-        cache = _Cache(session)
+        cache = _Cache(session, scope.id if scope.kind == "mine" else None)
         for b in (await session.execute(q)).scalars():
             if b.status != BOOKED and b.status != PENDING and changed_at(b) < grace_cutoff:
                 continue
@@ -570,21 +648,7 @@ async def build_feed(
             if view is not None:
                 views.append(view)
         views = merge_blocks(views)
-    revs = await revisions(session, views)
-    events = [
-        IcsEvent(
-            uid=f"booking-{v.booking.id}@smartsched",
-            start=v.start,
-            end=v.end,
-            summary=v.summary,
-            location=v.location,
-            description=v.description,
-            status=v.status,
-            sequence=revs[v.booking.id][0],
-            last_modified=revs[v.booking.id][1],
-        )
-        for v in views
-    ]
+    events = await _booking_events(session, views)
     if class_filter is not None:  # A-14 / CAL-01: the published classes
         rooms = {r.id: r for r in (await session.execute(select(Room))).scalars()}
         base, _ = await public_base(session)
@@ -633,6 +697,8 @@ CLASS_HORIZON_DAYS = 200  # kept for callers of the A-14 constant (app.services.
 
 
 async def feed_options(session: AsyncSession, access: Access) -> dict[str, Any]:
+    from app.services import calendar_classes as cc
+
     rooms = await booking_svc.visible_rooms(session, access)
     group_ids = {r.room_group_id for r in rooms if r.room_group_id is not None}
     groups = (
@@ -641,7 +707,10 @@ async def feed_options(session: AsyncSession, access: Access) -> dict[str, Any]:
         else []
     )
     groups.sort(key=lambda g: (g.pos or 0, tr_sort_key(g.name), g.id))
-    deps = list((await session.execute(select(Program))).scalars())
+    # #300: only departments whose feed this person may open (the rule every poll checks)
+    everything, own = await cc.department_rule(session, access)
+    q = select(Program) if everything else select(Program).where(Program.id.in_(own))
+    deps = list((await session.execute(q)).scalars()) if everything or own else []
     deps.sort(key=lambda d: (tr_sort_key(d.name), d.id))
     return {
         "rooms": [
@@ -758,8 +827,8 @@ def fetched_text(at: datetime | None) -> tuple[str | None, str | None]:
 async def scope_label(session: AsyncSession, kind: str | None, scope_id: int | None) -> tuple[str, str]:
     from app.services import calendar_classes as cc
 
-    if kind is None:
-        return "Tüm takvim bağlantıları (eski bağlantı)", "Every calendar feed (legacy link)"
+    if kind is None:  # /my-bookings: one token for my bookings and every room and department feed (#213)
+        return "Rezervasyon, derslik ve bölüm takvimleri", "Booking, room and department calendars"
     tr, en = cc.SCOPE_LABELS.get(kind, (kind, kind))
     if kind == "department_classes" and scope_id is not None:
         dep = await session.get(Program, scope_id)
@@ -881,7 +950,6 @@ async def create_subscription(
     await check_scope(session, access, kind, scope_id)
     row, token = await create_token(session, access.user, label)
     row.scope_kind, row.scope_id = kind, scope_id
-    row.consent_id = await active_consent_id(session, access.user_id)
     row.fields = (await cc.fields_setting(session)).as_dict()
     await session.flush()
     return row, token
@@ -924,28 +992,53 @@ async def _class_filter(session: AsyncSession, access: Access, kind: str, scope_
     return None
 
 
-async def preview(session: AsyncSession, access: Access, kind: str, scope_id: int | None) -> dict[str, Any]:
+class SharedSnapshots:
+    """The refreshed published classes of one request: "Derslerim" and "Bölümümün dersleri" filter the same term
+    snapshots, and reading them (every occurrence and revision of the term) is nearly all of the options' time."""
+
+    def __init__(self) -> None:
+        self._by_range: dict[tuple[date, date], list[Any]] = {}
+
+    async def get(self, session: AsyncSession, d_from: date, d_to: date) -> list[Any]:
+        from app.services import calendar_classes as cc
+
+        key = (d_from, d_to)
+        if key not in self._by_range:
+            self._by_range[key] = await cc.snapshots(session, d_from, d_to)
+        return self._by_range[key]
+
+
+async def preview(
+    session: AsyncSession, access: Access, kind: str, scope_id: int | None, *, snaps: SharedSnapshots | None = None
+) -> dict[str, Any]:
     """Tap 3 "Takviminize şunlar gönderilecek": the fields that leave SmartSched, the number of upcoming events
-    and a sample event card from the real first upcoming one (``sample`` is null when there is none)."""
+    and a sample event card from the real first upcoming one (``sample`` is null when there is none), and
+    ``past_count``, the events of the last ``feed_past_days`` days the feed and the one-off file carry as well.
+    ``snaps``: the published classes one request reads for several scopes (:class:`SharedSnapshots`)."""
     from app.services import calendar_classes as cc
     from app.services import calendar_duties as cd
 
     today: date = await booking_svc.today(session)
+    since = today - timedelta(days=max(0, int((await get_group(session, "integrations"))["feed_past_days"] or 0)))
     fields = (await cc.fields_setting(session)).as_dict()
     if kind == "my_duties":  # CAL-13: never another person's name, whatever the class setting says
         fields = {**fields, "section": False, "co_instructors": False}
     sample: dict[str, Any] | None = None
-    count = 0
+    count = past = 0
     if kind == "my_bookings":
         q = (
             select(Booking)
-            .where(Booking.user_id == access.user_id, Booking.status.in_((BOOKED, PENDING)), Booking.date >= today)
+            .where(Booking.user_id == access.user_id, Booking.status.in_((BOOKED, PENDING)), Booking.date >= since)
             .order_by(Booking.date, Booking.start_period, Booking.id)
         )
-        rows = list((await session.execute(q)).scalars())
+        cache = _Cache(session, access.user_id)
+        kept = list((await session.execute(q)).scalars())
+        rows = [b for b in kept if b.date >= today]
         count = len(rows)
+        # counted as the feed writes them: adjacent periods of one booking are one event
+        past = len(merge_blocks([v for b in kept if b.date < today and (v := await event_view(cache, None, b))]))
         if rows:
-            view = await event_view(_Cache(session), None, rows[0])
+            view = await event_view(cache, None, rows[0])
             if view is not None:
                 tr, en = sample_text(view.start, view.end, view.summary, view.location)
                 sample = {"summary": view.summary, "location": view.location, "start": view.start.isoformat(),
@@ -955,37 +1048,53 @@ async def preview(session: AsyncSession, access: Access, kind: str, scope_id: in
         sel = None
         if kind == "my_duties":
             mine = frozenset(await cc.linked_instructor_ids(session, access.user_id))
-            sel = await cd.select_duties(session, mine, today, cd.horizon(today), grace_days=0)
+            sel = await cd.select_duties(session, mine, since, cd.horizon(today), grace_days=0)
         elif flt is not None:
             horizon = await cc.horizon_end(session, today)
-            sel = await cc.select_classes(session, flt, today, horizon, grace_days=0)
+            shared = await snaps.get(session, since, horizon) if snaps is not None else None
+            sel = await cc.select_classes(session, flt, since, horizon, grace_days=0, snaps=shared)
         if sel is not None:
-            live = sorted((o for o, _ in sel.live), key=lambda o: (o.start, o.uid))
-            count = len(live)
+            every = sorted((o for o, _ in sel.live), key=lambda o: (o.start, o.uid))
+            live = [o for o in every if o.start.date() >= today]
+            count, past = len(live), len(every) - len(live)
             if live:
                 o = live[0]
                 tr, en = sample_text(o.start, o.end, o.summary(), o.location)
                 sample = {"summary": o.summary(), "location": o.location, "start": o.start.isoformat(),
                           "end": o.end.isoformat(), "text_tr": tr, "text_en": en}  # fmt: skip
     sent = [k for k, on in fields.items() if on and (kind != "my_bookings" or k in ("room", "time", "department"))]
+    # a booking's note is its event's title and description (:func:`event_view`); classes and duties carry none (#248)
+    labels = dict(cc.FIELD_LABELS)
+    if kind in NOTE_SCOPES:
+        labels["booking_title"] = ("Rezervasyonun notu", "The booking's note")
+        sent = ["booking_title", *sent]
     return {
         "scope_kind": kind,
         "scope_id": scope_id,
         "upcoming_count": count,
+        "past_count": past,
         "sample": sample,
-        "fields": [{"key": k, "label_tr": cc.FIELD_LABELS[k][0], "label_en": cc.FIELD_LABELS[k][1]} for k in sent],
-        "never_tr": "Öğrenci bilgisi, not ve diğer gözetmenlerin adları gönderilmez."
+        "fields": [{"key": k, "label_tr": labels[k][0], "label_en": labels[k][1]} for k in sent],
+        "never_tr": "Rezervasyon etkinliklerinde, okuyabildiğiniz rezervasyon notu yer alır. "
+        "Öğrenci listesi gönderilmez."
+        if kind in NOTE_SCOPES
+        else "Öğrenci bilgisi, not ve diğer gözetmenlerin adları gönderilmez."
         if kind == "my_duties"
         else "Öğrenci bilgisi, not ve diğer öğretim elemanlarının adları gönderilmez."
         if not fields["co_instructors"]
         else "Öğrenci bilgisi ve notlar gönderilmez.",
-        "never_en": "No student data, notes or other invigilators' names are sent."
+        "never_en": "Booking events carry the booking's note where you may read it. No student list is sent."
+        if kind in NOTE_SCOPES
+        else "No student data, notes or other invigilators' names are sent."
         if kind == "my_duties"
         else "No student data, notes or other instructors' names are sent."
         if not fields["co_instructors"]
         else "No student data or notes are sent.",
     }
 
+
+#: export scopes with booking events, which carry the booking's note (``mine`` / ``room`` / ``room_group`` feeds)
+NOTE_SCOPES = frozenset(k for k, feed in SCOPE_FEED_KIND.items() if feed in BOOKING_KINDS)
 
 #: research §2.2: how soon each channel shows a change (the client decides when it polls a link)
 FRESHNESS = {
@@ -1006,6 +1115,22 @@ FRESHNESS = {
 }
 
 
+def link_channel(enabled: bool, base: str) -> dict[str, Any]:
+    """Whether a subscription link can be offered. CAL10-F02: without a panel address a link cannot subscribe ("never a
+    fake button"): not offered, said why. One answer for the export sheet and ``GET /calendar/sync``
+    (FL-R20-ACA-001)."""
+    if enabled and not base:
+        return {
+            "available": False,
+            "reason": "no_public_url",
+            "message_tr": "Abonelik bağlantısı için yöneticinizin panel adresini girmesi gerekiyor. "
+            "Şimdilik .ics dosyasını indirebilirsiniz.",
+            "message_en": "A subscription link needs the panel address, which your administrator has not "
+            "set yet. You can download an .ics file for now.",
+        }
+    return {"available": enabled}
+
+
 async def export_options(session: AsyncSession, access: Access) -> dict[str, Any]:
     """``GET /calendar/export/options``: per scope whether it is available (with the reason when not), the upcoming
     count and a sample, the departments the person may export, the configured channels and the consent state."""
@@ -1022,6 +1147,7 @@ async def export_options(session: AsyncSession, access: Access) -> dict[str, Any
     taught = sorted(await cc.taught_program_ids(session, linked) & {d.id for d in deps})
     default_dep = own or (taught[0] if taught else (deps[0].id if deps else None))
     scopes: list[dict[str, Any]] = []
+    snaps = SharedSnapshots()
     for kind in ("my_classes", "department_classes", "my_bookings", "my_duties"):
         tr, en = cc.SCOPE_LABELS[kind]
         item: dict[str, Any] = {"kind": kind, "label_tr": tr, "label_en": en, "available": True, "reason": None}
@@ -1031,13 +1157,13 @@ async def export_options(session: AsyncSession, access: Access) -> dict[str, Any
             item["default_department_id"] = default_dep
         try:
             if kind == "department_classes" and scope_id is None:
-                raise cc.department_not_allowed_error(0)
+                raise cc.no_department_error()
             await check_scope(session, access, kind, scope_id)
         except cc.ScopeError as exc:
             item["available"] = False
             item["reason"] = {"code": exc.code, "message_tr": exc.tr, "message_en": exc.en}
         if item["available"]:
-            item["preview"] = await preview(session, access, kind, scope_id)
+            item["preview"] = await preview(session, access, kind, scope_id, snaps=snaps)
         scopes.append(item)
     providers = {
         p.name: {"label": p.label, "configured": await conn_svc.client_config(session, p) is not None}
@@ -1063,20 +1189,8 @@ async def export_options(session: AsyncSession, access: Access) -> dict[str, Any
                 "freshness_en": FRESHNESS["push"][1],
                 "verification": verification,
             },
-            # CAL10-F02: without a panel address a link cannot subscribe ("never a fake button"): not offered, said why
             "link": {
-                "available": enabled and bool(base),
-                **(
-                    {
-                        "reason": "no_public_url",
-                        "message_tr": "Abonelik bağlantısı için yöneticinizin panel adresini girmesi gerekiyor. "
-                        "Şimdilik .ics dosyasını indirebilirsiniz.",
-                        "message_en": "A subscription link needs the panel address, which your administrator has not "
-                        "set yet. You can download an .ics file for now.",
-                    }
-                    if enabled and not base
-                    else {}
-                ),
+                **link_channel(enabled, base),
                 "freshness_tr": FRESHNESS["link"][0],
                 "freshness_en": FRESHNESS["link"][1],
             },

@@ -11,11 +11,12 @@
  * POST /bookings (+ /bookings/multi for a span), /audit/{id}/undo, /approvals/mine + withdraw, /bookings/mine.
  * Motion: none on chips and lists (frequent actions); the receipt replaces the card in place.
  */
+import { SettleStack, Settling } from "@/components/common/settle-stack";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Check, Hourglass, Loader2, RotateCcw, Stamp, Undo2, Zap } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Alert, PageTitle } from "@/components/admin/kit";
@@ -25,8 +26,12 @@ import { focusAfter } from "@/components/bookings/focus-after";
 import { timetableMissing } from "@/components/bookings/grid-model";
 import { useNow } from "@/components/bookings/room-info-sheet";
 import { periodVisible, slotLabel, type SlotDisplay } from "@/components/bookings/slot-display";
+import { ClosedDayNotice, closedLabel } from "@/components/bookings/closed-day";
+import { blockedHours, periodSpan } from "@/components/bookings/reserve-model";
+import { WaitButton } from "@/components/bookings/wait-button";
 import { useBookingFormat, useProfileLanguage } from "@/components/bookings/use-booking-format";
 import { useSlotDisplay } from "@/components/bookings/use-slot-display";
+import { PeakChip } from "@/components/findroom/peak-chip";
 import { BareButton } from "@/components/shell/bare-button";
 import { Button } from "@/components/ui/button";
 import { BusyButton } from "@/components/ui/busy-label";
@@ -38,19 +43,34 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { request } from "@/lib/api/client";
 import { BOOKING_KEYS, crbs, crbsError, useBookingContext, useBookingDates, useBookingGrid, useCrbsMe, useMyBookings, type GridPeriod } from "@/lib/api/crbs";
-import { useFacets, wave1, type FindRow } from "@/lib/api/wave1";
+import { useBuildings } from "@/lib/api/hooks";
+import { pickLang, useFacets, wave1, type FindRow, type WaitIn } from "@/lib/api/wave1";
 import { bookingCapabilities } from "@/lib/permissions";
+import { NoteBack } from "@/components/common/note-back";
+import { dropKept, useKept } from "@/lib/unsent-text";
+import { productName } from "@/lib/i18n/product-names";
 import { useI18n } from "@/lib/i18n/provider";
 import { useHydrated } from "@/lib/use-hydrated";
+import { holidayLine } from "@/lib/holiday";
 import { cn } from "@/lib/utils";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { NoBookingTerm } from "@/components/bookings/no-booking-term";
 import { ChipRadioGroup } from "./chip-radio-group";
-import { addDay, dayChips, nextWeekday, schoolWeekdays, defaultSlot, findQuery, lengthChoices, rankRooms, roomAction, slotOptions, spanFor, type SlotOption } from "./quick-reserve-model";
+import { TermNotice } from "./term-notice";
+import { readReserveText, type Ask, type AskOption, type Heard } from "./reserve-text";
+import { ReserveTextBox } from "./reserve-text-box";
+import { TodayStrip } from "./today-strip";
+import { splitUsual, hourChoices, roomKey, wantedSlot, addDay, dayChips, lastSchoolDay, nextTerm, scheduleDay, schoolWeekdays, termForDay, defaultSlot, findQuery, lengthChoices, rankRooms, allNeedRequest, roomAction, slotOptions, spanFor, type SlotOption } from "./quick-reserve-model";
+import { readChoice, useReserveAddress } from "./reserve-address";
 
 const PEOPLE = [0, 10, 20, 40, 80] as const;
-const SHOW_FIRST = 8;
+/** ia-simplify §4.4: the short list is five rooms; "Tümünü göster" opens the rest */
+const SHOW_FIRST = 5;
+/** the day chips of step 1; fewer means that the term has no more days */
+const DAYS = 7;
 /** one receipt toast at a time; "Geri al" on the receipt dismisses it */
 const TOAST_ID = "quick-reserve-receipt";
+const NOTE_KEEP = "quick-reserve";
 
 const Created = z.object({ id: z.number(), status: z.string(), room_name: z.string().nullish(), audit_event_id: z.number().nullish() }).passthrough();
 type Created = z.infer<typeof Created>;
@@ -74,61 +94,128 @@ export function QuickReserveView() {
   const caps = bookingCapabilities(me.data?.permissions);
   const ctx = useBookingContext();
   const { display: sd } = useSlotDisplay();
-  const termId = ctx.data?.current_term_id ?? undefined;
+  const [pickedDay, setPickedDay] = useState<string | null>(params.get("date"));
+  const [opened] = useState(() => readChoice(params));
+  // W3E-16: what the one-line box read. It lies under the taps: a field the person sets by hand wins, a new line takes
+  // back only the fields it names
+  const [line, setLine] = useState("");
+  const [heard, setHeard] = useState<Heard | null>(null);
+  const chosenDay = pickedDay ?? heard?.day ?? null;
+  // #152: the current term, the next one once the person moved on to it, or the one a linked day lies in
+  const sessions = ctx.data?.sessions;
+  const homeId = ctx.data?.current_term_id ?? undefined;
+  const [pickedTerm, setPickedTerm] = useState<number | null>(null);
+  const termId = useMemo(() => termForDay(sessions ?? [], pickedTerm ?? homeId, chosenDay), [sessions, pickedTerm, homeId, chosenDay]);
+  const term = useMemo(() => sessions?.find((s) => s.id === termId) ?? null, [sessions, termId]);
+  const home = useMemo(() => sessions?.find((s) => s.id === homeId) ?? null, [sessions, homeId]);
+  const next = useMemo(() => (term ? nextTerm(sessions ?? [], term) : null), [sessions, term]);
   const dates = useBookingDates({ term_id: termId }, ctx.isSuccess && termId != null);
   const today = dates.data?.today;
   const now = useNow();
 
+  const [dateOpen, setDateOpen] = useState(false);
+  // FL-R17-ACA-001: while the date field holds text that is no date there is no day, so nothing can be booked on the old one
+  const [dateRefused, setDateRefused] = useState<string | null>(null);
+  /** a day chosen elsewhere: a field with unreadable text closes */
+  const pickDay = (d: string | null) => {
+    setPickedDay(d);
+    if (dateRefused) setDateOpen(false);
+  };
+
   // ---- step 1: when
-  const [pickedDay, setPickedDay] = useState<string | null>(params.get("date"));
   // the schedule's school days (a weekday grid lists every period with its `days`): Saturday is not offered when no
   // period runs on it, even though the term calendar keeps it open
-  const probe = useBookingGrid({ display: "day", date: today ? nextWeekday(today) : undefined, term_id: termId }, !!today && termId != null);
+  const probe = useBookingGrid({ display: "day", date: today ? scheduleDay(today, term) : undefined, term_id: termId }, !!today && termId != null);
   const school = useMemo(() => (probe.data ? schoolWeekdays(probe.data.periods) : null), [probe.data]);
-  const chips = useMemo(() => (today && probe.data ? dayChips(dates.data?.dates ?? [], today, 7, school) : []), [dates.data?.dates, today, school, probe.data]);
+  // the days of the term on screen: while another term's list loads, the previous one is only a placeholder
+  const daysReady = !!today && !!probe.data && !dates.isPlaceholderData && !probe.isPlaceholderData;
+  const chips = useMemo(() => (today && daysReady ? dayChips(dates.data?.dates ?? [], today, DAYS, school) : []), [dates.data?.dates, today, school, daysReady]);
+  const daysFailed = !daysReady && (dates.isError || probe.isError);
   const allRooms = !ctx.data?.display.use_room_groups || (ctx.data?.room_groups.length ?? 0) <= 1;
   // smart default (quick-reserve.md §3): today, or the next open day once today's last slot has started
   const firstOpen = chips.find((c) => !c.closed)?.date ?? null;
-  const firstGrid = useBookingGrid({ display: "day", date: firstOpen ?? undefined, term_id: termId }, !!firstOpen && termId != null && !pickedDay);
+  const firstGrid = useBookingGrid({ display: "day", date: firstOpen ?? undefined, term_id: termId }, !!firstOpen && termId != null && !chosenDay);
   const firstDone = !!firstGrid.data && firstGrid.data.date === firstOpen && slotOptions(firstGrid.data, sd, now, allRooms).length === 0;
   const nextOpen = firstOpen ? (chips.find((c) => !c.closed && c.date > firstOpen)?.date ?? null) : null;
   const autoDay = firstDone && nextOpen ? nextOpen : firstOpen;
-  const day = pickedDay ?? autoDay ?? today ?? null;
-  const movedFrom = !pickedDay && firstDone && nextOpen ? firstOpen : null;
+  // #152: the term has no more days than these: say so, and once none of them has a slot left, say that it is over
+  const ending = daysReady && chips.length < DAYS;
+  const over = ending && (!firstOpen || (firstDone && !nextOpen));
+  const lastDay = useMemo(() => (daysReady ? lastSchoolDay(dates.data?.dates ?? [], school) : null), [daysReady, dates.data?.dates, school]);
+  // #199: from a refused day one goes to the nearest day of the term: its first bookable one when the day lies before the
+  // term, its last one when it lies after it
+  const beforeTerm = !!term && !!chosenDay && chosenDay < term.start;
+  const wayBack = beforeTerm ? firstOpen : lastDay && today && lastDay >= today ? lastDay : null;
+  // today stands in while the days load, but only inside the term: the grid refuses any other day
+  const todayInside = !!today && (!term || (term.start <= today && today <= term.end));
+  // a day the line left open ("gelecek cuma") stays empty until it is answered
+  const dayHeld = !chosenDay && !!heard?.asks.some((a) => a.day);
+  const formDay = chosenDay ?? (dayHeld ? null : (autoDay ?? (todayInside && !over ? (today ?? null) : null)));
+  const day = dateRefused ? null : formDay;
+  const movedFrom = !chosenDay && firstDone && nextOpen ? firstOpen : null;
   const grid = useBookingGrid({ display: "day", date: day ?? undefined, term_id: termId }, !!day && termId != null);
   const g = grid.data && grid.data.date === day ? grid.data : undefined;
-  const options = useMemo(() => (g ? slotOptions(g, sd, now, allRooms) : []), [g, sd, now, allRooms]);
+  // #276: a day the row of chips does not hold (a link, the date field) can be closed or over too: it says so itself, with
+  // the next day one can book on, in place of a slot list of "closed"
+  const dayInfo = day && !dates.isPlaceholderData ? dates.data?.dates.find((d) => d.date === day) : undefined;
+  const dayPast = !!day && !!today && day < today;
+  const dayShut = !grid.isError && (dayPast || !!dayInfo?.holiday || (!!dayInfo && !dayInfo.open && dayInfo.reason !== "no_week"));
+  const openAfter = dayShut && (daysReady || daysFailed) ? (dates.data?.dates.find((d) => d.date > day! && d.date >= today! && d.open && !d.holiday && (!school || school.has(d.weekday)))?.date ?? null) : null;
+  const options = useMemo(() => (g && !dayShut ? slotOptions(g, sd, now, allRooms) : []), [g, dayShut, sd, now, allRooms]);
   const visible = useMemo(() => (g ? g.periods.filter((p) => periodVisible(p, sd)) : []), [g, sd]);
-  const [pickedSlot, setPickedSlot] = useState<string | null>(null);
-  const [dateOpen, setDateOpen] = useState(false);
-  const slot: SlotOption | null = options.find((o) => o.key === pickedSlot) ?? defaultSlot(options);
+  const [pickedSlot, setPickedSlot] = useState<string | null>(opened.slot);
+  const tapped = options.find((o) => o.key === pickedSlot) ?? null;
+  const timeHeld = !tapped && !!heard?.asks.some((a) => a.time);
+  const heardTime = heard?.time;
+  const weekday = g?.dates.find((d) => d.date === g.date)?.weekday;
+  const wanted = useMemo(() => (heardTime && !timeHeld ? wantedSlot(heardTime, options, visible, sd, weekday, tapped) : null), [heardTime, timeHeld, options, visible, sd, weekday, tapped]);
+  const slot: SlotOption | null = tapped ?? (timeHeld ? null : wanted ? wanted.slot : defaultSlot(options));
   const lengths = useMemo(() => (slot ? lengthChoices(visible, slot, sd) : []), [visible, slot, sd]);
-  const [pickedLength, setPickedLength] = useState<number | null>(null);
-  const length = pickedLength && lengths.includes(pickedLength) ? pickedLength : (lengths[0] ?? null);
+  const [pickedLength, setPickedLength] = useState<number | null>(opened.length);
+  useReserveAddress({ day: pickedDay ?? (pickedSlot ? day : null), slot: pickedSlot, length: pickedLength });
+  const length = pickedLength && lengths.includes(pickedLength) ? pickedLength : (wanted?.length ?? lengths[0] ?? null);
   const span = useMemo(() => (slot && length ? spanFor(visible, slot, length, sd) : null), [visible, slot, length, sd]);
+  // the "Bugün" strip (ia-simplify §4.4) reads today's grid (the same query as `grid` while today is the chosen day)
+  // always the current term's, and only while that term covers today (the grid refuses any other day)
+  const todayInTerm = !!today && (!home || (home.start <= today && today <= home.end));
+  const todayGrid = useBookingGrid({ display: "day", date: today ?? undefined, term_id: homeId }, todayInTerm && homeId != null);
+  const todayOptions = useMemo(() => (todayGrid.data && todayGrid.data.date === today ? slotOptions(todayGrid.data, sd, now, allRooms) : []), [todayGrid.data, today, sd, now, allRooms]);
 
   // ---- step 2: where
-  const [people, setPeople] = useState(0);
-  const [features, setFeatures] = useState<number[]>([]);
+  const [pickedPeople, setPeople] = useState<number | null>(null);
+  const people = pickedPeople ?? heard?.people ?? 0;
+  const [pickedFeatures, setFeatures] = useState<number[] | null>(null);
+  const features = useMemo(() => pickedFeatures ?? heard?.features ?? [], [pickedFeatures, heard?.features]);
+  const buildings = useMemo(() => heard?.buildings ?? [], [heard?.buildings]);
   const facets = useFacets();
-  const booleanFacets = useMemo(() => (facets.data ?? []).filter((f) => f.kind === "BOOLEAN").slice(0, 6), [facets.data]);
-  const query = useMemo(() => (day && span?.length ? findQuery({ date: day, termId, span, headcount: people, features }) : null), [day, termId, span, people, features]);
+  const allBuildings = useBuildings();
+  const yesNo = useMemo(() => (facets.data ?? []).filter((f) => f.kind === "BOOLEAN"), [facets.data]);
+  // six chips, and any other feature the line asked for
+  const booleanFacets = useMemo(() => yesNo.filter((f, i) => i < 6 || features.includes(f.id)), [yesNo, features]);
+  const query = useMemo(() => (day && span?.length ? findQuery({ date: day, termId, span, headcount: people, features, buildings }) : null), [day, termId, span, people, features, buildings]);
   const find = useQuery({ queryKey: ["quick-reserve", "find", query], queryFn: () => wave1.find.search(query!), enabled: !!query, placeholderData: keepPreviousData, staleTime: 15_000, retry: false });
   const mine = useMyBookings({ from: today ? addDay(today, -60) : undefined, status: "ALL" });
   const recent = useMemo(() => new Set((mine.data ?? []).map((b) => b.room_id)), [mine.data]);
   const [taken, setTaken] = useState<Set<string>>(new Set());
   const takenKey = (roomId: number) => `${day}|${span?.map((p) => p.id).join(",")}|${roomId}`;
-  const rooms = useMemo(() => rankRooms(find.data?.results ?? [], recent), [find.data, recent]);
+  // W3E-15: the person's usual rooms first, under their own small heading; without a history nothing changes
+  const split = useMemo(() => splitUsual(rankRooms((dateRefused ? null : find.data)?.results ?? [], recent), find.data?.usual ?? []), [find.data, recent, dateRefused]);
+  const rooms = useMemo(() => [...split.usual, ...split.rest], [split]);
+  const usualCount = split.usual.length;
   const [showAll, setShowAll] = useState(false);
   const [roomId, setRoomId] = useState<number | null>(null);
-  const room = rooms.find((r) => r.room_id === roomId && !taken.has(takenKey(r.room_id))) ?? null;
+  const named = heard?.room ? roomKey(heard.room) : null;
+  const room = rooms.find((r) => (roomId == null ? !!named && roomAction(r) !== "mine" && [r.code, r.name].some((x) => roomKey(x) === named) : r.room_id === roomId) && !taken.has(takenKey(r.room_id))) ?? null;
   const stale = find.isPlaceholderData || find.isFetching;
 
   // ---- step 3: confirm
-  const [note, setNote] = useState("");
+  // the note of a session that ended comes back with the field open (R15 NAI-002)
+  const [typedNote, setNote] = useState<string | null>(null);
+  const kept = useKept(NOTE_KEEP, !!room);
+  const note = typedNote ?? kept ?? "";
   const [noteOpen, setNoteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ kind: "conflict" | "other"; text: string } | null>(null);
+  const [error, setError] = useState<{ kind: "conflict" | "other"; text: string; /** W3E-23: the room that was just taken */ wait?: WaitIn } | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [live, setLive] = useState("");
@@ -136,6 +223,8 @@ export function QuickReserveView() {
   const receiptRef = useRef<HTMLHeadingElement>(null);
   const action = room ? roomAction(room) : "book";
   const request_ = action === "request";
+  // before a room is chosen the resting button already says what will happen when every room on the list says the same
+  const asks = room ? request_ : allNeedRequest(rooms);
   const quotaNone = ctx.data?.remaining_bookings === 0;
 
   // a new slot / filter keeps the chosen room only while it is in the list (`room` above; quick-reserve.md §5).
@@ -143,6 +232,15 @@ export function QuickReserveView() {
   const liveText = live || (find.data && !find.isFetching && query ? t("quickReserve.rooms.count", { n: rooms.length }) : "");
 
   const labelFormat = useMemo(() => ({ time: fmt.time, ordinal: (n: number) => t("slotDisplay.ordinal", { n }) }), [fmt, t]);
+  const todaySlotName = useCallback(
+    (o: SlotOption) => {
+      const p = todayGrid.data?.periods.find((x) => x.id === o.periodId);
+      if (!p) return fmt.time(o.time);
+      const text = slotLabel(p, sd, labelFormat);
+      return sd.unit === "blocks" ? `${fmt.time(o.time)}, ${text.a11y}` : text.a11y;
+    },
+    [todayGrid.data, sd, labelFormat, fmt],
+  );
   const dayWord = useCallback((iso: string) => (iso === today ? t("quickReserve.day.today") : today && iso === addDay(today, 1) ? t("quickReserve.day.tomorrow") : formatPattern(iso, "EEE d MMM", locale)), [today, t, locale]);
   const spanText = useCallback(
     (ps: readonly GridPeriod[], display: SlotDisplay = sd) => {
@@ -160,6 +258,48 @@ export function QuickReserveView() {
     setError(null);
     setLive("");
     setShowAll(false);
+  };
+
+  const onLine = (text: string) => {
+    setLine(text);
+    if (!text.trim()) setHeard(null);
+  };
+  /** Fill the form from the line: only the fields it names give up what was tapped before. Nothing is sent. */
+  const readLine = () => {
+    if (!now || !line.trim()) return;
+    const h = readReserveText(line, { today: now.date, terms: sessions ?? [], features: yesNo, buildings: allBuildings.data ?? [] });
+    setHeard(h);
+    if (h.day || h.asks.some((a) => a.day)) {
+      pickDay(null);
+      setPickedTerm(null);
+    }
+    if (h.time || h.asks.some((a) => a.time)) {
+      setPickedSlot(null);
+      setPickedLength(null);
+    }
+    if (h.people) setPeople(null);
+    if (h.features.length) setFeatures(null);
+    if (h.room) setRoomId(null);
+    setReceipt(null);
+    resetAfterChange();
+  };
+  const answer = (ask: Ask, o: AskOption) => {
+    setHeard((h) => h && { ...h, day: o.day ?? h.day, time: o.time ? { ...h.time, ...o.time } : h.time, asks: h.asks.filter((a) => a !== ask) });
+    if (o.time) setPickedSlot(null);
+    resetAfterChange();
+    // the pressed chip leaves with its question
+    focusAfter(["[data-testid=qr-text-ask] button", "[data-testid=qr-rooms] [role=radio][tabindex='0']", "[data-testid=qr-slots] [role=radio][tabindex='0']"], 50, 3000);
+  };
+
+  const goTerm = (id: number) => {
+    setPickedTerm(id === homeId ? null : id);
+    setPickedDay(null);
+    setHeard((h) => h && { ...h, day: undefined, asks: h.asks.filter((a) => !a.day) });
+    setPickedSlot(null);
+    setDateOpen(false);
+    resetAfterChange();
+    // the pressed button leaves with the notice
+    focusAfter(["[data-testid=qr-days] [role=radio][tabindex='0']", "[data-testid=qr-next-term]"], 50, 5000);
   };
 
   const submit = async () => {
@@ -185,19 +325,16 @@ export function QuickReserveView() {
       const pending = created.some((c) => c.status === "PENDING");
       const r: Receipt = { room, span, date: day, created, pending };
       setReceipt(r);
-      setNote("");
+      setNote(null);
+      dropKept(NOTE_KEEP);
       setNoteOpen(false);
       // HX12B-F04: the pressed "Rezerve et" unmounts; the receipt title takes focus at once and keeps it while the
       // booking lists refetch (focus fell to <body> at 1440 while the refresh re-rendered the columns)
       focusAfter(["[data-testid=qr-receipt-title]"], 0, 4000);
       setLive(t(pending ? "quickReserve.receipt.liveRequested" : "quickReserve.receipt.live", { room: room.name }));
-      toast.success(t(pending ? "quickReserve.toast.requested" : "quickReserve.toast.booked", { room: room.name }), {
-        id: TOAST_ID,
-        duration: 10_000,
-        // MOBILE M-02: the action is a 44 px target on touch
-        classNames: { actionButton: "pointer-coarse:min-h-11 pointer-coarse:px-4" },
-        action: { label: t(pending ? "quickReserve.receipt.withdraw" : "quickReserve.receipt.undo"), onClick: () => void undo(r) },
-      });
+      // #12 (R01-USR-5): one undo control on screen: the receipt's `qr-undo` (the confirm bar is fixed at the bottom on
+      // phones, so it is in reach there too); the toast only announces, it carries no second "Geri al" / "Talebi geri çek"
+      toast.success(t(pending ? "quickReserve.toast.requested" : "quickReserve.toast.booked", { room: room.name }), { id: TOAST_ID, duration: 10_000 });
       await Promise.all(BOOKING_KEYS.map((k) => qc.invalidateQueries({ queryKey: k })));
       void qc.invalidateQueries({ queryKey: ["quick-reserve"] });
     } catch (e) {
@@ -209,8 +346,8 @@ export function QuickReserveView() {
         void find.refetch();
       }
       const text = err.status === 0 ? t("quickReserve.error.network") : conflict ? t("quickReserve.conflict.body") : bookingErrorMessage(err, t, { formatDate: fmt.short, locale });
-      setError({ kind: conflict ? "conflict" : "other", text });
-      window.requestAnimationFrame(() => document.getElementById("qr-error")?.focus());
+      setError({ kind: conflict ? "conflict" : "other", text, wait: conflict ? { date: day, start_period: span[0]!.start_period, end_period: span[span.length - 1]!.end_period, term_id: termId, room_id: room.room_id } : undefined });
+      focusWhenDrawn(() => document.getElementById("qr-error"));
     } finally {
       setBusy(false);
     }
@@ -252,6 +389,7 @@ export function QuickReserveView() {
   const newBooking = () => {
     setReceipt(null);
     setRoomId(null);
+    onLine("");
     focusAfter(["[data-testid=qr-rooms] [role=radio][tabindex='0']", "[data-testid=qr-slots] [role=radio][tabindex='0']"], 50);
   };
 
@@ -275,6 +413,41 @@ export function QuickReserveView() {
   const blocks = sd.unit === "blocks";
   const step = (n: number, key: "when" | "where" | "confirm") => t("quickReserve.step.n", { n, title: t(`quickReserve.step.${key}`) });
 
+  // ---- what the box says it understood: the values the form holds now, so a field changed by hand leaves the line
+  const heardDay = heard?.day && heard.day === day ? heard.day : null;
+  const heardInfo = heardDay ? dates.data?.dates.find((d) => d.date === heardDay) : undefined;
+  const longDay = (iso: string) => (dayWord(iso) === formatPattern(iso, "EEE d MMM", locale) ? formatPattern(iso, "d MMMM EEEE", locale) : `${dayWord(iso)}, ${formatPattern(iso, "d MMMM", locale)}`);
+  const lengthText = (n: number) => (sd.unit === "blocks" ? t("quickReserve.length.minutes", { n: n * sd.block_minutes }) : t("quickReserve.length.periods", { n }));
+  const understood = !heard
+    ? []
+    : [
+        heardDay ? longDay(heardDay) : null,
+        wanted?.slot && !tapped && span?.length ? spanText(span) : null,
+        heard.people && heard.people === people ? t("quickReserve.people.n", { n: people }) : null,
+        ...heard.features.filter((id) => features.includes(id)).map((id) => productName(yesNo.find((f) => f.id === id)?.name ?? "", locale)),
+        ...buildings.map((code) => productName(allBuildings.data?.find((b) => b.code === code)?.name ?? code, locale)),
+        heard.room && room && roomId == null ? room.name : null,
+      ].filter((x): x is string => !!x);
+  const notes: { text: string; href?: string }[] = [];
+  if (heardInfo?.holiday) notes.push({ text: `${longDay(heardInfo.date)} · ${holidayLine(heardInfo.holiday, t)}` });
+  else if (heardInfo && !heardInfo.open) notes.push({ text: `${longDay(heardInfo.date)} · ${closedLabel(heardInfo, locale) ?? t("quickReserve.day.closed")}` });
+  else if (wanted?.problem === "length") notes.push({ text: t("quickReserve.text.length", { max: lengthText(lengths.at(-1) ?? sd.min_length) }), href: `/find-room?date=${day ?? ""}${people ? `&headcount=${people}` : ""}` });
+  else if (wanted?.problem && options.length) notes.push({ text: t(`quickReserve.text.${wanted.problem}`) });
+  if (heard?.room && roomId == null && !room && query && find.data && !stale) notes.push({ text: t("quickReserve.text.room", { room: heard.room }) });
+  // #276 / #277: why a day or an hour cannot be chosen, in sight (a phone has no hover, and the chip's name is not shown)
+  const closedChips = chips.filter((c) => c.closed && (c.holiday || c.why)).map((c) => `${formatPattern(c.date, "EEE d MMM", locale)} · ${c.holiday ? holidayLine(c.holiday, t) : closedLabel({ closed: c.why }, locale)}`);
+  const closedHours = g && !dayShut ? blockedHours([g], locale).filter((x) => x.everywhere) : [];
+  const questions = (heard?.asks ?? [])
+    .filter((a) => (a.day && dayHeld) || (a.time && timeHeld))
+    .map((a) => ({
+      key: `${a.why}|${a.said}`,
+      text: t(`quickReserve.text.ask.${a.why === "choice" ? (a.day ? "day" : "time") : a.why}`, { said: a.said, day: a.past ? longDay(a.past) : "" }),
+      options: [
+        ...a.options.filter((o) => o.day).map((o) => ({ label: longDay(o.day!), pick: () => answer(a, o) })),
+        ...(a.time ? hourChoices(a, options, visible, sd, weekday).map((time) => ({ label: time.end ? `${fmt.time(time.start!)}–${fmt.time(time.end)}` : time.start ? fmt.time(time.start) : t("slotDisplay.ordinal", { n: time.period ?? 0 }), pick: () => answer(a, { time }) })) : []),
+      ],
+    }));
+
   // E2EB-F03: no bookable term yet (empty install): one card with the next step instead of an active-looking form
   if (ctx.isSuccess && termId == null)
     return (
@@ -285,17 +458,52 @@ export function QuickReserveView() {
     );
 
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 pb-[calc(15rem+env(safe-area-inset-bottom))] lg:pb-10" onKeyDown={onPageKeyDown} data-testid="quick-reserve">
+    <SettleStack className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 pb-[calc(15rem+env(safe-area-inset-bottom))] lg:pb-10" onKeyDown={onPageKeyDown} data-testid="quick-reserve">
       <PageTitle title={t("quickReserve.title")} subtitle={<span className="max-sm:sr-only">{t("quickReserve.lead")}</span>} className="mb-0" />
       <p className="sr-only" role="status" aria-live="polite" data-testid="qr-live">
         {liveText}
       </p>
 
+      <ReserveTextBox
+        value={line}
+        onChange={onLine}
+        onRead={readLine}
+        ready={!!now}
+        nothing={!!heard && !heard.day && !heard.time && !heard.people && !heard.room && !heard.features.length && !heard.buildings.length && !heard.asks.length}
+        understood={understood}
+        questions={questions}
+        notes={notes}
+        unknown={heard?.unknown ?? []}
+        className="lg:max-w-[720px]"
+      />
+
+      {/* FL-R20-ADM-003: the strip, the notice and the steps appear in this order, each once its answer is in */}
+      <Settling when={ctx.isLoading || dates.isLoading || mine.isLoading || todayGrid.isLoading} />
+      {/* Bugün: today's own classes and bookings, the next free slot; one tap prefills step 1 and moves to the rooms */}
+      {today && !receipt ? (
+        <TodayStrip
+          today={today}
+          bookings={mine.data}
+          options={todayOptions}
+          slotName={todaySlotName}
+          formatTime={fmt.time}
+          className="lg:max-w-[720px]"
+          onPick={(o) => {
+            setPickedTerm(null);
+            pickDay(today);
+            setPickedSlot(o.key);
+            resetAfterChange();
+            focusAfter(["[data-testid=qr-rooms] [role=radio][tabindex='0']", "[data-testid=qr-slots] [role=radio][tabindex='0']"], 50, 3000);
+          }}
+        />
+      ) : null}
+
+      <Settling when={grid.isLoading || firstGrid.isLoading} />
       {timetableMissing(g) ? <Alert tone="warning" testId="qr-unpublished">{t("quickReserve.unpublished")}</Alert> : null}
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[320px_minmax(0,1fr)_340px] lg:items-start">
+      <SettleStack below="lg" className="grid min-w-0 gap-6 lg:grid-cols-[320px_minmax(0,1fr)_340px] lg:items-start">
         {/* 1 · Ne zaman? */}
-        <section aria-labelledby="qr-when" data-tour="reserve-when" className="flex min-w-0 flex-col gap-3">
+        <section aria-labelledby="qr-when" data-settling={(!daysReady && !daysFailed) || undefined} data-tour="reserve-when" className="flex min-w-0 flex-col gap-3">
           <h2 id="qr-when" className="type-title-3 text-label-1">
             {step(1, "when")}
           </h2>
@@ -305,26 +513,40 @@ export function QuickReserveView() {
               testId="qr-days"
               value={day}
               onChange={(d) => {
-                setPickedDay(d);
+                pickDay(d);
                 setPickedSlot(null);
                 resetAfterChange();
               }}
               items={chips.map((c) => {
-                const word = c.kind === "today" ? t("quickReserve.day.today") : c.kind === "tomorrow" ? t("quickReserve.day.tomorrow") : formatPattern(c.date, "EEE d", locale);
-                const reason = c.holiday ? t("quickReserve.day.holiday", { name: c.holiday }) : c.closed ? t("quickReserve.day.closed") : null;
-                return { value: c.date, label: word, sub: c.kind === "day" ? undefined : formatPattern(c.date, "d MMM", locale), name: reason ? t("quickReserve.day.closedName", { day: `${word} ${formatPattern(c.date, "d MMMM", locale)}`, reason }) : `${word}, ${formatPattern(c.date, "d MMMM EEEE", locale)}`, disabled: c.closed, testId: `qr-day-${c.date}` };
+                const sub = c.kind === "day" && c.date.slice(0, 7) === today?.slice(0, 7) ? undefined : formatPattern(c.date, "d MMM", locale);
+                // R20 NAI-008: the day's number once, in the second line when there is one
+                const word = c.kind === "today" ? t("quickReserve.day.today") : c.kind === "tomorrow" ? t("quickReserve.day.tomorrow") : formatPattern(c.date, sub ? "EEE" : "EEE d", locale);
+                const reason = c.holiday ? holidayLine(c.holiday, t) : c.closed ? (closedLabel({ closed: c.why }, locale) ?? t("quickReserve.day.closed")) : null;
+                return { value: c.date, label: word, sub, name: reason ? t("quickReserve.day.closedName", { day: `${word} ${formatPattern(c.date, "d MMMM", locale)}`, reason }) : `${word}, ${formatPattern(c.date, "d MMMM EEEE", locale)}`, disabled: c.closed, testId: `qr-day-${c.date}` };
               })}
             />
-          ) : (
-            <Skeleton className="h-11 w-full rounded-full" />
-          )}
+          ) : daysFailed ? (
+            <Alert tone="error" title={t("quickReserve.day.failed")} testId="qr-days-failed">
+              <Button variant="outline" size="sm" className="mt-2 pointer-coarse:min-h-11" onClick={() => void (dates.isError ? dates : probe).refetch()}>
+                {t("quickReserve.error.retry")}
+              </Button>
+            </Alert>
+          ) : !daysReady ? (
+            <Skeleton className="h-11 w-full rounded-full" data-testid="qr-days-loading" />
+          ) : null}
+          {closedChips.length ? (
+            <p className="type-footnote text-label-2" data-testid="qr-closed-days">
+              {closedChips.join(", ")}
+            </p>
+          ) : null}
+          {term && today && daysReady ? <TermNotice state={over ? "over" : ending ? "ending" : null} term={term} next={next} home={home && home.id !== term.id ? home : null} lastDay={lastDay} onTerm={goTerm} /> : null}
           {movedFrom && day ? (
             <p className="type-footnote text-label-2" data-testid="qr-moved">
               {t("quickReserve.day.movedToNext", { from: dayWord(movedFrom), to: dayWord(day) })}
             </p>
           ) : null}
-          {today && dates.data && !dateOpen ? (
-            <Button variant="ghost" size="sm" className="self-start" onClick={() => setDateOpen(true)} aria-expanded={false} data-testid="qr-date-open">
+          {today && dates.data && !dateOpen && !(over && !firstOpen) ? (
+            <Button variant="ghost" size="sm" className="-ml-[calc(var(--control-h-sm)*0.4375)] self-start" onClick={() => setDateOpen(true)} aria-expanded={false} data-testid="qr-date-open">
               <CalendarDays aria-hidden />
               {t("quickReserve.day.pick")}
             </Button>
@@ -333,25 +555,67 @@ export function QuickReserveView() {
             <label className="flex flex-col gap-1">
               <span className="type-footnote font-medium text-label-2">{t("quickReserve.day.pickLabel")}</span>
               <DateField
-                value={day ?? today}
-                min={today}
-                max={g?.term.end}
+                value={formDay ?? today}
+                onRefused={setDateRefused}
+                min={term && term.start > today ? term.start : today}
+                max={term?.end ?? g?.term.end}
                 onChange={(d) => {
                   if (!d) return;
                   setPickedDay(d);
                   setPickedSlot(null);
                   resetAfterChange();
                 }}
-                aria-label={t("quickReserve.day.pick")}
+                aria-label={t("quickReserve.day.pickLabel")}
                 data-testid="qr-date"
               />
             </label>
           ) : null}
 
-          <h3 id="qr-slot-label" className="mt-1 type-headline text-label-1">
-            {t("quickReserve.slot.label")}
-          </h3>
-          {grid.isLoading && !g ? (
+          {(day || !over) && !dayShut ? (
+            <h3 id="qr-slot-label" className="mt-1 type-headline text-label-1">
+              {t("quickReserve.slot.label")}
+            </h3>
+          ) : null}
+          {grid.isError && !daysFailed ? (
+            // #152: a day outside every term (a link, a typed date) or a failed request: never an empty step
+            <Alert tone="warning" testId="qr-day-refused">
+              {bookingErrorMessage(crbsError(grid.error), t, { formatDate: fmt.short, locale })}
+              <div className="mt-2 flex flex-wrap gap-2 empty:hidden">
+                {crbsError(grid.error).code !== "calendar" ? (
+                  <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void grid.refetch()}>
+                    {t("quickReserve.error.retry")}
+                  </Button>
+                ) : wayBack ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="pointer-coarse:min-h-11"
+                    onClick={() => {
+                      pickDay(wayBack);
+                      setPickedSlot(null);
+                      resetAfterChange();
+                      focusAfter(["[data-testid=qr-days] [role=radio][tabindex='0']"], 50, 3000);
+                    }}
+                  >
+                    {t(beforeTerm ? "quickReserve.day.goTo" : "quickReserve.day.backTo", { day: formatPattern(wayBack, "d MMMM", locale) })}
+                  </Button>
+                ) : null}
+              </div>
+            </Alert>
+          ) : dayShut && day ? (
+            <ClosedDayNotice
+              title={fmt.long(day)}
+              reason={dayPast ? t("reserve.free.pastDay") : dayInfo?.holiday ? t("quickReserve.day.holiday", { name: dayInfo.holiday }) : (closedLabel(dayInfo, locale) ?? t("quickReserve.day.closed"))}
+              next={openAfter}
+              long={fmt.long}
+              onGo={(d) => {
+                pickDay(d);
+                setPickedSlot(null);
+                resetAfterChange();
+                focusAfter(["[data-testid=qr-slots] [role=radio][tabindex='0']", "[data-testid=qr-days] [role=radio][tabindex='0']"], 50, 3000);
+              }}
+            />
+          ) : (grid.isLoading && !g) || (!day && !daysReady && !daysFailed) ? (
             <Skeleton className="h-11 w-full rounded-full" />
           ) : options.length ? (
             <ChipRadioGroup<string>
@@ -368,7 +632,7 @@ export function QuickReserveView() {
                 const label = blocks ? fmt.time(o.time) : text.primary;
                 const sub = blocks ? text.primary : text.secondary ?? undefined;
                 const name = blocks ? `${fmt.time(o.time)}, ${text.a11y}` : text.a11y;
-                return { value: o.key, label, sub: o.full ? t("quickReserve.slot.full") : sub, name: o.full ? t("quickReserve.slot.fullName", { slot: name }) : name, disabled: o.full, testId: `qr-slot-${o.key}` };
+                return { value: o.key, label, sub: o.blocked ? t("quickReserve.slot.blocked") : o.full ? t("quickReserve.slot.full") : sub, name: o.blocked ? t("quickReserve.slot.blockedName", { slot: name }) : o.full ? t("quickReserve.slot.fullName", { slot: name }) : name, muted: o.full, testId: `qr-slot-${o.key}` };
               })}
             />
           ) : g ? (
@@ -376,6 +640,11 @@ export function QuickReserveView() {
               {t("quickReserve.slot.none")}
             </p>
           ) : null}
+          {closedHours.map((x) => (
+            <p key={x.text} className="type-footnote text-label-2" data-testid="qr-closed-hours">
+              {t("reserve.free.ruleHours", { periods: periodSpan(x.periods), rule: x.text })}
+            </p>
+          ))}
           {slot && lengths.length > 1 ? (
             <div className="flex flex-col gap-1">
               <span id="qr-length" className="type-footnote font-medium text-label-2">
@@ -401,10 +670,12 @@ export function QuickReserveView() {
               {t("quickReserve.length.mapped", { range: spanText(span, { ...sd, label: "both", time_format: "range" }) })}
             </p>
           ) : null}
+          {/* AS-17: the same hint as on Boş derslik bul; the rooms and the booking are unchanged */}
+          <PeakChip termId={termId ?? undefined} slot={day && span?.length ? { date: day, start_period: span[0]!.start_period, end_period: span[span.length - 1]!.end_period } : undefined} />
         </section>
 
         {/* 2 · Nerede? */}
-        <section aria-labelledby="qr-where" data-tour="reserve-room-list" aria-busy={find.isFetching} className="flex min-w-0 flex-col gap-3">
+        <section aria-labelledby="qr-where" data-settling={facets.isLoading || undefined} data-tour="reserve-room-list" aria-busy={find.isFetching} className="flex min-w-0 flex-col gap-3">
           <h2 id="qr-where" className="type-title-3 text-label-1">
             {step(2, "where")}
           </h2>
@@ -416,19 +687,25 @@ export function QuickReserveView() {
               setPeople(Number(v));
               resetAfterChange();
             }}
-            items={PEOPLE.map((n) => ({ value: String(n), label: n ? t("quickReserve.people.n", { n }) : t("quickReserve.people.any"), name: `${t("quickReserve.people.label")} ${n ? t("quickReserve.people.n", { n }) : t("quickReserve.people.any")}`, testId: `qr-people-${n}` }))}
+            items={[...new Set([...PEOPLE, people])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: n ? t("quickReserve.people.n", { n }) : t("quickReserve.people.any"), name: `${t("quickReserve.people.label")} ${n ? t("quickReserve.people.n", { n }) : t("quickReserve.people.any")}`, testId: `qr-people-${n}` }))}
           />
-          {booleanFacets.length ? (
-            <div role="group" aria-label={t("quickReserve.features.label")} className="-mx-1 flex gap-2 overflow-x-auto px-1 scrollbar-thin sm:flex-wrap sm:overflow-visible" data-testid="qr-features">
+          {booleanFacets.length || buildings.length ? (
+            <div role="group" aria-label={t("quickReserve.features.label")} className="-mx-1 flex gap-2 overflow-x-auto overscroll-x-contain px-1 py-1 scrollbar-thin sm:flex-wrap sm:overflow-visible" data-testid="qr-features">
               {booleanFacets.map((f) => (
-                <Chip key={f.id} className="pointer-coarse:min-h-11" selected={features.includes(f.id)} onSelectedChange={(on) => (setFeatures((prev) => (on ? [...prev, f.id] : prev.filter((x) => x !== f.id))), resetAfterChange())} data-testid={`qr-feature-${f.id}`}>
-                  {f.name}
+                <Chip key={f.id} className="pointer-coarse:min-h-11" selected={features.includes(f.id)} onSelectedChange={(on) => (setFeatures(on ? [...features, f.id] : features.filter((x) => x !== f.id)), resetAfterChange())} data-testid={`qr-feature-${f.id}`}>
+                  {productName(f.name, locale)}
+                </Chip>
+              ))}
+              {/* a building the line named: tapping it lifts the limit again */}
+              {buildings.map((code) => (
+                <Chip key={code} className="pointer-coarse:min-h-11" selected onSelectedChange={() => (setHeard((h) => h && { ...h, buildings: h.buildings.filter((x) => x !== code) }), resetAfterChange())} data-testid={`qr-building-${code}`}>
+                  {productName(allBuildings.data?.find((b) => b.code === code)?.name ?? code, locale)}
                 </Chip>
               ))}
             </div>
           ) : null}
           <p className="type-callout font-medium text-label-2" data-testid="qr-count">
-            {!query ? t("quickReserve.rooms.chooseFirst") : stale && !find.data ? t("quickReserve.rooms.searching") : t("quickReserve.rooms.count", { n: rooms.length })}
+            {!query ? ((day || !over) && !dayShut ? t(dateRefused ? "quickReserve.rooms.chooseDay" : "quickReserve.rooms.chooseFirst") : "") : stale && !find.data ? t("quickReserve.rooms.searching") : t("quickReserve.rooms.count", { n: rooms.length })}
           </p>
           {find.isError ? (
             <Alert tone="error" title={t("quickReserve.error.network")}>
@@ -446,36 +723,47 @@ export function QuickReserveView() {
           ) : query && find.data && !rooms.length ? (
             <EmptyState
               size="sm"
-              title={t("quickReserve.empty.title")}
-              description={t("quickReserve.empty.otherDay")}
+              title={t(find.data.blocked ? "quickReserve.empty.blocked" : "quickReserve.empty.title")}
+              description={find.data.blocked ? pickLang(find.data.blocked, locale) : t("quickReserve.empty.otherDay")}
               actions={
-                <Button variant="outline" size="sm" render={<Link href={`/find-room?date=${day ?? ""}${people ? `&headcount=${people}` : ""}`} />} nativeButton={false}>
-                  {t("quickReserve.empty.advanced")}
-                </Button>
+                <>
+                  {/* W3E-23: any room that fits these filters; the notice comes when one is free */}
+                  {!stale && query.date && span?.length && find.data.waitable !== false ? <WaitButton slot={{ date: query.date, start_period: span[0]!.start_period, end_period: span[span.length - 1]!.end_period, term_id: query.term_id, headcount: people, features: query.features, buildings: query.buildings }} /> : null}
+                  <Button variant="outline" size="sm" render={<Link href={`/find-room?date=${day ?? ""}${people ? `&headcount=${people}` : ""}`} />} nativeButton={false}>
+                    {t("quickReserve.empty.advanced")}
+                  </Button>
+                </>
               }
               data-testid="qr-empty"
             />
           ) : rooms.length ? (
             <div role="radiogroup" aria-label={t("quickReserve.rooms.label")} data-stale={stale ? "true" : undefined} className="flex flex-col overflow-hidden rounded-xl bg-(--mat-thick-solid) edge-hairline transition-opacity duration-(--dur-fast) data-[stale=true]:opacity-60" data-testid="qr-rooms">
               {shownRooms.map((r, i) => (
-                <RoomRow
-                  key={r.room_id}
-                  row={r}
-                  selected={r.room_id === room?.room_id}
-                  tabStop={room ? r.room_id === room.room_id : i === 0}
-                  recent={recent.has(r.room_id)}
-                  taken={taken.has(takenKey(r.room_id))}
-                  onSelect={() => {
-                    setRoomId(r.room_id);
-                    setError(null);
-                  }}
-                  onCommit={() => window.requestAnimationFrame(() => primaryRef.current?.focus())}
-                />
+                <Fragment key={r.room_id}>
+                  {usualCount && (i === 0 || i === usualCount) ? (
+                    <p className="px-3 pt-2 pb-1 type-footnote font-medium text-label-2" data-testid={i === 0 ? "qr-usual" : "qr-other"}>
+                      {t(i === 0 ? "quickReserve.rooms.usual" : "quickReserve.rooms.others")}
+                    </p>
+                  ) : null}
+                  <RoomRow
+                    row={r}
+                    selected={r.room_id === room?.room_id}
+                    tabStop={room ? r.room_id === room.room_id : i === 0}
+                    usual={i < usualCount}
+                    recent={recent.has(r.room_id)}
+                    taken={taken.has(takenKey(r.room_id))}
+                    onSelect={() => {
+                      setRoomId(r.room_id);
+                      setError(null);
+                    }}
+                    onCommit={() => window.requestAnimationFrame(() => primaryRef.current?.focus())}
+                  />
+                </Fragment>
               ))}
             </div>
           ) : null}
           {rooms.length > SHOW_FIRST && !showAll ? (
-            <Button variant="ghost" className="self-start" onClick={() => setShowAll(true)} data-testid="qr-show-all">
+            <Button variant="ghost" className="-ml-[calc(var(--control-h-md)*0.4375)] self-start" onClick={() => setShowAll(true)} data-testid="qr-show-all">
               {t("quickReserve.rooms.showAll", { n: rooms.length })}
             </Button>
           ) : null}
@@ -500,16 +788,20 @@ export function QuickReserveView() {
                   <div id="qr-error" tabIndex={-1} className="outline-hidden">
                     <Alert tone="error" title={error.kind === "conflict" ? t("quickReserve.conflict.title") : undefined} testId="qr-error">
                       <span>{error.text}</span>
+                      {error.wait ? <WaitButton slot={error.wait} className="mt-2" /> : null}
                     </Alert>
                   </div>
                 ) : null}
                 {request_ ? <p className="flex items-start gap-1.5 type-footnote text-tint-text" data-testid="qr-approval"><Stamp className="mt-0.5 size-3.5 shrink-0" aria-hidden />{t("quickReserve.approval.body")}</p> : null}
                 {quotaNone ? <p className="type-footnote text-status-warning-fg">{t("quickReserve.quota.none")}</p> : null}
-                {!room ? null : noteOpen ? (
+                {!room ? null : noteOpen || kept !== null ? (
+                  <div className="flex flex-col gap-1">
                   <label className="flex flex-col gap-1">
                     <span className="type-footnote font-medium text-label-2">{t("quickReserve.note.label")}</span>
-                    <Textarea rows={1} maxLength={255} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("quickReserve.note.placeholder")} className="min-h-11 pointer-coarse:text-base" data-testid="qr-note" autoFocus />
+                    <Textarea rows={1} maxLength={255} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("quickReserve.note.placeholder")} className="min-h-11 pointer-coarse:text-base" data-testid="qr-note" data-keep={NOTE_KEEP} autoFocus={noteOpen} />
                   </label>
+                  <NoteBack shown={kept !== null && note === kept} />
+                  </div>
                 ) : (
                   <Button variant="ghost" size="sm" className="self-start" onClick={() => setNoteOpen(true)} data-testid="qr-note-add">
                     {t("quickReserve.note.add")}
@@ -525,11 +817,11 @@ export function QuickReserveView() {
                   focusableWhenDisabled
                   onClick={() => void submit()}
                   aria-label={room ? t(request_ ? "quickReserve.submit.requestFor" : "quickReserve.submit.bookFor", { room: room.name }) : undefined}
-                  data-action={request_ ? "request" : "book"}
+                  data-action={asks ? "request" : "book"}
                   data-testid="qr-submit"
-                  icon={request_ ? <Stamp aria-hidden /> : <Zap aria-hidden />}
+                  icon={asks ? <Stamp aria-hidden /> : <Zap aria-hidden />}
                 >
-                  {t(request_ ? "quickReserve.submit.request" : "quickReserve.submit.book")}
+                  {t(asks ? "quickReserve.submit.request" : "quickReserve.submit.book")}
                 </BusyButton>
                 {ctx.data?.remaining_bookings != null && ctx.data.remaining_bookings > 0 ? <p className="type-footnote text-label-2">{t("quickReserve.quota.left", { n: ctx.data.remaining_bookings })}</p> : null}
                 <Link href={`/bookings?date=${day ?? ""}`} className="self-start type-footnote font-medium text-tint-text underline-offset-2 hover:underline max-lg:hidden" data-testid="qr-more">
@@ -539,12 +831,12 @@ export function QuickReserveView() {
             )}
           </div>
         </section>
-      </div>
-    </div>
+      </SettleStack>
+    </SettleStack>
   );
 }
 
-function RoomRow({ row, selected, tabStop, recent, taken, onSelect, onCommit }: { row: FindRow; selected: boolean; tabStop: boolean; recent: boolean; taken: boolean; onSelect: () => void; onCommit: () => void }) {
+function RoomRow({ row, selected, tabStop, usual, recent, taken, onSelect, onCommit }: { row: FindRow; selected: boolean; tabStop: boolean; usual: boolean; recent: boolean; taken: boolean; onSelect: () => void; onCommit: () => void }) {
   const { t } = useI18n();
   const act = roomAction(row);
   const title = row.code.replace(/\s/g, "") === row.name.replace(/\s/g, "") ? row.name : `${row.code} · ${row.name}`;
@@ -562,7 +854,7 @@ function RoomRow({ row, selected, tabStop, recent, taken, onSelect, onCommit }: 
       role="radio"
       aria-checked={selected}
       aria-disabled={taken || undefined}
-      aria-label={[title, details, badge, recent ? t("quickReserve.rooms.recent") : null].filter(Boolean).join(", ")}
+      aria-label={[title, details, badge, usual ? t("quickReserve.rooms.usual") : recent ? t("quickReserve.rooms.recent") : null].filter(Boolean).join(", ")}
       tabIndex={tabStop ? 0 : -1}
       data-room-row={row.room_id}
       data-testid={`qr-room-${row.code}`}
@@ -592,7 +884,7 @@ function RoomRow({ row, selected, tabStop, recent, taken, onSelect, onCommit }: 
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate type-headline text-label-1">{title}</span>
         {details ? <span className="truncate type-footnote text-label-2">{details}</span> : null}
-        {recent ? <span className="type-caption text-label-3">{t("quickReserve.rooms.recent")}</span> : null}
+        {recent && !usual ? <span className="type-caption text-label-3">{t("quickReserve.rooms.recent")}</span> : null}
       </span>
       {badge ? (
         <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 type-caption font-semibold", act === "request" || act === "mine" ? "bg-tint-soft text-tint-text" : "bg-fill-2 text-label-2")}>

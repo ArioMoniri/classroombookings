@@ -61,12 +61,12 @@ async def _mode(env, mode: str) -> None:  # type: ignore[no-untyped-def]  # noqa
 
 
 async def _people(env):  # type: ignore[no-untyped-def]  # noqa: F811
-    gid, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr", role="ADMIN", firstname="Gözde", lastname="Ayrancıgil",
+    gid, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr", role="ADMIN", firstname="Cantan", lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )  # fmt: skip
     aid, ayse = await env.user("ayse.yilmaz@uni.edu.tr", firstname="Ayşe", lastname="Yılmaz")
-    return gid, gozde, aid, ayse
+    return gid, cantan, aid, ayse
 
 
 async def _submit_tip_group(env, ayse) -> int:  # type: ignore[no-untyped-def]  # noqa: F811
@@ -157,10 +157,10 @@ def test_set_setting_command_line(tmp_path: Path) -> None:
 
 async def test_approvers_get_one_message_per_submission(env):  # noqa: F811
     c = env.client
-    gid, gozde, aid, ayse = await _people(env)
+    gid, cantan, aid, ayse = await _people(env)
     await c.post("/api/v1/approval-rules", json={"entity_type": "tag", "tag": "TIP"}, headers=env.admin)
     mb_id = await _submit_tip_group(env, ayse)
-    inbox = (await c.get(f"{APPR}/inbox", headers=gozde)).json()
+    inbox = (await c.get(f"{APPR}/inbox", headers=cantan)).json()
     assert len(inbox) == 3 and {x["group_id"] for x in inbox} == {mb_id}
     (note,) = await _inapp(gid, "approval.requested")
     assert note.data is not None
@@ -181,8 +181,8 @@ async def test_approvers_get_one_message_per_submission(env):  # noqa: F811
 
 async def test_group_decision_advancing_a_step_sends_one_message_to_the_next_step(env):  # noqa: F811
     c = env.client
-    gid, gozde = await env.user(
-        "gozde@uni.edu.tr", role="ADMIN", firstname="Gözde", lastname="Ayrancıgil",
+    gid, cantan = await env.user(
+        "cantan@uni.edu.tr", role="ADMIN", firstname="Cantan", lastname="Kuzudizen",
         approves_for=[{"type": "tag", "tag": "TIP"}],
     )  # fmt: skip
     mid, murat = await env.user(
@@ -205,7 +205,7 @@ async def test_group_decision_advancing_a_step_sends_one_message_to_the_next_ste
     assert rule.status_code == 201, rule.text
     mb_id = await _submit_tip_group(env, ayse)
     assert len(await _inapp(gid, "approval.requested")) == 1 and await _inapp(mid) == []
-    r = await c.post(f"{APPR}/groups/{mb_id}/decide", json={"decision": "approve"}, headers=gozde)
+    r = await c.post(f"{APPR}/groups/{mb_id}/decide", json={"decision": "approve"}, headers=cantan)
     assert r.status_code == 200 and [x["ok"] for x in r.json()["results"]] == [True, True, True], r.text
     (step2,) = await _inapp(mid, "approval.requested")
     assert step2.data is not None and step2.data["step"] == 2 and step2.data["group_id"] == mb_id
@@ -226,12 +226,12 @@ async def test_group_decision_advancing_a_step_sends_one_message_to_the_next_ste
 async def test_withdraw_notifies_the_approvers_with_their_preferences(env):  # noqa: F811
     c = env.client
     await _mode(env, "all")
-    gid, gozde, aid, ayse = await _people(env)
+    gid, cantan, aid, ayse = await _people(env)
     r = await env.book(ayse, "A102", THU, "P1", notes="FZT 132 telafi")
     assert r.status_code == 202, r.text
     (req,) = (await c.get(f"{APPR}/mine", headers=ayse)).json()
-    # Gözde keeps in-app for withdrawals but switches their e-mail off
-    p = await c.put(PREFS, json={"events": {"approval.withdrawn": {"email": False}}}, headers=gozde)
+    # Cantan keeps in-app for withdrawals but switches their e-mail off
+    p = await c.put(PREFS, json={"events": {"approval.withdrawn": {"email": False}}}, headers=cantan)
     assert p.status_code == 200, p.text
     assert (await c.post(f"{APPR}/{req['id']}/withdraw", headers=ayse)).status_code == 200
     (note,) = await _inapp(gid, "approval.withdrawn")
@@ -243,7 +243,7 @@ async def test_withdraw_notifies_the_approvers_with_their_preferences(env):  # n
     # the requester's own confirmation is unchanged (both channels)
     assert len(await _inapp(aid, "approval.withdrawn")) == 1 and len(await _outbox(aid, "approval_withdrawn")) == 1
     # the label in the preferences screen covers both sides
-    ev = next(e for e in (await c.get(PREFS, headers=gozde)).json()["events"] if e["event"] == "approval.withdrawn")
+    ev = next(e for e in (await c.get(PREFS, headers=cantan)).json()["events"] if e["event"] == "approval.withdrawn")
     assert ev["channels"] == {"in_app": True, "email": False} and "geri çek" in ev["label_tr"]
 
 
@@ -259,13 +259,15 @@ async def test_booking_created_and_cancelled_go_through_the_dispatcher(env):  # 
     await c.put(f"/api/v1/room-admin/rooms/{env.rooms['A102']}", json={"owner_user_id": oid}, headers=env.admin)
     prefs = (await c.get(PREFS, headers=teacher)).json()
     assert {"booking.created", "booking.cancelled", "room_owner.booking"} <= {e["event"] for e in prefs["events"]}
-    r = await env.book(env.planner, "A102", THU, "P1", user_id=tid, notes="Fatih Bey ayırdı")
+    r = await env.book(env.planner, "A102", THU, "P1", user_id=tid, notes="Behçet Bey ayırdı")
     assert r.status_code == 201, r.text
     bid = r.json()["id"]
     # the same template and outbox kind as before, plus the in-app copy with the same text
     (mail,) = await _outbox(tid, "booking_created")
-    assert mail.subject == "Sizin adınıza rezervasyon yapıldı" and "A 102" in mail.body and mail.status == "UNSENT"
-    (note,) = await _inapp(tid, "booking.created")
+    # #38 (PR #53): the on-behalf subject names the slot, "A 102, Per 19 Şub 1. ders adınıza rezerve edildi"
+    assert mail.subject == "A 102, Per 19 Şub 1. ders adınıza rezerve edildi" and "A 102" in mail.body
+    assert mail.status == "UNSENT"
+    (note,) = await _inapp(tid, "booking.created_for_you")  # the bell kind of #38 (PR #53)
     assert note.title == mail.subject and note.body == mail.body and note.booking_id == bid
     assert note.data is not None and note.data["booking_ids"] == [bid]
     (own,) = await _outbox(oid, "room_owner_booking")
@@ -292,7 +294,7 @@ async def test_booking_created_and_cancelled_go_through_the_dispatcher(env):  # 
             "email": "duplicate",
         }
         await s.commit()
-    assert len(await _inapp(tid, "booking.created")) == 1
+    assert len(await _inapp(tid, "booking.created_for_you")) == 1
 
 
 async def test_own_booking_sends_nothing_and_series_mail_keeps_its_template(env):  # noqa: F811
@@ -314,7 +316,7 @@ async def test_own_booking_sends_nothing_and_series_mail_keeps_its_template(env)
     # bookings; one message listing the three dates
     assert await _outbox(tid, "booking_created") == []
     (mail,) = await _outbox(tid, "series_created")
-    assert mail.subject == "Yinelenen rezervasyon: A 102 · her Perşembe P1" and mail.body.count("A 102, ") == 3
+    assert mail.subject == "Yinelenen rezervasyon: A 102 · her Perşembe 1. ders" and mail.body.count("A 102, ") == 3
     assert len(await _inapp(tid, "series.created")) == 1
 
 
@@ -348,7 +350,7 @@ async def test_withdrawn_request_row_keeps_its_audit(env):  # noqa: F811
     """Withdraw is still audited once (approval.withdraw) after the approver notice was added."""
     c = env.client
     await _mode(env, "all")
-    _gid, _gozde, _aid, ayse = await _people(env)
+    _gid, _cantan, _aid, ayse = await _people(env)
     r = await env.book(ayse, "A102", THU, "P1")
     async with dbmod.get_session_factory()() as s:
         rid = (

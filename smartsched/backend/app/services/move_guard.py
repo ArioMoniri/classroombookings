@@ -16,13 +16,15 @@ counted against the hard score and listed on the run).
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
+from datetime import date
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import ScheduleRun
+from app.models import Assignment, ScheduleRun
 from app.schemas.calendar import Issue, Text2
 
 #: planner-level rules -> the move-check codes that already name the same break (no duplicate line)
@@ -59,6 +61,18 @@ class TrialMove:
     start: int
     end: int
     rooms: tuple[int, ...]
+    #: week -> the date the row gets on its new day (``None``: the row keeps its date)
+    date_of: Callable[[int], date | None] | None = None
+
+
+#: the columns of a row the planner-level check reads
+_READ = ("run_id", "meeting_request_id", "exam_request_id", "week", "weeks", "day", "date", "start_period",
+         "end_period", "room_ids", "label", "course_codes", "tags", "is_locked", "origin", "source_key")  # fmt: skip
+
+
+def _copy(a: Assignment, aid: int, **change: Any) -> Assignment:
+    """A transient row (never added to a session) like ``a`` with ``change``."""
+    return Assignment(**{**{c: getattr(a, c) for c in _READ}, "archived": False, **change, "id": aid})
 
 
 def _key(f: Any) -> tuple[str, tuple[int, ...], str]:
@@ -80,10 +94,10 @@ def _text(f: dict[str, Any], labels: dict[int, str]) -> Text2:
         en = f"{who} is fixed at this day and time in the planning list; another time breaks a hard rule"
     else:
         # R2-M-18: the planner-level sentence in Turkish ('A 102 · 3. hafta Pzt P1: ...'), never 'week 3 day 1'
-        from app.services.run_truth import message_tr
+        from app.services.run_truth import message_en, message_tr
 
         tr = f"Kesin kural bozulur ({RULE_TR.get(rule, rule)}): {message_tr(msg)}"
-        en = f"Breaks a hard rule ({rule.replace('_', ' ')}): {msg}"
+        en = f"Breaks a hard rule ({rule.replace('_', ' ')}): {message_en(msg)}"
     return Text2(tr=tr, en=en)
 
 
@@ -118,31 +132,39 @@ async def planner_issues(
     verdict = PlannerVerdict({}, {})
     if not moves:
         return verdict
-    data = await planner_check.load(session, run)
+    q = select(Assignment).where(Assignment.run_id == run.id, Assignment.archived.is_(False))
+    stored = list((await session.execute(q)).scalars())
+    data = await planner_check.load(session, run, stored)
     before = {_key(f) for f in publish_guard.integrity(planner_check.check(data), run)["blocking"]}
-    rows = {r.id: r for r in data.rows}
+    # the stored rows with the moves written into them, then read like any run: an imported board has a row per room and
+    # period, and the cells that stay seat the students together with the moved one (FL-R18-ADM-001)
+    rows = {a.id: a for a in stored}
     req_of_base: dict[int, int] = {}
-    trial = dict(rows)
+    trial: dict[int, Assignment] = dict(rows)
     fresh = -1
     for m in moves:
         for aid, weeks in m.parts:
             row = rows.get(aid)
-            if row is None:
+            req = None if row is None else row.exam_request_id if data.exam else row.meeting_request_id
+            if row is None or req is None:
                 continue  # an imported board row (no request): the cell checks cover it
-            req_of_base[m.base_id] = row.req
-            moved = frozenset(int(w) for w in weeks) & row.weeks if weeks else row.weeks
+            req_of_base[m.base_id] = int(req)
+            own = frozenset(int(w) for w in row.weeks or ([row.week] if row.week else []))
+            moved = frozenset(int(w) for w in weeks) & own if weeks else own
             if not moved:
                 continue
-            target = replace(
-                row, day=m.day, start=m.start, end=m.end, rooms=tuple(m.rooms), origin="MANUAL", is_locked=True
-            )
-            if moved == row.weeks:
-                trial[aid] = target
+            at = {"day": m.day, "start_period": m.start, "end_period": m.end, "room_ids": list(m.rooms)}
+            at |= {"origin": "MANUAL", "is_locked": True}
+            if m.date_of is not None and row.date is not None and len(moved) == 1:
+                at["date"] = m.date_of(next(iter(moved)))
+            if moved == own:
+                trial[aid] = _copy(row, aid, **at)
             else:
-                trial[aid] = replace(row, weeks=row.weeks - moved)
-                trial[fresh] = replace(target, id=fresh, weeks=moved, date=None)
+                trial[aid] = _copy(row, aid, weeks=sorted(own - moved), week=None)
+                trial[fresh] = _copy(row, fresh, **{"date": None, **at, "weeks": sorted(moved), "week": None})
                 fresh -= 1
-    after = publish_guard.integrity(planner_check.check(replace(data, rows=list(trial.values()))), run)["blocking"]
+    changed = planner_check.rows_of(trial.values(), exam=data.exam)
+    after = publish_guard.integrity(planner_check.check(replace(data, rows=changed)), run)["blocking"]
     added = [f for f in after if _key(f) not in before]
     if not added:
         return verdict
@@ -164,4 +186,12 @@ async def planner_issues(
     return verdict
 
 
-__all__ = ["COVERED", "PlannerVerdict", "TrialMove", "planner_issues"]
+def without_repeats(soft: Iterable[Issue], hard: Iterable[Issue]) -> list[Issue]:
+    """The warnings that say something the refusal does not: an exam that keeps its too small room on another day got
+    the room's seats twice, once as the planner's hard rule and once as the cell check's warning (#398)."""
+    if not any(i.code == "planner:capacity" for i in hard):
+        return list(soft)
+    return [i for i in soft if i.code != "capacity"]
+
+
+__all__ = ["COVERED", "PlannerVerdict", "TrialMove", "planner_issues", "without_repeats"]

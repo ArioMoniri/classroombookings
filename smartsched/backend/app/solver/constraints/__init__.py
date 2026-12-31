@@ -25,10 +25,13 @@ from app.solver.constraints import (
     _common,
     building_preference,
     capacity,
+    day_preference,
     day_window,
     evening_programs_in_buildings,
     exam_gap,
+    exam_spread,
     fixed_time,
+    invigilator_peak,
     max_exams_per_day,
     min_capacity_waste,
     no_cohort_overlap,
@@ -39,9 +42,13 @@ from app.solver.constraints import (
     room_forbid,
     room_pin,
     room_preference,
+    room_reserved_for,
+    room_sets,
     room_tags,
     same_room_across_weeks,
     same_room_group,
+    seat_peak,
+    split_rooms_near,
     stability,
 )
 from app.solver.context import ModelContext
@@ -63,6 +70,8 @@ class Handler:
     may_harden: bool = True  # hard=True accepted (False: always soft; a hard request is kept soft and reported)
     #: implicit default only when the kind's base weight is > 0 (an opt-in rule: weight 0 = not in the model)
     off_at_zero_weight: bool = False
+    #: rules without a selector add up (the default keeps the highest weight) instead of replacing each other
+    additive: bool = False
 
 
 HANDLERS: dict[str, Handler] = {
@@ -128,6 +137,12 @@ HANDLERS: dict[str, Handler] = {
             evening_programs_in_buildings.score,
             evening_programs_in_buildings.prune,
         ),
+        Handler("room_reserved_for", room_reserved_for.apply, room_reserved_for.score, room_reserved_for.prune),
+        Handler(
+            "invigilator_peak", invigilator_peak.apply, invigilator_peak.score, default_hard=False, may_harden=False
+        ),
+        Handler("room_sets", room_sets.apply, room_sets.score, default_hard=False, may_harden=False),
+        Handler("day_preference", day_preference.apply, day_preference.score, default_hard=False, may_harden=False),
         Handler(
             "peak_smoothing",
             peak_smoothing.apply,
@@ -136,6 +151,22 @@ HANDLERS: dict[str, Handler] = {
             default_hard=False,
             may_harden=False,
             off_at_zero_weight=True,
+        ),
+        *(
+            Handler(
+                m.KIND, m.apply, m.score, implicit=True, default_hard=False, may_harden=False, off_at_zero_weight=True
+            )
+            for m in (exam_spread, seat_peak)
+        ),
+        Handler(
+            "split_rooms_near",
+            split_rooms_near.apply,
+            split_rooms_near.score,
+            implicit=True,
+            default_hard=False,
+            may_harden=False,
+            off_at_zero_weight=True,
+            additive=True,
         ),
     )
 }
@@ -164,6 +195,10 @@ def effective_constraints(inp: SolverInput) -> tuple[list[Constraint], list[str]
             warnings.append(f"constraint kind '{c.kind}' (id={c.id}) cannot be hard; kept soft")
             c = Constraint(c.kind, c.params, False, c.weight, c.id)
         if h.implicit and not _common.is_targeted(c):
+            if h.additive:
+                old = configured.get(c.kind)
+                configured[c.kind] = c if old is None or c.weight > old.weight else old
+                continue
             if c.kind in configured:
                 warnings.append(f"duplicate default configuration for '{c.kind}' (id={c.id}); last one wins")
             configured[c.kind] = c

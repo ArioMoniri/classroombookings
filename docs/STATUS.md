@@ -17,7 +17,7 @@ never rewritten.
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `37b59c9` (committed 2026-11-02 20:45 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `3526cec` (committed 2026-12-31 09:56 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->
 
@@ -29,7 +29,7 @@ lands, its agent updates the row there. [`docs/ROADMAP.md`](ROADMAP.md) stays th
 
 <!-- AUTO:status -->
 
-Done 67 · Backend only 7 · In progress 2 · Planned 0 (from [`docs/features.yml`](features.yml)).
+Done 84 · Backend only 0 · In progress 0 · Planned 0 (from [`docs/features.yml`](features.yml)).
 
 **Planning**
 
@@ -49,17 +49,19 @@ Done 67 · Backend only 7 · In progress 2 · Planned 0 (from [`docs/features.ym
 | Learned suggestions from earlier terms, with a resettable memory (per person, per term or all) | Done: accept for the term or persistent (admin, confirmed), undo of any decision; never auto-applied | P19 L1-L4, F2 | [`followup.phase19.spec.ts`](../smartsched/frontend/e2e/followup.phase19.spec.ts) |
 | Programmes from scratch: faculties, programmes, courses, sections and meetings, with the weekly-pattern expander | Done: server drafts with autosave, per-step validation, pre-check, one-transaction commit and a 30-day undo | P19 C1-C4, F3 | [`followup.phase19.spec.ts`](../smartsched/frontend/e2e/followup.phase19.spec.ts) |
 | Scenario comparison (A/B runs side by side), utilisation heatmaps, invigilator assignment | Done: /runs/compare (also from the runs list), /analytics/heatmap (rooms + instructor load, live board or one run), /exams/invigilation (pool, plans, lock / reassign, re-run, publish, roster CSV); backend tests/test_invigilation_api.py | backlog | [`analytics.spec.ts`](../smartsched/frontend/e2e/analytics.spec.ts) |
-| Adaptive scheduling (backend): server-side effective solver weights and seed on every run path (DEFAULT_WEIGHTS < Ayarlar solver_weights / solver_default_seed < the active season profile < run params; every run records weights_effective, weights_source, profile and seed); COURSE runs skip HOLIDAY / EXAM / MAKEUP (and non-summer SUMMER) weeks; holidays and HOLIDAY weeks out of the heatmap's numerator and denominator; dated period segments per term (weeks, holidays, admin add/drop and midterm segments, draft proposals after an import) | Backend only: app/services/seasons.py (effective_weights, effective_seed, periods, closed_days, course_weeks, after_import), solver_bridge.horizon_weeks(kinds=) + stats.horizon_weeks, utilisation Occupancy.closed; tests test_as_01_*, test_as_02_*, test_as_18_*; UI = AS-15..17 (AS-F) | adaptive scheduling (AS-B, AS-01, AS-02, AS-18; audit RF-02) | [`test_as_01_paths.py`](../smartsched/backend/tests/test_as_01_paths.py) |
-| Demand, peaks and forecasts with honest confidence: aggregate find-room / booking demand ledger (no user id, no text, cells under 5 hidden, 400-day KVKK retention), peak-hour model (shrunk weekly means, 80 % ranges, P4 / P8 peaks Mon-Thu on Bahar), request-driven demand per building / weekday / period / feature / capacity band from the first import, seasonal-naive forecast from a published term of the same season, capacity shortfall (Hall check) and what-if (+x % enrolment, faculty / programme scope, closed rooms, extra sections, optional draft run 'Senaryo: ...'), exam-period load (peak day, seats per slot, invigilators vs the pool), planner warnings peak_pressure / exam_load; backtests B1-B7 via python -m app.cli backtest adaptive | Backend only: app/services/{demand,peaks,forecast,exam_load,backtest}.py; GET /analytics/{demand,peaks,forecast/demand,forecast/shortfall,forecast/exams}, POST /analytics/forecast/what-if; data_issues groups peak_pressure + exam_load | adaptive scheduling (AS-B, AS-05, AS-06, AS-07, AS-09, AS-10, AS-11) | [`test_as_06_backtest.py`](../smartsched/backend/tests/test_as_06_backtest.py) |
-| Learning versions and per-habit control: every refresh (manual, nightly 03:15 Istanbul for the active term, revert) is a version with counts, checksum and diff; 'Bu sürüme dön' restores a prior set byte for byte and holds until the next refresh; per-habit disable / correct / tune (RF-07); calibration drafts from accept / reject (Beta posterior) applied only by an admin; the planning audit's moves are learned once | Backend only: app/services/learning_versions.py, learning_extract._planning_audit, learning.recompute_priors honours habit overrides + min confidence; /learning/{versions,calibration,habits,settings}, PUT /learning/priors/{id}/habit | adaptive scheduling (AS-B, AS-13; audit RF-07) | [`test_as_13_learning.py`](../smartsched/backend/tests/test_as_13_learning.py) |
+| Adaptive scheduling : server-side effective solver weights and seed on every run path (DEFAULT_WEIGHTS < Ayarlar solver_weights / solver_default_seed < the active season profile < run params; every run records weights_effective, weights_source, profile and seed); COURSE runs skip HOLIDAY / EXAM / MAKEUP (and non-summer SUMMER) weeks; holidays and HOLIDAY weeks out of the heatmap's numerator and denominator; dated period segments per term (weeks, holidays, admin add/drop and midterm segments, draft proposals after an import) | Done | adaptive scheduling (AS-B, AS-01, AS-02, AS-18; audit RF-02) | [`as-seasons.spec.ts`](../smartsched/frontend/e2e/as-seasons.spec.ts) |
+| Demand, peaks and forecasts with honest confidence: aggregate find-room / booking demand ledger (no user id, no text, cells under 5 hidden, 400-day KVKK retention), peak-hour model (shrunk weekly means, 80 % ranges, P4 / P8 peaks Mon-Thu on Bahar), request-driven demand per building / weekday / period / feature / capacity band from the first import, seasonal-naive forecast from a published term of the same season, capacity shortfall (Hall check) and what-if (+x % enrolment, faculty / programme scope, closed rooms, extra sections, optional draft run 'Senaryo: ...'), exam-period load (peak day, seats per slot, invigilators vs the pool), planner warnings peak_pressure / exam_load; backtests B1-B7 via python -m app.cli backtest adaptive | Done: app/services/{demand,peaks,forecast,exam_load,backtest}.py; GET /analytics/{demand,peaks,forecast/demand,forecast/shortfall,forecast/exams}, POST /analytics/forecast/what-if; data_issues groups peak_pressure + exam_load | adaptive scheduling (AS-B, AS-05, AS-06, AS-07, AS-09, AS-10, AS-11) | [`as-analytics.spec.ts`](../smartsched/frontend/e2e/as-analytics.spec.ts) |
+| Learning versions and per-habit control: every refresh (manual, nightly 03:15 Istanbul for the active term, revert) is a version with counts, checksum and diff; 'Bu sürüme dön' restores a prior set byte for byte and holds until the next refresh; per-habit disable / correct / tune (RF-07); calibration drafts from accept / reject (Beta posterior) applied only by an admin; the planning audit's moves are learned once | Done: app/services/learning_versions.py, learning_extract._planning_audit, learning.recompute_priors honours habit overrides + min confidence; /learning/{versions,calibration,habits,settings}, PUT /learning/priors/{id}/habit | adaptive scheduling (AS-B, AS-13; audit RF-07) | [`as-surfaces.spec.ts`](../smartsched/frontend/e2e/as-surfaces.spec.ts) |
 | Class size edit on /classes is real (RF-01): PUT /requests/meetings/{id} {enrolment} writes the section's enrolment (audited section.update), PUT /requests/exams/{id} {enrolment} the exam's head count (audited exam_request.update); time-shaped or out-of-range values answer 422 | Done: audit 2026-10-17 A1; app/schemas/requests.py + app/api/v1/requests.py; the classes page already sent the field | real-not-fake (RF-1) | [`test_rf1_catalog_editability.py`](../smartsched/backend/tests/test_rf1_catalog_editability.py) |
 | Yönetim › Katalog (RF-05): view, edit and delete the imported instructors, courses, programmes, faculties and the term's sections; one searchable list per entity, 'Yeni', edit sheet with 'Son değişiklik: <ad>, <zaman>', advanced fields behind 'Gelişmiş', delete that names its consequences and is refused while the record is in use (sections are archived); planning.view reads, planning.edit writes, every write audited | Done: app/(app)/admin/catalog/**, components/admin/catalog/**, lib/api/catalog-admin.ts catalogAdminApi; backend GET /catalog/usage/{entity}/{id} (uses, blocked, action, last_change) in app/services/catalog_admin.py; tests test_rf1_catalog_editability.py | real-not-fake (RF-1) | [`catalog-admin.test.tsx`](../smartsched/frontend/src/components/admin/catalog/catalog-admin.test.tsx) |
+| Exam runs keep the times the university gave; exams share a room by seats, and a run says exam where a course run says class | Done | test rounds 14-20 | [`test_r14_exams.py`](../smartsched/backend/tests/test_r14_exams.py) |
+| Holidays: dates read from an uploaded academic calendar wait for a person's yes, then close bookings and keep classes off the day | Done | test round 15 | [`test_loop_r15_holidays.py`](../smartsched/backend/tests/test_loop_r15_holidays.py) |
 
 **Intake**
 
 | Feature | Status | Phase | Evidence |
 |---|---|---|---|
-| Structured intake through the Ingestion Council: xlsx, xls, ods, csv, tsv, json, xml and ics, read without AI, with a dry-run diff | Done: readers, limits, dry-run API, the onboarding stepper with Fark keep / take; e2e on the real Bahar planning list and board | P19 I1-I5 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
+| Structured intake through the Ingestion Council: xlsx, xls, ods, csv, tsv, html, json, xml and ics, read without AI, with a dry-run diff | Done: readers, limits, dry-run API, the onboarding stepper with Fark keep / take; e2e on the real Bahar planning list and board | P19 I1-I5 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
 | AI-assisted intake of pdf, docx, txt, eml and images; every extracted row needs a coordinator's review; off by default | Done: review screen: bulk accept at most 50 with confirm, low-confidence rows one at a time; needs an AI key (off by default), so the e2e AI path is skipped without one | P19 A1-A4 | [`rows-panel.tsx`](../smartsched/frontend/src/components/onboarding/rows-panel.tsx) |
 | Schedule map to a baseline import run, so a re-solve keeps the published board | Done: Fark reads the dry run's baseline_run (run and counts), Kaydet can skip the map or write it into another run, the run report lists its source files and re-solves keeping it | P19 I5 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
 | Intake memory: confirmed column mappings and lexicon additions remembered per file signature | Done: remembered decisions show in İnceleme; Hatırlanan kararlar (onboarding, Ayarlar › Öğrenme) lists them by signature (GET /council/memory) and forgets one or a signature as an undoable reset (tests/council/test_intake_memory_api.py) | P19 | [`intake.spec.ts`](../smartsched/frontend/e2e/intake.spec.ts) |
@@ -84,7 +86,8 @@ Done 67 · Backend only 7 · In progress 2 · Planned 0 (from [`docs/features.ym
 | Conflict resolver after publishing, booking policies, a public day view, KVKK retention of audit rows | Done: UI 2026-10-16: /bookings/conflicts/[run] resolver (banner, ranked options, scope, auto -> dry-run review -> apply, 409 problems in their row); Ayarlar › Rezervasyon kuralları + exam period, 'Neden?' in grid / book sheet / find-room; /public kiosk (rooms, buildings, 60 s refresh) with the KVKK sign-off card; Profil › Gizlilik + first-login notice sheet; Yönetim › KVKK (requests, notice, retention, inventory CSV); e2e 5/5 on a real backend incl. phone 390; backend tests/test_wave2_*.py | 17 (P2, P8, V2, A4) | [`wave2.spec.ts`](../smartsched/frontend/e2e/wave2.spec.ts) |
 | Slot display set by administrators (Ayarlar › Ders saatleri, also /bookings › Görünüm): period rows or time blocks (15/30/60 min drawn onto the periods), label period / time / both (schedule name or ordinal, start or range), density compact / standard / comfortable, first / last visible period, hide short slots and the weekend, default view for desktop and phone, quick-reserve lengths; live preview with the real grid, list and chips; every booking surface reads one useSlotDisplay() | Done: booking.slot_display.* settings (key/value, admin write via PUT /settings, sanitised read in GET /bookings/context slot_display + GET /bookings/slot-display); tests test_w3_slot_display.py, slot-display.test.ts, w3-slot-grid.test.tsx, settings/slot-display.test.tsx; find-room and the public kiosk do not read it yet (asks) | wave 3 (W3-SLOT) | [`w3-slot.spec.ts`](../smartsched/frontend/e2e/w3-slot.spec.ts) |
 | Quick reservation /reserve (Hızlı rezervasyon): day chips, a slot in the admin's unit, an optional length, how many people and feature chips, a short ranked list of free rooms (own waiting request marked), one primary that says Rezerve et or Talep et, a receipt with the real undo (POST /audit/{id}/undo) or Talebi geri çek; 2 taps for the next free slot, keyboard and screen-reader complete, one thumb at 390 | Done: POST /bookings and multi create now return audit_event_id (test_w3_slot_undo.py); first sidebar entry and first action on /bookings; the phone tab bar entry is an ask (tab-bar.tsx / admin nav-items.ts) | wave 3 (W3-SLOT) | [`w3-slot.spec.ts`](../smartsched/frontend/e2e/w3-slot.spec.ts) |
-| Season profiles: versioned per-season solver weights, booking overlays (e.g. PC labs at most 2 active bookings per person in exam weeks) and peak threshold; draft -> activate (approved by an admin) -> retired, edit = new draft version, 'Geri al' re-activates the parent; built-in standard and exam_week; ADMIN only, audited season_profile.*; slot-level exam holds (mode slots: only the exam timetable's room-periods ± a buffer, as requests by default) | Backend only: alembic 0041_adaptive (season_profiles, season_segments, demand_events, learning_versions, learned_prior_snapshots); app/api/v1/seasons.py; booking_policies overlays + exam_slot_index + slot_hold_summary; GET /booking-policies/effective lists season_overlays | adaptive scheduling (AS-B, AS-03, AS-04) | [`test_as_04_overlays.py`](../smartsched/backend/tests/test_as_04_overlays.py) |
+| Season profiles: versioned per-season solver weights, booking overlays (e.g. PC labs at most 2 active bookings per person in exam weeks) and peak threshold; draft -> activate (approved by an admin) -> retired, edit = new draft version, 'Geri al' re-activates the parent; built-in standard and exam_week; ADMIN only, audited season_profile.*; slot-level exam holds (mode slots: only the exam timetable's room-periods ± a buffer, as requests by default) | Done: alembic 0041_adaptive (season_profiles, season_segments, demand_events, learning_versions, learned_prior_snapshots); app/api/v1/seasons.py; booking_policies overlays + exam_slot_index + slot_hold_summary; GET /booking-policies/effective lists season_overlays | adaptive scheduling (AS-B, AS-03, AS-04) | [`as-seasons.spec.ts`](../smartsched/frontend/e2e/as-seasons.spec.ts) |
+| Departments: merge two spellings of one department with a preview of what moves | Done | test round 11 | [`test_loop_r11_departments.py`](../smartsched/backend/tests/test_loop_r11_departments.py) |
 
 **Identity and notifications**
 
@@ -94,6 +97,7 @@ Done 67 · Backend only 7 · In progress 2 · Planned 0 (from [`docs/features.ym
 | Sign-out, a password change, disabling an account and a role change revoke the user's tokens on every device | Done | 18 (B-AUTH-11) | [`0006_token_version.py`](../smartsched/backend/alembic/versions/0006_token_version.py) |
 | Microsoft Entra ID sign-in pinned to the university tenant, with invites and a break-glass local admin | Done: sign-in per docs/design/v2/sign-in.md, Users invites/bind, Settings › Microsoft ile giriş; the real-tenant round trip needs IT | owner decision 2026-10-15 | [`sign-in.spec.ts`](../smartsched/frontend/e2e/sign-in.spec.ts) |
 | Notification channels through Apprise (push, Telegram, WhatsApp/SMS, Teams/Slack); users only link an address | Done: Settings › Bildirim kanalları and Profile › Bağlı kanallar; each channel off until an admin signs off KVKK; real providers untested | owner decision 2026-10-15 | [`channels.spec.ts`](../smartsched/frontend/e2e/channels.spec.ts) |
+| Forgotten password by a link or a typed code from the e-mail | Done | test round 11 | [`test_loop_r11_password.py`](../smartsched/backend/tests/test_loop_r11_password.py) |
 
 **Languages**
 
@@ -110,7 +114,7 @@ Done 67 · Backend only 7 · In progress 2 · Planned 0 (from [`docs/features.ym
 | Seed profiles (institution or empty) and per-branch AWS pods | Done | 13 | [`seed`](../smartsched/deploy/seed) |
 | Docs that update themselves: generated blocks from the sources of truth, checked in pod CI | Done | owner request 2026-10-15 | [`sync_docs.py`](../scripts/docs/sync_docs.py) |
 | Design-system overhaul from the UI/UX review (sizing, controls, columns, de-AI changes) | Done: tokens, primitives, DataTable columns and the check:design gate; migrating the older screens is in progress | owner feedback 2026-10-15 | [`visual-quality.spec.ts`](../smartsched/frontend/e2e/visual-quality.spec.ts) |
-| README recordings and a real screenshot gallery for the current UI | In progress | 16 | [`record`](../scripts/record) |
+| README recordings and a real screenshot gallery for the current UI | Done | 16 | [`record`](../scripts/record) |
 | Mobile optimisation of every screen (390 and 768 px) | Done: 390 px touch probe over 42 routes: 519 → 22 offenders; phone day views for dense grids; dialogs and sheets as bottom sheets | owner instruction 2026-10-15 |  |
 | PostgreSQL row-level security on per-person tables (notifications, consents, DSR, feed tokens, AI usage, teacher wishes, bookings, approvals) | Done: alembic 0035_rls_policies + app/core/rls.py; 44 existing API tests re-run green on PostgreSQL with RLS on (tests/test_w3_sec_rls_postgres_api.py) | wave 3 (W3-SEC) | [`test_w3_sec_rls_postgres.py`](../smartsched/backend/tests/test_w3_sec_rls_postgres.py) |
 | Security hardening: rate limits (login, reset, SSO, password change, AI, uploads), body-size fence, CSP / HSTS / frame / permissions headers, CSRF fence, security.txt, CSV formula escaping | Done: docs/SECURITY.md; checked through nginx 1.24 with Playwright at 1440 and 390 px | wave 3 (W3-SEC) | [`test_w3_sec_hardening.py`](../smartsched/backend/tests/test_w3_sec_hardening.py) |
@@ -124,18 +128,22 @@ Done 67 · Backend only 7 · In progress 2 · Planned 0 (from [`docs/features.ym
 | Themed HTML + plain-text e-mails for every message (25 kinds, TR + EN): one renderer app.emails.render(kind, locale, **ctx) -> (subject, html, text), table layout, 600 px, dark-mode safe, bulletproof VML button, preheader, CID logo, escaped values, variants per provider / reason / state; admin subject and intro overrides per kind and language with live desktop / phone preview and test send | Done: design docs/design/v3/emails.md; wired paths keep recipients and plain text (tests/test_w3b_mail_wiring.py); alembic 0038_email_templates (outbox link + locale); components/admin/email/email-templates.tsx; EmailSettingsPanel for /admin/integrations | wave 3b (W3-MAIL) | [`test_w3b_mail_render.py`](../smartsched/backend/tests/test_w3b_mail_render.py) |
 | Integrations gallery (Yönetim › Entegrasyonlar, /admin/integrations): organisation-wide connector cards for identity, e-mail, calendar, channels, webhooks / automation and AI with status words, last check, last change (who, when), Kur / Yönet, a Kullanımda switch through each area's own endpoint, Dikkat isteyen row, search, deep links, phone rows and a setup sheet embedding each area's panel | Done: GET /api/v1/integrations/status (app/api/v1/integrations.py; contract integration_status(session) per area); vitest components/admin/integrations/*.test.ts*; tests/test_w3b_hub_integrations.py | wave 3b (W3-HUB) | [`w3-hub.spec.ts`](../smartsched/frontend/e2e/w3-hub.spec.ts) |
 | Guided n8n / Activepieces / Pipedream / Zapier webhook setup: platform steps, paste the trigger URL, signing secret shown once with copy, headers and an HMAC-SHA256 check snippet per platform, test event with the delivery result | Done: uses the existing /webhooks API; e2e w3-hub test 1 on the real backend | wave 3b (W3-HUB) | [`integrations-gallery.test.tsx`](../smartsched/frontend/src/components/admin/integrations/integrations-gallery.test.tsx) |
-| Integration bell events integration.error and integration.secret_expiring to administrators through the dispatcher (once per occurrence) | In progress: relay in app/api/v1/integrations.py; waits for notify_dispatch.EVENTS entries and start_alert_relay() at startup (integrator) | wave 3b (W3-HUB) | [`test_w3b_hub_integrations.py`](../smartsched/backend/tests/test_w3b_hub_integrations.py) |
+| Integration bell events integration.error and integration.secret_expiring to administrators through the dispatcher (once per occurrence) | Done | wave 3b (W3-HUB) | [`test_wave3_integration_relays.py`](../smartsched/backend/tests/test_wave3_integration_relays.py) |
 | Several identity providers set by administrators and shared by all of them (Kimlik sağlayıcıları): Microsoft Entra (tenant pin kept), Google Workspace (hosted-domain pin), any OpenID Connect issuer with discovery (Okta, Keycloak, Auth0, Authentik, ADFS presets) and SAML 2.0 (Shibboleth / eduGAIN / YETKİM; signxml behind an optional import, 'kütüphane gerekli' without it), plus LDAP; per provider: label and /login order, allowed domains, invite-only, sign-up role (eligible roles only), group/claim mapping bounded by its creator's permissions, write-only encrypted secret, audit, Son değişiklik + version conflict | Done: alembic 0037_identity_providers (lossless Entra row, test_w3b_idp_migration.py); app/services/identity/** + app/services/sso.py; SAML tests test_w3b_idp_saml.py (signed / tampered / audience / replay); HUB contract identity.integration_status | wave 3b (W3-IDP) | [`test_w3b_idp_oidc.py`](../smartsched/backend/tests/test_w3b_idp_oidc.py) |
 | Guided identity-provider setup (5 steps): console values built from the public URL with Kopyala (redirect URI, entity id, ACS, scopes, logout URL, SP metadata), discovery / metadata check rows, a real test login in a popup that reports the claims (no account, no stored token), provider errors translated into cause + fix + step, then Etkinleştir | Done: components/identity/{identity-providers-panel,provider-wizard,providers-api,providers-model}.ts*; IdentityProvidersPanel embedded in Settings › sso and by W3-HUB; e2e/w3-idp.spec.ts with e2e/w3-idp-mock-issuer.py | wave 3b (W3-IDP) | [`identity-wizard.test.tsx`](../smartsched/frontend/src/components/identity/identity-wizard.test.tsx) |
 | Invitations per provider: invite by e-mail with the provider or a local password (set from the link), themed invitation e-mail (W3-MAIL send_kind), resend, renew, revoke (disables the unused placeholder, T-R1-35), bulk invite from a Turkish Excel CSV; account_created e-mail on self sign-up and local acceptance | Done: POST /auth/sso/admin/invites (provider, send_email), /bulk, /{id}/resend, POST /auth/sso/invites/{token}/password; components/identity/invites-panel.tsx, local-invite-accept.tsx | wave 3b (W3-IDP) | [`test_w3b_idp_invites.py`](../smartsched/backend/tests/test_w3b_idp_invites.py) |
 | /login with several providers: equal-weight buttons in the admins' order (Microsoft and Google branding), at most 3 + 'Diğer giriş yolları', invite shows only the invited method, provider error codes domain / invite_provider in TR/EN | Done: components/identity/provider-buttons.tsx in components/auth/sign-in-page.tsx; auth.providers in GET /org/public | wave 3b (W3-IDP) | [`identity-wizard.test.tsx`](../smartsched/frontend/src/components/identity/identity-wizard.test.tsx) |
-| Calendar export for academicians (backend): 'Derslerim' and 'Bölümümün dersleri' from the published run only, as scope-bound revocable subscription links (classes.ics, department-classes/{id}.ics), one-off .ics files and push into a dedicated 'SmartSched – Derslerim' Google (calendar.app.created) / Microsoft calendar; stable class UIDs across re-publishes and room moves, SEQUENCE on every change, CANCELLED tombstones, Europe/Istanbul VTIMEZONE, RFC 7986 NAME/SOURCE, version-key ETag/304 + Last-Modified, 1 MB cap; department rule (own, taught, calendar.department_feed); per-scope approval with consent id and audit; verified accounts for push (identity, Workspace hd, Entra tid, own e-mail / institution domain, admin-allowed domains); nightly repair 03:30 | Done: alembic 0039_calendar_classes; app/services/calendar_classes.py + calendar_feeds.py + calendar_connectors.py + api/v1/calendar_sync.py + workers/integrations.py; tests test_cal_01..07_*; frontend sheet = CAL-08/09 (CAL-F) | calendar export (CAL-B, CAL-01..07) | [`test_cal_06_push.py`](../smartsched/backend/tests/test_cal_06_push.py) |
-| Welcome guide per role (backend): audiences from permissions + the instructor link (academician, staff, approver, dept_admin, viewer, planner, admin; never role codes), one server-decided automatic surface per call (first sign-in sheet, 'Sonra' back after 3 days at most twice, role-change delta with only the new audiences, admin 'show again', else one wave-3 feature hint for accounts created before its release, 60 days), self-ticking 'Başlarken' checklist from real rows and audit events (booking, decision, channel, calendar link, intake commit, run, publish, org/mail/rooms/users), deep-link / kiosk / embed / maintenance suppression; admin switches, TR/EN text overrides with version conflict (409 stale naming the editor), completion stats with groups under 5 hidden; RLS owner-only progress rows; KVKK export + erasure | Done: alembic 0040_welcome_guide (welcome_progress + welcome_content, PG policy rls_owner); app/services/welcome.py + welcome_hints.py + api/v1/welcome.py; kvkk.py export file welcome_guide + erase count; tests test_wg_01_*, test_wg_02_signals, test_wg_03_admin; frontend = WG-04..08 (WG-F) | welcome guide (WG-B, WG-01..03) | [`test_wg_01_welcome.py`](../smartsched/backend/tests/test_wg_01_welcome.py) |
-| Voice input for the AI fields: a clip of at most 120 s is transcribed by the cloud speech model the admins chose (OpenAI gpt-transcribe / gpt-4o(-mini)-transcribe / whisper, Azure OpenAI, Azure AI Speech fast transcription, Gemini audio input, Google Cloud STT Chirp 3 EU, Deepgram EU) and returned to the person for review; on send the unchanged text pipeline runs (guard, injection check, redaction, limits); KVKK consent 'voice', a transfer record per provider, audio never stored | Backend only: app/ai/voice/**, POST /ai/voice/transcribe + GET /ai/voice/status (raw body, memory only); mic UI is VO-06/08 (frontend lane) | VO-01, VO-03, VO-10 | [`test_vo_03_transcribe.py`](../smartsched/backend/tests/ai/test_vo_03_transcribe.py) |
-| Voice metering and limits: audio seconds and modality per AI usage row, per-minute prices (table + admin prices), 10 min/day and 100 min/month per person by default, raisable per role or person, org monthly audio budget, audio minutes in the admin reports and in my usage | Backend only: alembic 0042_ai_usage_audio; app/services/ai_usage.py reserve_audio | VO-02 | [`test_vo_02_metering.py`](../smartsched/backend/tests/ai/test_vo_02_metering.py) |
-| Voice administration shared by every admin: speech capabilities, regions and retention notes per provider, model sync tagged text / speech, voice route with fallback that accepts only speech models, a test call with a bundled 5 s Turkish clip, voice settings (on/off, language, clip length, vocabulary, live captions, prices) audited, microphone allowed for our own origin at the edge | Backend only: GET/PUT /ai/admin/voice; /admin/ai voice UI is VO-07 (frontend lane); Permissions-Policy microphone=(self) in nginx + Caddy | VO-04, VO-05 | [`test_vo_04_admin.py`](../smartsched/backend/tests/ai/test_vo_04_admin.py) |
+| Calendar export for academicians : 'Derslerim' and 'Bölümümün dersleri' from the published run only, as scope-bound revocable subscription links (classes.ics, department-classes/{id}.ics), one-off .ics files and push into a dedicated 'SmartSched – Derslerim' Google (calendar.app.created) / Microsoft calendar; stable class UIDs across re-publishes and room moves, SEQUENCE on every change, CANCELLED tombstones, Europe/Istanbul VTIMEZONE, RFC 7986 NAME/SOURCE, version-key ETag/304 + Last-Modified, 1 MB cap; department rule (own, taught, calendar.department_feed); per-scope approval with consent id and audit; verified accounts for push (identity, Workspace hd, Entra tid, own e-mail / institution domain, admin-allowed domains); nightly repair 03:30 | Done: alembic 0039_calendar_classes; app/services/calendar_classes.py + calendar_feeds.py + calendar_connectors.py + api/v1/calendar_sync.py + workers/integrations.py; tests test_cal_01..07_*; frontend sheet = CAL-08/09 (CAL-F) | calendar export (CAL-B, CAL-01..07) | [`test_cal_06_push.py`](../smartsched/backend/tests/test_cal_06_push.py) |
+| Welcome guide per role : audiences from permissions + the instructor link (academician, staff, approver, dept_admin, viewer, planner, admin; never role codes), one server-decided automatic surface per call (first sign-in sheet, 'Sonra' back after 3 days at most twice, role-change delta with only the new audiences, admin 'show again', else one wave-3 feature hint for accounts created before its release, 60 days), self-ticking 'Başlarken' checklist from real rows and audit events (booking, decision, channel, calendar link, intake commit, run, publish, org/mail/rooms/users), deep-link / kiosk / embed / maintenance suppression; admin switches, TR/EN text overrides with version conflict (409 stale naming the editor), completion stats with groups under 5 hidden; RLS owner-only progress rows; KVKK export + erasure | Done: alembic 0040_welcome_guide (welcome_progress + welcome_content, PG policy rls_owner); app/services/welcome.py + welcome_hints.py + api/v1/welcome.py; kvkk.py export file welcome_guide + erase count; tests test_wg_01_*, test_wg_02_signals, test_wg_03_admin; frontend = WG-04..08 (WG-F) | welcome guide (WG-B, WG-01..03) | [`test_wg_01_welcome.py`](../smartsched/backend/tests/test_wg_01_welcome.py) |
+| Voice input for the AI fields: a clip of at most 120 s is transcribed by the cloud speech model the admins chose (OpenAI gpt-transcribe / gpt-4o(-mini)-transcribe / whisper, Azure OpenAI, Azure AI Speech fast transcription, Gemini audio input, Google Cloud STT Chirp 3 EU, Deepgram EU) and returned to the person for review; on send the unchanged text pipeline runs (guard, injection check, redaction, limits); KVKK consent 'voice', a transfer record per provider, audio never stored | Done | VO-01, VO-03, VO-10 | [`vo-mounts.spec.ts`](../smartsched/frontend/e2e/vo-mounts.spec.ts) |
+| Voice metering and limits: audio seconds and modality per AI usage row, per-minute prices (table + admin prices), 10 min/day and 100 min/month per person by default, raisable per role or person, org monthly audio budget, audio minutes in the admin reports and in my usage | Done | VO-02 | [`vo-admin.spec.ts`](../smartsched/frontend/e2e/vo-admin.spec.ts) |
+| Voice administration shared by every admin: speech capabilities, regions and retention notes per provider, model sync tagged text / speech, voice route with fallback that accepts only speech models, a test call with a bundled 5 s Turkish clip, voice settings (on/off, language, clip length, vocabulary, live captions, prices) audited, microphone allowed for our own origin at the edge | Done | VO-04, VO-05 | [`vo-admin.spec.ts`](../smartsched/frontend/e2e/vo-admin.spec.ts) |
 | Invite sheet e-mail switch on /admin/users (RF-03): 'Davet e-postası gönder' on by default when SMTP is set up and sends send_email; without SMTP 'E-posta ayarlanmadı' with a link to /admin/email; sent / failed toast | Done: GET /auth/sso/admin/invite-mail (setup.users) -> {configured}; components/admin/users-admin-identity.tsx | real-not-fake (RF-1) | [`rf1-invite-mail.test.tsx`](../smartsched/frontend/src/components/admin/rf1-invite-mail.test.tsx) |
-| Two-step sign-in and passkeys (backend): authenticator app (stdlib RFC 6238, ±1 step, replay refused, secret Fernet-encrypted), ten single-use argon2id recovery codes shown once, sign-in challenge step (signed single-use token, 5 tries, lockout 5 → 15 min doubling), passkeys via py_webauthn 3.0.1 as second factor and passkey-only sign-in (UV required) with RP ID = public host, trusted devices 0/7/30 days, organisation policy off / optional / required_for_roles with grace and setup token, 10-minute re-auth window, password minimum 12 (8 with 2FA); SSO-only accounts get no local factor; admin MFA reset (reason + identity check, audited, e-mailed) and password-reset link by e-mail (local accounts only, token never shown); nine security e-mails | Done: alembic 0043_mfa (5 tables, PG rls_owner); app/core/totp.py, app/models/mfa.py, app/services/mfa.py + passkeys.py, app/api/v1/mfa.py; auth.py login gate; tests test_au_b_{totp,mfa_api,passkeys,admin,ux_asks,migration}; frontend = AUX lane | sign-in, 2FA and passkeys (AU-B, AU-01..14) | [`test_au_b_mfa_api.py`](../smartsched/backend/tests/test_au_b_mfa_api.py) |
+| Two-step sign-in and passkeys : authenticator app (stdlib RFC 6238, ±1 step, replay refused, secret Fernet-encrypted), ten single-use argon2id recovery codes shown once, sign-in challenge step (signed single-use token, 5 tries, lockout 5 → 15 min doubling), passkeys via py_webauthn 3.0.1 as second factor and passkey-only sign-in (UV required) with RP ID = public host, trusted devices 0/7/30 days, organisation policy off / optional / required_for_roles with grace and setup token, 10-minute re-auth window, password minimum 12 (8 with 2FA); SSO-only accounts get no local factor; admin MFA reset (reason + identity check, audited, e-mailed) and password-reset link by e-mail (local accounts only, token never shown); nine security e-mails | Done: alembic 0043_mfa (5 tables, PG rls_owner); app/core/totp.py, app/models/mfa.py, app/services/mfa.py + passkeys.py, app/api/v1/mfa.py; auth.py login gate; tests test_au_b_{totp,mfa_api,passkeys,admin,ux_asks,migration}; frontend = AUX lane | sign-in, 2FA and passkeys (AU-B, AU-01..14) | [`test_au_b_mfa_api.py`](../smartsched/backend/tests/test_au_b_mfa_api.py) |
+| Helper (Yardımcı): find pages, rooms, courses and people without AI; preview, confirm and undo an action; notes only when you ask for one | Done | helper | [`hx-palette.spec.ts`](../smartsched/frontend/e2e/hx-palette.spec.ts) |
+| Charts for the dashboard, AI usage, operations and run scores with keyboard access and the same numbers as a table | Done | charts | [`charts-a11y.spec.ts`](../smartsched/frontend/e2e/charts-a11y.spec.ts) |
+| Browser Back closes the open dialog first and brings a search back with its rows in place | Done | test rounds 18 and 20 | [`r18-back.spec.ts`](../smartsched/frontend/e2e/r18-back.spec.ts) |
+| Text typed into a form is kept when the session ends, for the same person in the same tab | Done | test round 17 | [`unsent-text.test.ts`](../smartsched/frontend/src/lib/unsent-text.test.ts) |
 
 <!-- /AUTO:status -->
 
@@ -143,7 +151,7 @@ Done 67 · Backend only 7 · In progress 2 · Planned 0 (from [`docs/features.ym
 
 <!-- AUTO:parity -->
 
-**CRBS superset gate: PASS**: PASS 179 · GAP 13 · FAIL 0 · MISSING 0 of 192 rows, measured on commit `5d0e6c2` (2026-10-15 22:10 UTC) by `scripts/parity_check.py`. Full table: [`crbs-parity-report.md`](testing/crbs-parity-report.md).
+**CRBS superset gate: PASS**: PASS 133 · DIFF 57 · GAP 2 · FAIL 0 · MISSING 0 of 192 rows, measured on commit `91174802` (2026-12-31 09:31 UTC) by `scripts/parity_check.py`. Full table: [`crbs-parity-report.md`](testing/crbs-parity-report.md).
 
 <!-- /AUTO:parity -->
 
@@ -186,7 +194,7 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 
 <!-- AUTO:agents check=no -->
 
-445 agents in [`docs/agents/registry.json`](agents/registry.json): running 7 · finished 420 · stopped 11 · superseded 7.
+685 agents in [`docs/agents/registry.json`](agents/registry.json): running 12 · finished 655 · stopped 11 · superseded 7.
 
 | Running ledger | Agent type | Started (UTC) |
 |---|---|---|
@@ -197,6 +205,11 @@ Results with their commit and date from [`gate-results.json`](testing/gate-resul
 | `AUX-F` | frontend-engineer | 2026-10-18 00:04 |
 | `AS-S` | solver-engineer | 2026-10-18 07:56 |
 | `HB-B` | ai-engineer | 2026-10-18 07:56 |
+| `E2E-LOCAL` | general-purpose | 2026-12-24 09:54 |
+| `CI-FIX-3` | backend-engineer | 2026-12-25 08:09 |
+| `CI-FIX-4` | frontend-engineer | 2026-12-25 08:10 |
+| `R06 suggester` | strict-reviewer | 2026-12-25 08:23 |
+| `Roadmap leftovers` | general-purpose | 2026-12-30 10:00 |
 
 <!-- /AUTO:agents -->
 
@@ -252,7 +265,7 @@ Owner and user decisions recorded in [`docs/ROADMAP.md`](ROADMAP.md), newest fir
 
 | Language | Backend offers | Frontend offers | Message catalogue |
 |---|---|---|---|
-| Turkish (`tr`) | yes | yes | 1 keys missing |
+| Turkish (`tr`) | yes | yes | complete (a value for every English key) |
 | English (`en`) | yes | yes | source catalogue |
 
 Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de es fi fr it nl pt pt-br sv. Their catalogues stay in [`messages/`](../smartsched/frontend/messages); a stored code is kept and shown in English.
@@ -263,117 +276,117 @@ Not offered (owner decision 2026-10-15: Turkish and English only): cs cy da de e
 
 <!-- AUTO:roadmap -->
 
-[`docs/ROADMAP.md`](ROADMAP.md): **449 ticked · 441 open** checkboxes in 105 sections (99 with open items).
+[`docs/ROADMAP.md`](ROADMAP.md): **820 ticked · 73 open** checkboxes in 105 sections (40 with open items).
 
 <details><summary>Per section</summary>
 
 | Section | Ticked | Open |
 |---|---:|---:|
-| Backlog / nice-to-have (reviewers add here) | 3 | 20 |
-| Backend Phase 1 backlog (backend-engineer, 2026-10-07) | 3 | 7 |
-| Phase 8 Generator Studio backlog (from docs/design/generator-studio.md, 2026-10-08) | 5 | 7 |
-| Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08) | 8 | 3 |
-| Phase 3 AI layer backlog (ai-engineer, 2026-10-08) | 8 | 3 |
-| Phase 6 integration backlog (integration-engineer, 2026-10-08) | 8 | 1 |
-| UI polish backlog (screenshot pass, 2026-10-08) | 4 | 1 |
-| Phase 9 real-data feasibility backlog (solver-engineer, 2026-10-08) | 10 | 4 |
-| Phase 8 Generator Studio frontend backlog (frontend-engineer, 2026-10-08) | 3 | 8 |
-| Frontend UX fixes for the Liquid Glass implementation wave (from… | 8 | 2 |
+| Backlog / nice-to-have (reviewers add here) | 21 | 2 |
+| Backend Phase 1 backlog (backend-engineer, 2026-10-07) | 7 | 3 |
+| Phase 8 Generator Studio backlog (from docs/design/generator-studio.md, 2026-10-08) | 12 | 0 |
+| Phase 5 deploy/devops backlog (devops-engineer, 2026-10-08) | 9 | 2 |
+| Phase 3 AI layer backlog (ai-engineer, 2026-10-08) | 10 | 1 |
+| Phase 6 integration backlog (integration-engineer, 2026-10-08) | 9 | 0 |
+| UI polish backlog (screenshot pass, 2026-10-08) | 5 | 0 |
+| Phase 9 real-data feasibility backlog (solver-engineer, 2026-10-08) | 13 | 1 |
+| Phase 8 Generator Studio frontend backlog (frontend-engineer, 2026-10-08) | 11 | 0 |
+| Frontend UX fixes for the Liquid Glass implementation wave (from… | 10 | 0 |
 | Phase 11 CRBS parity backend backlog (backend-engineer, 2026-10-08) | 10 | 0 |
-| Reservation panel (user request 2026-10-08) | 0 | 4 |
-| Wave 1 frontend (backend landed 2026-10-08; contract docs/product/wave1-api.md) | 0 | 5 |
-| Reservation panel follow-ups (2026-10-08) | 1 | 2 |
-| Test-stack follow-ups (2026-10-08) | 2 | 1 |
-| Calendar sync follow-ups (2026-10-08) | 1 | 4 |
-| Phase 17 — Booking enhancements wave 1 (from docs/product/booking-enhancements.md) | 4 | 2 |
-| Phase 18 — CRBS superset gate (user requirement 2026-10-08: "all functionalities… | 3 | 2 |
+| Reservation panel (user request 2026-10-08) | 4 | 0 |
+| Wave 1 frontend (backend landed 2026-10-08; contract docs/product/wave1-api.md) | 5 | 0 |
+| Reservation panel follow-ups (2026-10-08) | 3 | 0 |
+| Test-stack follow-ups (2026-10-08) | 3 | 0 |
+| Calendar sync follow-ups (2026-10-08) | 2 | 3 |
+| Phase 17 — Booking enhancements wave 1 (from docs/product/booking-enhancements.md) | 6 | 0 |
+| Phase 18 — CRBS superset gate (user requirement 2026-10-08: "all functionalities… | 4 | 1 |
 | Shell follow-ups (from the CRBS screens hand-off, 2026-10-08) | 4 | 0 |
-| Calendar follow-ups (from the calendar/classes/rooms hand-off, 2026-10-08) | 1 | 4 |
-| Planner comparison follow-ups (docs/testing/2026-10-08-schedule-vs-planner.md) | 8 | 2 |
-| Review follow-ups (docs/review/2026-10-08-backend-ai-studio-review.md + planner… | 3 | 9 |
+| Calendar follow-ups (from the calendar/classes/rooms hand-off, 2026-10-08) | 4 | 1 |
+| Planner comparison follow-ups (docs/testing/2026-10-08-schedule-vs-planner.md) | 9 | 1 |
+| Review follow-ups (docs/review/2026-10-08-backend-ai-studio-review.md + planner… | 11 | 1 |
 | No-placeholder audit follow-ups (docs/review/2026-10-08-no-placeholder-audit.md… | 1 | 2 |
-| Phase 18 part 1 — done 2026-10-08 (backend-engineer, CRBS superset gate) | 8 | 2 |
-| Phase 19 tickets (from docs/review/2026-10-15-phase19-engineering.md §5; full acceptance… | 13 | 11 |
-| Motion audit tickets (docs/review/2026-10-15-motion-audit.md; 35 findings, 0 blocker /… | 0 | 9 |
-| Persona test loop (user request 2026-10-15: "user, academician and admin subagents test… | 2 | 6 |
-| Persona test: staff user (docs/testing/2026-10-15-persona-user.md: 0 blocker / 7 major /… | 0 | 9 |
-| Persona test: academician (docs/testing/2026-10-15-persona-academician.md: 0 blocker /… | 1 | 14 |
-| Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal… | 0 | 9 |
+| Phase 18 part 1 — done 2026-10-08 (backend-engineer, CRBS superset gate) | 9 | 1 |
+| Phase 19 tickets (from docs/review/2026-10-15-phase19-engineering.md §5; full acceptance… | 24 | 0 |
+| Motion audit tickets (docs/review/2026-10-15-motion-audit.md; 35 findings, 0 blocker /… | 9 | 0 |
+| Persona test loop (user request 2026-10-15: "user, academician and admin subagents test… | 8 | 0 |
+| Persona test: staff user (docs/testing/2026-10-15-persona-user.md: 0 blocker / 7 major /… | 9 | 0 |
+| Persona test: academician (docs/testing/2026-10-15-persona-academician.md: 0 blocker /… | 15 | 0 |
+| Universal SmartSched / Ingestion Council backlog (claude/smartsched-universal… | 6 | 3 |
 | Universal merge landed (2026-10-15, d714c5b; both branches at 102eda5) | 2 | 0 |
-| Persona test: admin/coordinator (docs/testing/2026-10-15-persona-admin.md on snapshot… | 9 | 16 |
-| AI backlog finished (2026-10-15) | 1 | 2 |
-| README media (user request 2026-10-15: "include Recordly GIFs and real screenshots in… | 0 | 7 |
-| Owner feedback 2026-10-15 21:00: design quality, README, branches, memory | 0 | 6 |
-| Hand-offs 2026-10-15 ~21:30 | 0 | 12 |
-| Security-fix agent finished (71d9f1b + checkpoints) | 0 | 5 |
-| Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf) | 0 | 5 |
-| Backend agent finished (parity PASS 179 / GAP 13 / FAIL 0; full suite green on re-run… | 0 | 7 |
-| Intake agent finished (I1–I5, council gaps, intake memory, commit lock, A2–A4; head… | 0 | 4 |
-| Approval-first bookings + user channels + credential-free login (owner request… | 10 | 3 |
-| Standing flow loop: test → suggest → build → re-test (owner request 2026-10-15 22:20) | 0 | 2 |
-| Flow loop tickets — round 1 (suggester, 2026-10-16) | 50 | 3 |
-| Flow loop tickets — round 2 (suggester, 2026-10-17) | 34 | 1 |
-| Devops agent finished: first full gate table (5d0e6c2) + seed profiles + per-branch pods | 0 | 1 |
-| Owner decisions 2026-10-15 ~22:45: channels + login (from… | 2 | 4 |
-| Owner decisions 2026-10-15 ~22:50: identity and sign-up | 0 | 1 |
-| Docs update automatically (owner request 2026-10-15 ~22:55) | 1 | 1 |
-| Approval-first backend finished (0025_approval_first) | 1 | 1 |
-| Phase 19 UI finished (F1–F4; e2e/phase19.spec.ts 5/5 on the real backend) | 9 | 3 |
-| Flow scripts finished (2026-10-15): gaps to close before round 1 | 7 | 5 |
-| Approval and notification follow-ups finished (2026-10-16) | 2 | 4 |
-| Approval-first UI finished (2026-10-16) | 0 | 1 |
+| Persona test: admin/coordinator (docs/testing/2026-10-15-persona-admin.md on snapshot… | 25 | 0 |
+| AI backlog finished (2026-10-15) | 2 | 1 |
+| README media (user request 2026-10-15: "include Recordly GIFs and real screenshots in… | 7 | 0 |
+| Owner feedback 2026-10-15 21:00: design quality, README, branches, memory | 6 | 0 |
+| Hand-offs 2026-10-15 ~21:30 | 11 | 1 |
+| Security-fix agent finished (71d9f1b + checkpoints) | 5 | 0 |
+| Moderation backend finished (M1–M3, 0024_moderation_indexes; ledger 00eebaf) | 5 | 0 |
+| Backend agent finished (parity PASS 179 / GAP 13 / FAIL 0; full suite green on re-run… | 6 | 1 |
+| Intake agent finished (I1–I5, council gaps, intake memory, commit lock, A2–A4; head… | 3 | 1 |
+| Approval-first bookings + user channels + credential-free login (owner request… | 13 | 0 |
+| Standing flow loop: test → suggest → build → re-test (owner request 2026-10-15 22:20) | 2 | 0 |
+| Flow loop tickets — round 1 (suggester, 2026-10-16) | 53 | 0 |
+| Flow loop tickets — round 2 (suggester, 2026-10-17) | 35 | 0 |
+| Devops agent finished: first full gate table (5d0e6c2) + seed profiles + per-branch pods | 1 | 0 |
+| Owner decisions 2026-10-15 ~22:45: channels + login (from… | 5 | 1 |
+| Owner decisions 2026-10-15 ~22:50: identity and sign-up | 1 | 0 |
+| Docs update automatically (owner request 2026-10-15 ~22:55) | 2 | 0 |
+| Approval-first backend finished (0025_approval_first) | 2 | 0 |
+| Phase 19 UI finished (F1–F4; e2e/phase19.spec.ts 5/5 on the real backend) | 11 | 1 |
+| Flow scripts finished (2026-10-15): gaps to close before round 1 | 11 | 1 |
+| Approval and notification follow-ups finished (2026-10-16) | 6 | 0 |
+| Approval-first UI finished (2026-10-16) | 1 | 0 |
 | Microsoft Entra ID sign-in backend finished (2026-10-16) | 0 | 4 |
 | Notification channels backend finished (2026-10-16) | 1 | 3 |
-| Shell / admin sweep finished (2026-10-16); dedicated UI agents launched | 1 | 4 |
+| Shell / admin sweep finished (2026-10-16); dedicated UI agents launched | 5 | 0 |
 | Phase 19 backend gaps finished (2026-10-16); Phase 19 UI follow-up launched | 1 | 2 |
-| Design-system overhaul finished (2026-10-16) | 1 | 5 |
-| Importer and comparison follow-ups finished (2026-10-16) | 0 | 4 |
-| Phase 19 UI follow-up finished (2026-10-16) | 3 | 1 |
-| Identity frontend finished (2026-10-16) | 2 | 5 |
-| README media finished (2026-10-16) | 1 | 4 |
-| Remaining features: builders launched (2026-10-16 03:35) | 0 | 2 |
-| Follow-ups UI finished (2026-10-16) | 2 | 2 |
-| Backend follow-ups finished (2026-10-16) | 2 | 5 |
-| Planning analytics backend finished (2026-10-16); analytics UI launched | 3 | 2 |
-| Design migration and phone sweep finished (2026-10-16) | 2 | 2 |
-| Bookings wave-2 backend finished (2026-10-16); wave-2 + KVKK UI launched | 0 | 2 |
-| Backend test isolation finished (2026-10-16) | 0 | 2 |
-| Planning analytics UI finished (2026-10-16) | 4 | 1 |
-| Backend asks batch 2 finished (2026-10-16) | 4 | 1 |
-| Batch-2 endpoints UI finished (2026-10-16) | 0 | 2 |
+| Design-system overhaul finished (2026-10-16) | 5 | 1 |
+| Importer and comparison follow-ups finished (2026-10-16) | 5 | 2 |
+| Phase 19 UI follow-up finished (2026-10-16) | 4 | 0 |
+| Identity frontend finished (2026-10-16) | 5 | 2 |
+| README media finished (2026-10-16) | 5 | 0 |
+| Remaining features: builders launched (2026-10-16 03:35) | 2 | 0 |
+| Follow-ups UI finished (2026-10-16) | 4 | 0 |
+| Backend follow-ups finished (2026-10-16) | 5 | 2 |
+| Planning analytics backend finished (2026-10-16); analytics UI launched | 4 | 1 |
+| Design migration and phone sweep finished (2026-10-16) | 4 | 0 |
+| Bookings wave-2 backend finished (2026-10-16); wave-2 + KVKK UI launched | 1 | 1 |
+| Backend test isolation finished (2026-10-16) | 2 | 0 |
+| Planning analytics UI finished (2026-10-16) | 5 | 0 |
+| Backend asks batch 2 finished (2026-10-16) | 5 | 0 |
+| Batch-2 endpoints UI finished (2026-10-16) | 2 | 0 |
 | Mobile polish finished (2026-10-16) | 1 | 0 |
-| Bookings wave-2 + KVKK UI finished (2026-10-16) | 2 | 3 |
-| Dense grids on phones finished (2026-10-16) | 0 | 2 |
-| Backend asks batch 3 finished (2026-10-16) | 0 | 1 |
-| Consent gates finished (2026-10-16) | 1 | 2 |
-| Remaining feature UIs finished (2026-10-16) | 0 | 2 |
+| Bookings wave-2 + KVKK UI finished (2026-10-16) | 4 | 1 |
+| Dense grids on phones finished (2026-10-16) | 2 | 0 |
+| Backend asks batch 3 finished (2026-10-16) | 1 | 0 |
+| Consent gates finished (2026-10-16) | 2 | 1 |
+| Remaining feature UIs finished (2026-10-16) | 1 | 1 |
 | Batch 4 finished (2026-10-16) | 5 | 2 |
 | Flow loop round 1: academician and admin reports in (2026-10-16) | 2 | 2 |
-| Round 1 integrity fixes (2026-10-16) | 10 | 2 |
-| Wave 3 enhancements (ranked, research 2026-10-17) | 0 | 26 |
-| Wave 3 — W3-SEC (2026-10-17) | 10 | 1 |
-| Wave 3b (owner request 2026-10-17 ~20:15 UTC): identity, e-mail and integration setup | 0 | 4 |
-| Wave 3 — W3-OPS (2026-10-17) | 7 | 1 |
-| Wave 3 — W3-AI (2026-10-17) | 7 | 1 |
-| Wave 3b — W3-MAIL (2026-10-17) | 5 | 1 |
-| Wave 3 — W3-SLOT (2026-10-17) | 7 | 5 |
-| Wave 3b — W3-HUB (2026-10-17) | 4 | 2 |
-| Calendar export & sync for academicians (owner request 2026-10-17) | 10 | 3 |
-| Wave 3b — W3-IDP identity providers (2026-10-17) | 5 | 1 |
-| Welcome guide per role (owner request 2026-10-17) | 3 | 8 |
-| Adaptive scheduling, seasons and predictions (owner request 2026-10-17) | 14 | 7 |
-| Voice for AI features (owner request 2026-10-17) | 5 | 8 |
-| Charts & telemetry views (owner request 2026-10-17) | 8 | 4 |
-| Real-not-fake & admin editability (owner request 2026-10-17; audit… | 15 | 4 |
-| AI helper: backend, governance, local models (owner request 2026-10-17) | 16 | 4 |
-| AI helper: search, "where is it", generative actions (owner request 2026-10-17) — UX | 9 | 15 |
-| Sign-in, 2FA and passkeys (owner request 2026-10-18) — UX | 0 | 12 |
-| Sign-in, 2FA and passkeys (owner request 2026-10-18) — backend | 17 | 1 |
+| Round 1 integrity fixes (2026-10-16) | 12 | 0 |
+| Wave 3 enhancements (ranked, research 2026-10-17) | 18 | 8 |
+| Wave 3 — W3-SEC (2026-10-17) | 11 | 0 |
+| Wave 3b (owner request 2026-10-17 ~20:15 UTC): identity, e-mail and integration setup | 4 | 0 |
+| Wave 3 — W3-OPS (2026-10-17) | 8 | 0 |
+| Wave 3 — W3-AI (2026-10-17) | 8 | 0 |
+| Wave 3b — W3-MAIL (2026-10-17) | 6 | 0 |
+| Wave 3 — W3-SLOT (2026-10-17) | 12 | 0 |
+| Wave 3b — W3-HUB (2026-10-17) | 6 | 0 |
+| Calendar export & sync for academicians (owner request 2026-10-17) | 12 | 1 |
+| Wave 3b — W3-IDP identity providers (2026-10-17) | 6 | 0 |
+| Welcome guide per role (owner request 2026-10-17) | 10 | 1 |
+| Adaptive scheduling, seasons and predictions (owner request 2026-10-17) | 21 | 0 |
+| Voice for AI features (owner request 2026-10-17) | 9 | 4 |
+| Charts & telemetry views (owner request 2026-10-17) | 12 | 0 |
+| Real-not-fake & admin editability (owner request 2026-10-17; audit… | 19 | 0 |
+| AI helper: backend, governance, local models (owner request 2026-10-17) | 17 | 3 |
+| AI helper: search, "where is it", generative actions (owner request 2026-10-17) — UX | 22 | 2 |
+| Sign-in, 2FA and passkeys (owner request 2026-10-18) — UX | 12 | 0 |
+| Sign-in, 2FA and passkeys (owner request 2026-10-18) — backend | 18 | 0 |
 | Bugs seen while recording the launch video (2026-10-18) | 2 | 0 |
-| FIX-B (e2e results 2026-10-18: phone layout stability, reflow, settings M-05, hydration… | 0 | 8 |
+| FIX-B (e2e results 2026-10-18: phone layout stability, reflow, settings M-05, hydration… | 8 | 0 |
 | FIX-A: e2e results 2026-10-18 backend fixes (fix-a-2026-10-18) | 5 | 0 |
-| FIX-C: e2e results 2026-10-18 bundle, charts, welcome and voice fixes (fix-c-2026-10-18) | 0 | 8 |
-| HB-23 · Helper file router (owner 2026-10-18) | 2 | 1 |
+| FIX-C: e2e results 2026-10-18 bundle, charts, welcome and voice fixes (fix-c-2026-10-18) | 8 | 0 |
+| HB-23 · Helper file router (owner 2026-10-18) | 3 | 0 |
 
 </details>
 

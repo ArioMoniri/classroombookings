@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
+import { SettlingCard } from "@/components/common/settle-stack";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
@@ -19,7 +20,7 @@ import { refusalBody, refusalCode, serverMessage } from "@/lib/api/error-text";
 import { PERIOD_COUNT, periodGridApi, periodGridKey, periodOfMessage, usePeriodGrid, type PeriodGrid } from "@/lib/api/rf-admin";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
-import { Alert, ConfirmDialog, Loading } from "./kit";
+import { Alert, ConfirmDialog } from "./kit";
 
 type Row = { start: string; end: string };
 type GridError = { period: number | null; field: "start" | "end" | null; message: string };
@@ -41,10 +42,11 @@ export function errorField(code: string | null, messages: string, row: Row | und
 }
 
 export function PeriodGridEditor() {
+  const { t } = useI18n();
   const grid = usePeriodGrid();
   // E2EA2-F03: the form remounts on a new answer, so the control to focus afterwards is kept up here
   const focusAfterRef = useRef<"save" | "p1" | null>(null);
-  if (grid.isLoading) return <Loading />;
+  if (grid.isLoading) return <SettlingCard title={t("rf.grid.title")} description={t("rf.grid.lead")} rows={PERIOD_COUNT} data-testid="period-grid-loading" />;
   if (!grid.data) return null;
   // a new server answer (save, reset) starts the form again from it
   return <GridForm key={JSON.stringify(grid.data.periods)} grid={grid.data} focusAfterRef={focusAfterRef} />;

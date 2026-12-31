@@ -84,6 +84,24 @@ describe("helper sheet", () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
+  it("opened by Ctrl+J with nothing focused: Esc puts the focus on the page's heading, not on the body", async () => {
+    media(true);
+    renderHelper(
+      <>
+        <main id="main" tabIndex={-1}>
+          <h1>Rezervasyon</h1>
+        </main>
+        <HelperSheet />
+      </>,
+    );
+    expect(document.activeElement).toBe(document.body);
+    act(() => useHelperStore.getState().openSheet());
+    const field = await screen.findByRole("textbox", { name: "Yardımcıya yazın" });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    fireEvent.keyDown(field, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Rezervasyon" })));
+  });
+
   it("desktop: F6 moves the focus between the page and the sheet", async () => {
     media(true);
     renderHelper(

@@ -6,7 +6,7 @@
 // Changing user happens off camera (Recorder.cut); the captions say whose screen it is.
 import { api, cancelMine, dayGrid, freeRun, nextTeachingDay, slotKey, switchUser, tr } from "./_shared.mjs";
 
-export const STAFF = { username: "akademik.personel", email: "akademik.personel@smartsched.local", firstname: "Akademik", lastname: "Personel", password: "Akademik-2026!" };
+export const STAFF = { username: "akademik.personel", email: "akademik.personel@smartsched.local", firstname: "Akademik", lastname: "Personel", password: "Yesil-Kapi-2026!" };
 
 export default {
   id: "approval-flow",
@@ -28,7 +28,7 @@ export default {
       staff = made.data;
     }
     const rooms = (await api(page, "/room-admin/rooms")).data ?? [];
-    const group = rooms.find((r) => r.code.startsWith("B"))?.room_group_id;
+    const group = rooms.find((r) => r.room_group_id && r.code.startsWith("B"))?.room_group_id;
     const date = await nextTeachingDay(page);
     const grid = await dayGrid(page, date, group);
     // the rule room: the first B room with a free morning period (stable from take to take)
@@ -84,7 +84,7 @@ export default {
         await page.waitForTimeout(250);
       }
       await rec.wait(700);
-    }, { clip: "approval-approve" });
+    }, { clip: "approval-approve", zoom: false });
     await rec.cut(async () => {
       await switchUser(page, this.staff);
       await page.goto(`/my-bookings?request=${req.id}`);

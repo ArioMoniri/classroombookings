@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.importers.report import ImportReport
 from app.models import ImportJob, User
-from app.services import audit
+from app.services import audit, import_undo
 
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 #: summary keys the job keeps when the importer's report arrives (the report replaces the rest)
@@ -146,6 +146,7 @@ async def finish_cli_job(
     else:
         job.status = "DONE"
         job.summary = merged_summary(job.summary, result or {})
+        await import_undo.forget(session)  # a CLI import keeps no journal, and the last import is no longer the old one
     await audit_run(session, job)
     await session.commit()
 

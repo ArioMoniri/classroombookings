@@ -22,7 +22,12 @@ from app.importers import normalize as n
 from app.importers.catalog import Catalog
 from app.importers.report import ImportReport
 from app.importers.settings import importer_settings
-from app.models import Assignment, Block, MeetingRequest, ScheduleRun, Section, Week
+from app.models import Assignment, Block, ScheduleRun, Week
+from app.services.assignment_links import relink_assignments
+from app.services.board_exams import relink_exams
+from app.services.board_requests import is_partner
+from app.services.planner_check import store_check
+from app.services.term_weeks import add_missing_weeks
 from app.services.week_snapshots import remember_imported_week
 
 
@@ -93,6 +98,11 @@ class ParsedGrid:
 
 #: a sheet's header repeats a room with another capacity (``parse_weekly_grid``)
 _CAP_DISAGREE = re.compile(r"room \S+ has capacity \d+ and \d+ in sheet ")
+
+
+#: the sheets our own Excel export adds after the weeks (``services/exports.py``); skipped when the file is read back
+LEGEND_SHEET = "Renkler - Legend"
+UNPLACED_SHEET = "Yerleşmeyen - Unplaced"
 
 
 def sheet_kind(name: str, default: str = "LECTURE") -> str:
@@ -319,6 +329,10 @@ def parse_sheet(ws: Any, index: int, year: int, default_kind: str = "LECTURE") -
     )
 
 
+#: a sheet this much before the one in front of it is of the next year (the sheets carry no year)
+_NEW_YEAR = timedelta(days=180)
+
+
 def parse_weekly_grid(
     path: str | Path, year: int, sheets: list[str] | None = None, default_kind: str = "LECTURE"
 ) -> ParsedGrid:
@@ -327,10 +341,15 @@ def parse_weekly_grid(
     out: list[GridSheet] = []
     rooms: dict[str, n.RoomHeader] = {}
     warnings: list[str] = []
+    last: date | None = None
     for idx, ws in enumerate(wb.worksheets, start=1):
-        if sheets and ws.title not in sheets:
+        if (sheets and ws.title not in sheets) or ws.title in (LEGEND_SHEET, UNPLACED_SHEET):
             continue
         gs = parse_sheet(ws, idx, year, default_kind)
+        if gs.start_date and last and last - gs.start_date > _NEW_YEAR:  # an autumn board goes on in January
+            year += 1
+            gs = parse_sheet(ws, idx, year, default_kind)
+        last = gs.start_date or last
         out.append(gs)
         warnings.extend(f"[{ws.title}] {w}" for w in gs.warnings)
         for code, h in gs.rooms.items():
@@ -409,16 +428,19 @@ async def import_weekly_grid(
     term_name: str | None = None,
     link_requests: bool = True,
     term_kind: str | None = None,
+    parsed: ParsedGrid | None = None,
 ) -> ImportReport:
     """``term_kind`` FINAL/BUT marks a dedicated exam workbook (sheets without a Final/BÜT keyword are exam
-    weeks and header capacities are exam seating); default: inferred from the term code/kind."""
+    weeks and header capacities are exam seating); default: inferred from the term code/kind. ``parsed``: the board as
+    the caller already parsed it (the council looks at its dates before anything is written)."""
     filename = filename or Path(path).name
     report = ImportReport(kind="weekly-grid", filename=filename, term_code=term_code)
     cat = Catalog(session, report)
     inferred_kind = term_kind or ("FINAL" if re.search(r"FINAL|BUT|BÜT", term_code.upper()) else "REGULAR")
     term = await cat.term(term_code, name=term_name, kind=inferred_kind)
     exam_term = (term_kind or term.kind) in {"FINAL", "BUT"}
-    parsed = await run_isolated(parse_weekly_grid, path, year, default_kind="EXAM" if exam_term else "LECTURE")
+    if parsed is None:
+        parsed = await run_isolated(parse_weekly_grid, path, year, default_kind="EXAM" if exam_term else "LECTURE")
     # owner report 2026-11-02 item 5: a header copy that repeats a room with another number ("A 103 (47)" on Monday,
     # "(33)" later) is expected in these workbooks and resolved by the first-copy rule (and the room master): info,
     # with one summary line, so the real problems stand out among the warnings
@@ -498,6 +520,8 @@ async def import_weekly_grid(
         await session.flush()
         for w in imported_weeks:
             await remember_imported_week(session, w)
+    # #191: the term's other weeks exist too, without a sheet (``extra.missing_weeks`` names them)
+    report.extra["weeks_added"] = await add_missing_weeks(session, term)
     if report.extra.get("weeks_kept"):
         report.warn(
             f"weeks {report.extra['weeks_kept']} were edited by an admin; kept as they are (not from the board)"
@@ -551,24 +575,6 @@ async def import_weekly_grid(
             report.created["schedule_runs"] += 1
         runs[kind] = run
 
-    # request linking index: (course_code, day, start_period) -> meeting_request ids
-    link_index: dict[tuple[str, int, int], list[int]] = {}
-    if link_requests:
-        rows = await session.execute(
-            select(MeetingRequest.id, MeetingRequest.day, MeetingRequest.start_period, Section.course_id)
-            .join(Section, Section.id == MeetingRequest.section_id)
-            .where(Section.term_id == term.id, MeetingRequest.archived.is_(False))
-        )
-        course_codes = {c.id: c.code for c in cat._courses.values()}
-        if not course_codes:
-            from app.models import Course
-
-            course_codes = {c.id: c.code for c in (await session.execute(select(Course))).scalars()}
-        for mid, day, sp, cid in rows:
-            if day is None or sp is None:
-                continue
-            link_index.setdefault((n.course_key(course_codes.get(cid, "")), day, sp), []).append(mid)
-
     existing_assign = {
         a.source_key: a
         for a in (
@@ -582,7 +588,6 @@ async def import_weekly_grid(
         ).scalars()
     }
     seen: set[str] = set()
-    linked = 0
     for e in parsed.entries:
         room = await cat.room(e.room_code)
         assert room is not None
@@ -590,17 +595,10 @@ async def import_weekly_grid(
         seen.add(key)
         if e.cell.kind == "COURSE":
             run = runs["EXAM" if parsed.sheets[e.sheet_index - 1].kind in {"EXAM", "MAKEUP"} else "COURSE"]
-            mr_id = None
-            if link_index:
-                for code in e.cell.codes:
-                    ids = link_index.get((n.course_key(code), e.day, e.start_period))
-                    if ids:
-                        mr_id = ids[0]
-                        linked += 1
-                        break
+            # the request link is not a file field: ``assignment_links.relink_assignments`` and
+            # ``board_exams.relink_exams`` set it below for new cells and keep / re-resolve it on re-import (#26, #329)
             fields: dict[str, Any] = dict(
                 run_id=run.id,
-                meeting_request_id=mr_id,
                 week=e.week_index,
                 weeks=[e.week_index],
                 day=e.day,
@@ -618,7 +616,7 @@ async def import_weekly_grid(
             )
             a = existing_assign.get(key)
             if a is None:
-                session.add(Assignment(**fields))
+                session.add(Assignment(**fields, meeting_request_id=None))
                 report.created["assignments"] += 1
             else:
                 for k, v in fields.items():
@@ -650,7 +648,9 @@ async def import_weekly_grid(
                 report.updated["blocks"] += 1
         report.rows_imported += 1
     for skey, a in existing_assign.items():
-        if skey and skey not in seen and not a.archived:
+        if is_partner(a):  # not a cell: written again from its cell by the linking pass below
+            a.archived = True
+        elif skey and skey not in seen and not a.archived:
             a.archived = True
             report.updated["assignments_archived"] += 1
     for skey, b in existing_blocks.items():
@@ -658,11 +658,25 @@ async def import_weekly_grid(
             b.archived = True
             report.updated["blocks_archived"] += 1
     report.rows_total = len(parsed.entries)
+    # FLT R1 #26: board cells -> planning-list meeting requests, whichever file came first (idempotent; the
+    # planning list importer runs the same pass at its end)
+    linked = 0
+    if link_requests:
+        await session.flush()
+        relink = await relink_assignments(session, term.id, run_ids=[runs["COURSE"].id])
+        report.extra["relinked_assignments"] = relink.as_dict()
+        linked = relink.already + relink.linked
+        exams = await relink_exams(session, term.id, run_ids=[runs["EXAM"].id])
+        report.extra["relinked_exams"] = exams.as_dict()
     # owner report 2026-11-02 item 5: every course code the board names is in the catalog (87 codes of the 2026
     # boards were in no planning list: EMED 14, ADB 501 ...); the name comes from a later planning list
     for code in sorted({c for e in parsed.entries if e.cell.kind == "COURSE" for c in e.cell.codes}):
         await cat.course(code)
     await cat.finalize_rooms(lecture_side=not exam_workbook)
+    await session.flush()
+    for run in runs.values():
+        if not link_requests or (run.kind == "COURSE" and not linked):  # the linking passes stored the others
+            await store_check(session, run)
     report.extra.update(
         missing_weeks=missing_weeks,
         carried_forward_weeks=carried,

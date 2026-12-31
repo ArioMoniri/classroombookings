@@ -44,6 +44,36 @@ function renderIt() {
   );
 }
 
+describe("#152 the schedule's periods near the end of a term", () => {
+  function near(status: (day: string) => number) {
+    const sat = { ...context, sessions: [{ id: 1, code: "G", name: "G", start: "2026-09-21", end: "2026-12-27", is_current: true, is_selectable: true }] };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const u = new URL(String(url), "http://localhost");
+      const code = u.pathname.endsWith("/bookings/grid") ? status(u.searchParams.get("date")!) : 200;
+      const body = code !== 200 ? { detail: { code: "calendar", message: "x" } } : u.pathname.endsWith("/bookings/dates") ? { term_id: 1, today: "2026-12-26", weeks: [], dates: [] } : u.pathname.endsWith("/bookings/context") ? sat : u.pathname.endsWith("/bookings/grid") ? grid : {};
+      return new Response(JSON.stringify(body), { status: code, headers: { "Content-Type": "application/json" } });
+    }));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <I18nProvider initialLocale="tr"><SlotDisplaySettings /></I18nProvider>
+      </QueryClientProvider>,
+    );
+  }
+  it("come from the last weekday of the term, not from the Monday after it", async () => {
+    near((d) => (d > "2026-12-27" ? 409 : 200));
+    await waitFor(() => expect(screen.getByTestId("sd-visible-summary")).toHaveTextContent("4 / 4"), { timeout: 10_000 });
+  });
+  it("a failed request is not reported as 'no periods defined'", async () => {
+    let down = true;
+    near(() => (down ? 500 : 200));
+    const failed = await screen.findByTestId("sd-periods-failed", undefined, { timeout: 10_000 });
+    expect(screen.queryByText("Henüz ders saati tanımlı değil.")).toBeNull();
+    down = false;
+    fireEvent.click(failed.querySelector("button")!);
+    await waitFor(() => expect(screen.getByTestId("sd-visible-summary")).toBeInTheDocument(), { timeout: 10_000 });
+  });
+});
+
 describe("SlotDisplaySettings", () => {
   it("the preview follows a label change in the same render; save sends booking.slot_display.* to PUT /settings", async () => {
     renderIt();

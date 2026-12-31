@@ -11,7 +11,8 @@ from __future__ import annotations
 from typing import Any
 
 from app.core import db as dbmod
-from app.models import AuditEvent, ConstraintRow, Course, MeetingRequest, Section
+from app.importers.normalize import cohort_key
+from app.models import AuditEvent, ConstraintRow, Course, MeetingRequest, Program, Section
 from app.workers.queue import get_queue
 from sqlalchemy import select
 
@@ -74,7 +75,8 @@ async def test_constraint_api_refuses_an_impossible_hard_pin(bahar):
                 select(AuditEvent).where(AuditEvent.action == "constraint.create", AuditEvent.entity_id == kept["id"])
             )
         ).scalar_one()
-        assert "Bölüm kararı" in (ev.reason or "") and "do not fit B 201" in (ev.reason or "")
+        assert "Bölüm kararı" in (ev.reason or "") and "yine de sabitlendi: " in (ev.reason or "")
+        assert "B 201'e sığmaz" in (ev.reason or "") and "override" not in (ev.reason or "")
     # a soft pin is a wish (capacity stays hard in the solver): allowed
     r = await c.post("/api/v1/constraints", json=_pin(term, ing, b201, hardness="soft"), headers=bahar.planner)
     assert r.status_code == 201, r.text
@@ -120,6 +122,62 @@ async def test_ai_upload_approval_and_copy_refuse_an_impossible_pin(bahar):
     assert r.status_code == 200, r.text
     reasons = [x for b in ("cannot_match",) for it in r.json()[b] for x in it["reasons"]]
     assert any(SENTENCE in x for x in reasons), r.json()
+
+
+async def _big_class_of_a_programme(seats: int) -> tuple[str, int, int]:
+    """(programme name, class year, meeting id) of an unlocked class larger than ``seats``."""
+    async with dbmod.get_session_factory()() as s:
+        rows = (
+            await s.execute(
+                select(Program.canonical_name, Section.class_year, MeetingRequest.id)
+                .join(Section, Section.id == MeetingRequest.section_id)
+                .join(Program, Program.id == Section.program_id)
+                .where(
+                    Section.enrolment > seats,
+                    Section.class_year.is_not(None),
+                    MeetingRequest.needs_room.is_(True),
+                    MeetingRequest.archived.is_(False),
+                    MeetingRequest.status != "LOCKED",
+                )
+                .order_by(MeetingRequest.id)
+            )
+        ).all()
+    assert rows
+    return rows[0][0], int(rows[0][1]), int(rows[0][2])
+
+
+async def test_pins_by_programme_or_text_are_refused_like_named_ones(bahar):
+    """Roadmap "Integrity follow-ups": a pin that describes its classes is refused at write time too."""
+    c, term, b201 = bahar.client, bahar.term_id, await room("B201")
+    prog, year, big = await _big_class_of_a_programme(b201.capacity)
+
+    def body(params: dict[str, Any], **extra: Any) -> dict[str, Any]:
+        return {**_pin(term, 0, b201.id, **extra), "params": {**params, "room_ids": [b201.id]}}
+
+    for params in ({"program": prog}, {"cohorts": [cohort_key(prog, year)]}, {"match": "ING 302"}):
+        r = await c.post("/api/v1/constraints", json=body(params), headers=bahar.planner)
+        assert r.status_code == 422, (params, r.text)
+        d = r.json()["detail"]
+        assert d["code"] == "capacity" and all(x["size"] > b201.capacity for x in d["classes"])
+        if "match" not in params:
+            assert big in [x["request_id"] for x in d["classes"]], d["classes"]
+        else:
+            assert SENTENCE in d["message_tr"] and all(x["label"].startswith("ING 302") for x in d["classes"])
+    # a pin that touches no class of the term, a soft pin and the administrator's written reason stay possible
+    ok = [
+        (body({"match": "no such class 000"}), bahar.planner),
+        (body({"program": prog}, hardness="soft"), bahar.planner),
+        (body({"program": prog}, reason="Bölüm kararı"), bahar.admin),
+    ]
+    for json, who in ok:
+        r = await c.post("/api/v1/constraints", json=json, headers=who)
+        assert r.status_code == 201, r.text
+    # the approval of AI / uploaded rules has no override
+    prop = {"kind": "room_pin", "params": {"match": "ING 302", "room_ids": [b201.id]}, "hardness": "hard", "weight": 5}
+    prop |= {"nl_text": "ING 302 B 201'de", "source": "UPLOAD", "source_ref": {"file": "istekler.xlsx", "row": 4}}
+    r = await c.post(f"/api/v1/terms/{term}/studio/proposals/accept", json={"proposals": [prop]}, headers=bahar.admin)
+    assert r.status_code == 200, r.text
+    assert r.json()["created"] == [] and SENTENCE in " ".join(r.json()["rejected"][0]["issues"])
 
 
 async def _seed_impossible_pin(term: int) -> tuple[int, int]:

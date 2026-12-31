@@ -1,13 +1,17 @@
 // Flow-loop round 1, lane A (T-R1-02 / T-R1-03 / T-R1-07): phone sheets and dialogs. jsdom has no layout, so these
 // pin the class contract and the DOM semantics; e2e/loop-r1-laneA.spec.ts measures the boxes on a stack.sh build.
 import { act, render, screen } from "@testing-library/react";
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ResponsiveDialog } from "@/components/moderation/responsive-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { footerLift } from "@/components/ui/footer-lift";
 import { KbdHint, modKeyLabel } from "@/components/ui/kbd-hint";
 import { KeyboardClearance, overlapWith } from "@/components/ui/keyboard-clearance";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { TOASTER_MOBILE_OFFSET } from "@/components/ui/sonner";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SHEET_REVEAL_MS } from "@/components/ui/sheet";
+import { TOASTER_MOBILE_OFFSET, TOASTER_OFFSET } from "@/components/ui/sonner";
 import { I18nProvider } from "@/lib/i18n/provider";
 
 afterEach(() => vi.restoreAllMocks());
@@ -175,5 +179,179 @@ describe("KbdHint names (T-R1-07)", () => {
 describe("Toaster (T-R1-06 / T-R1-07)", () => {
   it("stacks above the tab bar on phones", () => {
     expect(TOASTER_MOBILE_OFFSET.bottom).toContain("var(--shell-bottom-h");
+  });
+  it("#219: and on tablets, whose tab bar stays up to 1024 px, past Sonner's own 600 px", () => {
+    expect(TOASTER_OFFSET.bottom).toContain("var(--shell-bottom-h");
+    expect(TOASTER_OFFSET.bottom).toMatch(/^max\(1\.5rem,/); // the desktop inset is unchanged: the variable is 0 there
+    expect(fs.readFileSync(path.join(import.meta.dirname, "sonner.tsx"), "utf8")).toContain("offset={TOASTER_OFFSET}");
+  });
+});
+
+describe("R15 NAI-005: toasts keep clear of the buttons of an open sheet", () => {
+  it("a footer at the bottom edge gives its room, one in the middle of the screen gives none", () => {
+    expect(footerLift({ top: 740, bottom: 844 }, 844)).toBe(104);
+    expect(footerLift({ top: 836, bottom: 884 }, 900)).toBe(64);
+    expect(footerLift({ top: 500, bottom: 560 }, 900)).toBe(0);
+    expect(footerLift({ top: 0, bottom: 0 }, 844)).toBe(0);
+  });
+  it("the stack starts above it while the sheet is open", () => {
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return (this.dataset.slot === "sheet-footer" ? { top: window.innerHeight - 90, bottom: window.innerHeight } : { top: 0, bottom: 0 }) as DOMRect;
+    });
+    const { unmount } = tr(
+      <Sheet open>
+        <SheetContent side="bottom">
+          <SheetTitle>Rezervasyon</SheetTitle>
+          <SheetFooter>
+            <button type="button">Talep et</button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>,
+    );
+    const lift = () => document.documentElement.style.getPropertyValue("--modal-footer-h");
+    expect(lift()).toBe("90px");
+    for (const o of [TOASTER_MOBILE_OFFSET, TOASTER_OFFSET]) expect(o.bottom).toContain("var(--modal-footer-h");
+    unmount();
+    expect(lift()).toBe("");
+    rect.mockRestore();
+  });
+});
+
+describe("Phone sheets end at the viewport bottom at every frame (flow-loop R1 #14, MOBILE.md M-04)", () => {
+  // The 40 px tail the testers measured (box bottom 884 on an 844 px viewport, 38 px a frame later, 0 at rest) was the
+  // entry transition: the bottom sheet started from `translate-y-[2.5rem]`, so for the first 270 ms its box and its
+  // footer button sat below the edge. The sheet now grows from the bottom edge (origin bottom, scale 0.96 → 1), which
+  // keeps the box bottom pinned to the viewport bottom on every frame; the phone Dialog mapping does the same.
+  const read = (rel: string) => fs.readFileSync(path.join(import.meta.dirname, rel), "utf8");
+
+  it("the bottom sheet's entry and exit never move the box: no translate offset, a bottom-anchored scale instead", () => {
+    tr(
+      <Sheet open>
+        <SheetContent side="bottom" data-testid="sheet">
+          <SheetTitle>Rezervasyon</SheetTitle>
+        </SheetContent>
+      </Sheet>,
+    );
+    const popup = screen.getByTestId("sheet");
+    expect(popup.className).not.toMatch(/data-\[side=bottom\]:data-(starting|ending)-style:translate-y/);
+    expect(popup).toHaveClass("data-[side=bottom]:origin-bottom", "data-[side=bottom]:data-starting-style:scale-y-[0.96]", "data-[side=bottom]:data-ending-style:scale-y-[0.96]");
+    // flow-loop R3 #65: the scale is vertical only, so the sheet width (and its 16 px gutters) holds on every frame
+    expect(popup.className).not.toMatch(/data-\[side=bottom\]:data-(starting|ending)-style:scale-\[/);
+    expect(popup.className).toContain("transition-[translate,scale,opacity]");
+    // the side sheets keep their horizontal slide (they do not touch the viewport bottom)
+    expect(popup).toHaveClass("data-[side=right]:data-starting-style:translate-x-[2.5rem]");
+  });
+
+  it("the phone Dialog (withdraw confirm) grows from the bottom edge too, and reduced motion clears the scale", () => {
+    const css = read("transitions/transitions-dev.css");
+    const phone = css.slice(css.indexOf("@media (width < 40rem)"));
+    const block = phone.slice(0, phone.indexOf("}\n}") + 3);
+    expect(block).toContain("transform-origin: bottom center");
+    expect(block).not.toContain("translateY(");
+    expect(block).toMatch(/transform: scale\(0\.9\d\)/);
+    const globals = read("../../app/globals.css");
+    const reduced = globals.match(/\[data-slot="sheet-content"\]:is\(\[data-starting-style\], \[data-ending-style\]\) \{[^}]*\}/g) ?? [];
+    expect(reduced.length).toBeGreaterThanOrEqual(2);
+    for (const rule of reduced) expect(rule).toContain("scale: none !important");
+  });
+});
+
+describe("Bottom sheets keep the focused field above the keyboard line (flow-loop R5 #124, MOBILE.md M-12)", () => {
+  // The priority note (y 704–748 of 844) and the reset word (y 672–716) sat under a 40 % keyboard: the clearance's
+  // `block: "nearest"` only clears the sticky footer, so a field in the lower half of a tall sheet stays at the
+  // bottom edge of the scroller, which the keyboard covers. A bottom sheet now also centres the focused field in its
+  // scroller after the keyboard's first frame, and again whenever the (visual) viewport resizes.
+  const scrolledOf = (els: HTMLElement[]) => {
+    const scrolled: string[] = [];
+    for (const el of els) el.scrollIntoView = vi.fn((o: unknown) => scrolled.push(`${el.getAttribute("aria-label")}:${JSON.stringify(o)}`));
+    return scrolled;
+  };
+
+  it("centres a focused text field on focus and again on a viewport resize; a checkbox is left alone", () => {
+    vi.useFakeTimers();
+    tr(
+      <Sheet open>
+        <SheetContent side="bottom" data-testid="sheet">
+          <SheetTitle>Öncelik</SheetTitle>
+          <div className="overflow-y-auto">
+            <textarea aria-label="Not" />
+            <input type="checkbox" aria-label="Onay" />
+          </div>
+          <SheetFooter>
+            <button type="button">Kaydet</button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>,
+    );
+    const note = screen.getByRole("textbox", { name: "Not" });
+    const box = screen.getByRole("checkbox", { name: "Onay" });
+    const scrolled = scrolledOf([note, box]);
+    act(() => note.focus());
+    act(() => void vi.advanceTimersByTime(SHEET_REVEAL_MS + 20));
+    // the clearance's "nearest" runs first (footer overlap), the sheet's "center" is the final position
+    expect(scrolled.at(-1)).toBe('Not:{"block":"center","inline":"nearest"}');
+    const before = scrolled.length;
+    act(() => void window.dispatchEvent(new Event("resize")));
+    act(() => void vi.advanceTimersByTime(SHEET_REVEAL_MS + 20));
+    expect(scrolled.slice(before).at(-1)).toBe('Not:{"block":"center","inline":"nearest"}');
+    act(() => box.focus());
+    act(() => void vi.advanceTimersByTime(SHEET_REVEAL_MS + 20));
+    expect(scrolled.filter((s) => s.startsWith("Onay"))).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it("a side sheet (desktop inspector) does not centre: no keyboard covers it", () => {
+    vi.useFakeTimers();
+    tr(
+      <Sheet open>
+        <SheetContent side="right">
+          <SheetTitle>Filtre</SheetTitle>
+          <input aria-label="Ara" />
+        </SheetContent>
+      </Sheet>,
+    );
+    const field = screen.getByRole("textbox", { name: "Ara" });
+    const scrolled = scrolledOf([field]);
+    act(() => field.focus());
+    act(() => void vi.advanceTimersByTime(SHEET_REVEAL_MS + 20));
+    expect(scrolled.some((s) => s.includes('"center"'))).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("a field without scrollIntoView (jsdom) is a no-op", () => {
+    vi.useFakeTimers();
+    tr(
+      <Sheet open>
+        <SheetContent side="bottom">
+          <SheetTitle>Sıfırla</SheetTitle>
+          <input aria-label="Kelime" />
+        </SheetContent>
+      </Sheet>,
+    );
+    const field = screen.getByRole("textbox", { name: "Kelime" });
+    Object.defineProperty(field, "scrollIntoView", { value: undefined, configurable: true });
+    act(() => field.focus());
+    expect(() => act(() => void vi.advanceTimersByTime(SHEET_REVEAL_MS + 20))).not.toThrow();
+    vi.useRealTimers();
+  });
+
+  it("the phone ResponsiveDialog is that bottom sheet: the popup is the scroller, capped by the keyboard-aware height, with a sticky footer", () => {
+    const mm = window.matchMedia;
+    window.matchMedia = (query: string) => ({ ...mm(query), matches: query === "(max-width: 767px)" }) as MediaQueryList;
+    try {
+      tr(
+        <ResponsiveDialog open onOpenChange={() => undefined} title="Öncelik" footer={<button type="button">Kaydet</button>} testId="rd">
+          <textarea aria-label="Not" />
+        </ResponsiveDialog>,
+      );
+      const popup = screen.getByTestId("rd");
+      expect(popup).toHaveAttribute("data-side", "bottom");
+      expect(popup).toHaveClass("overflow-y-auto", "data-[side=bottom]:max-h-[calc(100dvh-3rem-var(--kb-inset,0px))]");
+      expect(popup.className).not.toContain("max-h-[92dvh]");
+      expect(popup.querySelector("[data-slot=sheet-footer]")).toHaveClass("sticky", "bottom-0");
+      expect(popup.querySelector("[data-slot=keyboard-clearance]")).not.toBeNull();
+    } finally {
+      window.matchMedia = mm;
+    }
   });
 });

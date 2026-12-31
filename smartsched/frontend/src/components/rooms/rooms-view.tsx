@@ -5,7 +5,7 @@
  * with /timetable). Design-system overhaul 2026-10-15 (review §3 Rooms): the default view is a TABLE on the
  * column system (code, building, seats, exam seats, tags, % use bar, now; resizable, per-user persisted),
  * because 87 identical cards read as a template (Airtable grid, Linear H4); cards stay optional and lose the
- * avatar circle. One toolbar row: field-styled search, building / seats / sort selects, tag chips and the
+ * avatar circle. One toolbar row: field-styled search, building / sort selects, a seats range over a small chart (seat-range.tsx), tag chips and the
  * layout switch, all on --control-h-sm.
  */
 import { ChevronLeft, ChevronRight, LayoutGrid, Search, SlidersHorizontal, TableProperties, X } from "lucide-react";
@@ -28,13 +28,18 @@ import { fold } from "@/components/timetable/model/filters";
 import { useBuildings, useMe, useRooms } from "@/lib/api/hooks";
 import type { Room, RoomTag } from "@/lib/api/schemas";
 import { useI18n } from "@/lib/i18n/provider";
+import { usePermissions } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { RoomCard, floorText, nowLine, tagWords } from "./room-card";
+import { SeatRangeFilter } from "./seat-range";
 import { heldAt, roomWeek, weekShare, type RoomWeek } from "./room-occupancy";
 import { defaultWeek, useRunNow } from "./use-room-week";
 
 const TAGS: RoomTag[] = ["PC", "LAB", "AMPHI", "TIP"];
-const SEAT_STEPS = [0, 30, 60, 100, 150] as const;
+/** The room code link: on touch a 44 × 44 box around the text (MOBILE.md M-02, #120), centred on the line with
+ * negative margins so neither the table row nor the card grows; on fine pointers the plain inline link. */
+export const ROOM_LINK_CLASS =
+  "truncate font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-(--focus) pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center";
 type Sort = "code" | "capacity" | "busy" | "free";
 
 export function RoomsView() {
@@ -49,13 +54,17 @@ export function RoomsView() {
   const tagsParam = params.get("tags") ?? "";
   const tags = useMemo(() => tagsParam.split(",").filter(Boolean) as RoomTag[], [tagsParam]);
   const minSeats = Number(params.get("seats") ?? 0) || 0;
+  const maxSeats = Number(params.get("seatsMax") ?? 0) || null;
+  const seats = { min: minSeats, max: maxSeats };
   const q = params.get("q") ?? "";
   const sort = (["code", "capacity", "busy", "free"].includes(params.get("sort") ?? "") ? params.get("sort") : "code") as Sort;
   const requestedWeek = Number(params.get("week") ?? "") || null;
 
   const rooms = useRooms();
   const buildings = useBuildings();
-  const cal = useCalendarData(Number(params.get("run") ?? "") || null);
+  // #119: the occupancy comes from the planning run; a room.view-only reader gets "—" without a 403 (no /terms, /runs)
+  const { can } = usePermissions();
+  const cal = useCalendarData(Number(params.get("run") ?? "") || null, { enabled: can("planning.view") });
   const now = useRunNow(cal.model);
   const week = defaultWeek(cal.model, now, requestedWeek);
   const weekList = cal.model?.weeks ?? [];
@@ -84,6 +93,7 @@ export function RoomsView() {
         (!building || r.building_code === building) &&
         tags.every((tg) => r.tags.includes(tg)) &&
         r.capacity >= minSeats &&
+        (maxSeats === null || r.capacity <= maxSeats) &&
         (!needle || fold(`${r.display_name} ${r.code} ${r.tags.join(" ")} ${r.capacity} ${r.notes ?? ""}`).includes(needle)),
     );
     const share = (r: Room) => {
@@ -94,7 +104,7 @@ export function RoomsView() {
     return filtered.sort((a, b) =>
       sort === "capacity" ? b.capacity - a.capacity || byCode(a, b) : sort === "busy" ? share(b) - share(a) || byCode(a, b) : sort === "free" ? share(a) - share(b) || byCode(a, b) : byCode(a, b),
     );
-  }, [rooms.data, building, tags, minSeats, q, sort, grids]);
+  }, [rooms.data, building, tags, minSeats, maxSeats, q, sort, grids]);
 
   const groups = useMemo(() => {
     if (sort !== "code") return [{ key: "all", label: null as string | null, rooms: list }];
@@ -109,8 +119,9 @@ export function RoomsView() {
     const g = grids.get(r.id);
     return g ? heldAt(g, now.day, now.period) : undefined;
   };
-  const filtersOn = !!(building || tags.length || minSeats || q);
+  const filtersOn = !!(building || tags.length || minSeats || maxSeats || q);
   const total = rooms.data?.length ?? 0;
+  const capacities = useMemo(() => (rooms.data ?? []).map((r) => r.capacity), [rooms.data]);
   const weekIdx = week !== null ? weekList.indexOf(week) : -1;
 
   const buildingCodes = [...new Set((rooms.data ?? []).map((r) => r.building_code))].sort((a, b) => a.localeCompare(b, "tr"));
@@ -128,7 +139,7 @@ export function RoomsView() {
       text: (r) => r.display_name,
       sortValue: (r) => r.display_name,
       cell: (r) => (
-        <Link href={href(r)} onClick={(e) => e.stopPropagation()} className="truncate font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-(--focus)">
+        <Link href={href(r)} onClick={(e) => e.stopPropagation()} className={ROOM_LINK_CLASS}>
           {r.display_name}
         </Link>
       ),
@@ -183,7 +194,7 @@ export function RoomsView() {
   // phones: search + one "Filtreler · n" trigger; the building, tags, seats, sort and view sit in a bottom sheet (M-04)
   const searchField = (
     <>
-    <InputGroup className="w-auto min-w-48 flex-1 basis-56">
+    <InputGroup className={cn("w-auto flex-1", phone ? "min-w-0 basis-0" : "min-w-48 basis-56 min-[1440px]:min-w-32 min-[1440px]:basis-32")}>
       <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
       <InputGroupInput value={q} onChange={(e) => set({ q: e.target.value })} placeholder={t("roomsV2.search")} aria-label={t("roomsV2.search")} data-testid="rooms-search" />
       {q ? (
@@ -200,16 +211,14 @@ export function RoomsView() {
       <option value="">{`${t("common.building")}: ${t("roomsV2.allBuildings")}`}</option>
       {buildingCodes.map((b) => <option key={b} value={b}>{t("roomsV2.building", { b })}</option>)}
     </NativeSelect>
-    <span className="flex flex-wrap items-center gap-1" role="group" aria-label={t("roomsV2.tags")}>
+    <span className="flex flex-wrap items-center gap-1 min-[1440px]:shrink-0 min-[1440px]:flex-nowrap" role="group" aria-label={t("roomsV2.tags")}>
       {TAGS.map((tg) => (
         <Chip key={tg} size="sm" selected={tags.includes(tg)} onSelectedChange={(on) => set({ tags: (on ? [...tags, tg] : tags.filter((x) => x !== tg)).join(",") || null })}>
           {tagWords({ tags: [tg] }, t)[0]}
         </Chip>
       ))}
     </span>
-    <NativeSelect size="sm" className="w-auto min-w-32" aria-label={t("roomsV2.minCapacity")} value={String(minSeats)} onChange={(e) => set({ seats: e.target.value === "0" ? null : e.target.value })} data-testid="rooms-seats">
-      {SEAT_STEPS.map((s) => <option key={s} value={s}>{s === 0 ? `${t("roomsV2.minCapacity")}: ${t("roomsV2.any")}` : `${t("roomsV2.minCapacity")} ≥ ${s}`}</option>)}
-    </NativeSelect>
+    <SeatRangeFilter capacities={capacities} value={seats} onChange={(r) => set({ seats: r.min ? String(r.min) : null, seatsMax: r.max === null ? null : String(r.max) })} inline={phone} />
     {layout === "cards" ? (
       <NativeSelect size="sm" className="w-auto min-w-36" aria-label={t("roomsV2.sort")} value={sort} onChange={(e) => set({ sort: e.target.value === "code" ? null : e.target.value })}>
         <option value="code">{t("roomsV2.sortCode")}</option>
@@ -220,6 +229,8 @@ export function RoomsView() {
     ) : null}
     </>
   );
+  // one row from 1440 px on (L293): the search gives way, and the two view names show from 1536 px
+  const viewWord = (w: string) => <span className={phone ? undefined : "min-[1440px]:max-2xl:sr-only"}>{w}</span>;
   const viewToggle = (
     <>
     <SegmentedControl
@@ -229,13 +240,13 @@ export function RoomsView() {
       value={layout}
       onValueChange={(v) => set({ layout: v === "cards" ? "cards" : null })}
       options={[
-        { value: "table", text: t("roomsV2.table"), label: <><TableProperties aria-hidden />{t("roomsV2.table")}</> },
-        { value: "cards", text: t("roomsV2.cards"), label: <><LayoutGrid aria-hidden />{t("roomsV2.cards")}</> },
+        { value: "table", text: t("roomsV2.table"), label: <><TableProperties aria-hidden />{viewWord(t("roomsV2.table"))}</> },
+        { value: "cards", text: t("roomsV2.cards"), label: <><LayoutGrid aria-hidden />{viewWord(t("roomsV2.cards"))}</> },
       ]}
     />
     </>
   );
-  const filterCount = (building ? 1 : 0) + tags.length + (minSeats ? 1 : 0);
+  const filterCount = (building ? 1 : 0) + tags.length + (minSeats || maxSeats ? 1 : 0);
   const toolbar = phone ? (
     <div role="toolbar" aria-label={t("roomsV2.title")} className="flex w-full items-center gap-2 pointer-coarse:[--control-h-sm:var(--control-h-md)]">
       {searchField}
@@ -245,7 +256,7 @@ export function RoomsView() {
       </Button>
     </div>
   ) : (
-    <div role="toolbar" aria-label={t("roomsV2.title")} className="flex w-full flex-wrap items-center gap-2 pointer-fine:[--control-h-md:var(--control-h-sm)] pointer-coarse:[--control-h-sm:var(--control-h-md)]">
+    <div role="toolbar" aria-label={t("roomsV2.title")} className="flex w-full flex-wrap items-center gap-2 min-[1440px]:flex-nowrap pointer-fine:[--control-h-md:var(--control-h-sm)] pointer-coarse:[--control-h-sm:var(--control-h-md)]">
       {searchField}
       {filterFields}
       {viewToggle}
@@ -264,7 +275,7 @@ export function RoomsView() {
         </div>
         <div className="flex items-center gap-2 border-t border-hairline px-5 pt-3 pb-4">
           {filterCount ? (
-            <Button variant="ghost" onClick={() => set({ building: null, tags: null, seats: null })} data-testid="rooms-filters-reset">
+            <Button variant="ghost" onClick={() => set({ building: null, tags: null, seats: null, seatsMax: null })} data-testid="rooms-filters-reset">
               {t("reserve.filters.reset")}
             </Button>
           ) : null}
@@ -314,7 +325,7 @@ export function RoomsView() {
           empty={
             <span className="flex flex-col items-start gap-2">
               {t("roomsV2.noMatch")}
-              {filtersOn ? <Button variant="outline" size="sm" onClick={() => set({ building: null, tags: null, seats: null, q: null })}>{t("roomsV2.clearFilters")}</Button> : null}
+              {filtersOn ? <Button variant="outline" size="sm" onClick={() => set({ building: null, tags: null, seats: null, seatsMax: null, q: null })}>{t("roomsV2.clearFilters")}</Button> : null}
             </span>
           }
         />
@@ -330,7 +341,7 @@ export function RoomsView() {
           ) : list.length === 0 ? (
             <div className="flex flex-col items-start gap-2 py-8">
               <p className="type-headline">{t("roomsV2.noMatch")}</p>
-              {filtersOn ? <Button variant="outline" size="sm" onClick={() => set({ building: null, tags: null, seats: null, q: null })}>{t("roomsV2.clearFilters")}</Button> : null}
+              {filtersOn ? <Button variant="outline" size="sm" onClick={() => set({ building: null, tags: null, seats: null, seatsMax: null, q: null })}>{t("roomsV2.clearFilters")}</Button> : null}
             </div>
           ) : (
             <div className="flex flex-col gap-6">

@@ -12,6 +12,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BusyLabel } from "@/components/ui/busy-label";
 import { Input, useShake } from "@/components/ui/input";
+import { HttpError } from "@/lib/api/client";
 import { crbs, crbsError, useCrbsMutation, useSetupRequirements, useSetupStatus } from "@/lib/api/crbs";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -135,7 +136,7 @@ export function SetupWizard() {
           </Button>
         ) : (
           <Button
-            disabled={m.isPending}
+            busy={m.isPending}
             onClick={() => {
               if (!admin.email.includes("@")) return fail(t("crbs.setup.needEmail"), "su-email");
               if (admin.password.length < 8) return fail(t("crbs.reset.tooShort"), "su-pw");
@@ -145,7 +146,7 @@ export function SetupWizard() {
                 onSuccess: () => (setDone(true), setStep(3)),
                 onError: (e) => {
                   const err = crbsError(e);
-                  const keys = err.status === 409 ? blockedKeysFromError(err.message) : [];
+                  const keys = err.status === 409 ? blockedKeysFromError(e instanceof HttpError ? e.raw : err.message) : [];
                   if (keys.length) {
                     // a requirement broke after the first check (CRBS refuses too): back to the checklist
                     setBlocked(keys);
@@ -159,7 +160,7 @@ export function SetupWizard() {
                 },
               });
             }}
-           aria-busy={m.isPending || undefined}>
+          >
             <BusyLabel busy={m.isPending} label={t("busy.working")}>
             {t("crbs.setup.finish")}</BusyLabel>
           </Button>

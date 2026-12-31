@@ -8,25 +8,22 @@
 > keep their names and are rendered the same way (`launch.sh clips`). See [§8](#8-launch-video-and-60-fps-clips-2026-10-17),
 > [docs/launch/README.md](../launch/README.md) and the research behind it, [docs/launch/RESEARCH.md](../launch/RESEARCH.md).
 > The ffmpeg-expression compositor below (§5) still works and stays the route for quick GIF takes. Current README media:
-> rendered 2026-10-18 from snapshot `a39559b` (sizes in docs/launch/README.md §1 and §5).
+> recorded 2026-12-31 from `be652c4e` (sizes in docs/launch/README.md §1 and §5).
 
 How to make the SmartSched "how to use" recordings: by hand with **Recordly** on a Mac (best
 quality), or automatically with the pipeline in `scripts/record/`, which drives the real app with
 Playwright and adds Recordly-style polish. The pipeline can also hand its result to Recordly, either
 to render on Linux or to fine-tune in the Recordly editor.
 
-> **Status (2026-10-16, snapshot `1210795`, the redesigned UI).** The README shows 7 GIF clips and 9 full takes (MP4), all
-> recorded on the real backend with the **screencast → ffmpeg** route (§2 b′; the two upload journeys use Playwright's
-> video, see Known limitations), light theme, English captions, plus Turkish takes of `reserve-panel`:
-> `reserve-slot` 8.08 MB (10.2 s, 1040 px), `reserve-drag` 1.93 MB (8.7 s), `find-room` 0.95 MB (7.8 s), `audit-undo`
-> 2.86 MB (9.9 s), `calendar-move` 8.33 MB (7.2 s), `precheck-fix` 2.46 MB (11.3 s), `onboarding` 5.97 MB (14.6 s);
-> all at 20 fps (every frame delay a multiple of 5/100 s), 1120 px unless noted. Not recorded this time: `approval-flow`
-> and `login-dashboard` (the sign-in page and the approval screens are being rebuilt), `chat-edit` (needs an AI key),
-> and `import-generate` (see Known limitations). Every take still writes a `.recordly` project for hand editing on a Mac.
+> **Status (2026-12-31, `be652c4e`, the simplified UI with the glisse surfaces).** Every journey below was recorded on the
+> real backend, light theme, English captions, plus Turkish takes of `reserve-panel` and `approval-flow`; `chat-edit`
+> is left out (it needs an AI key) and `import-generate` is not published (its warnings quote the file's instructor column). A take now keeps its still ending: the recorder writes no frame while nothing on the
+> screen changes, so clips used to stop up to 5 s early (`lib/video.mjs`, `trimAndMap`). Every take still writes a
+> `.recordly` project for hand editing on a Mac.
 >
 > **KVKK.** The real workbooks name every instructor. Before any take, `scripts/record/kvkk_mask.py` rewrites each
-> instructor's name in the throwaway recording database (never in product data or code) to title + initials
-> ("Dr. Öğr. Üyesi A. K."), derived from the real name, so nothing is invented and two instructors with the same
+> instructor's name in the throwaway recording database (never in product data or code) to initials ("A. K."; the
+> command `stack.sh plain`), derived from the real name, so nothing is invented and two instructors with the same
 > initials stay two rows. The same rule covers the imported source rows, exam requests, grid labels and run results;
 > the journeys that import during the take hold the page's answer until the database is masked. Every recording and
 > screenshot therefore shows **initials only**. The accounts the journeys use are roles, not people (the seeded
@@ -117,17 +114,17 @@ the files under the same names, then `python3 -I scripts/docs/sync_docs.py` rewr
 
 | Journey (`--journey`) | DB | What it shows | README GIF clip(s) | Full take |
 |---|---|---|---|---|
-| `reserve-panel` | seeded | A free period offers Reserve on hover; one more click books it; a drag across three periods; room details with other free rooms | `reserve-slot` (8.08 MB), `reserve-drag` (1.93 MB) | `reserve-panel.mp4`, `reserve-panel-tr.mp4` |
-| `find-room` | seeded | Head count and the computer-lab feature (adopted from the room master's PC tag); ranked results with reasons; reserve from the list | `find-room` (0.95 MB) | `find-room.mp4` |
-| `approval-flow` (not recorded on `1210795`: approval screens being rebuilt) | seeded | The academic staff account asks for a room with an approval rule (set up through the API); the request is held as pending; the administrator approves it in `/approvals`; the requester sees it confirmed | `approval-request`, `approval-approve` (8.1 / 8.7 MB on `52f96d4`) | — |
-| `audit-undo` | seeded | A booking move in the audit log with its before/after values; Undo after a confirm | `audit-undo` (2.86 MB) | `audit-undo.mp4` |
-| `calendar-move` | seeded | The inspector; Move offers only rooms that are free and fit; the server's check; confirm; undo | `calendar-move` (8.33 MB, the move) | `calendar-move.mp4` |
-| `studio-rule-fix` | seeded | A rule from a template; the pre-check against the data; one of its fixes applied | `precheck-fix` (2.46 MB) | `studio-rule-fix.mp4` |
-| `import-generate` (not published on `1210795`, see Known limitations) | fresh | `generate-report` (not published) | — |
-| `onboarding-intake` | fresh | The Final 2026 exam planning list dropped on `/onboarding` with AI off; classified; the review (instructor names held until masked); commit into 2026-FINAL | `onboarding` (5.97 MB) | `onboarding-intake.mp4` |
+| `reserve-panel` | seeded | A free period offers Reserve on hover; one more click books it; a drag across three periods; room details with other free rooms | `reserve-slot`, `reserve-drag` | `reserve-panel.mp4`, `reserve-panel-tr.mp4` |
+| `find-room` | seeded | Head count and the computer-lab feature (adopted from the room master's PC tag); ranked results with reasons; reserve from the list | `find-room` | `find-room.mp4` |
+| `approval-flow` | seeded | The academic staff account asks for a room with an approval rule (set up through the API); the request is held as pending; the administrator approves it in `/approvals`; the requester sees it confirmed | `approval-request`, `approval-approve` | `approval-flow.mp4`, `approval-flow-tr.mp4` |
+| `audit-undo` | seeded | A booking move in the audit log with its before/after values; Undo after a confirm | `audit-undo` | `audit-undo.mp4` |
+| `calendar-move` | seeded | The inspector; Move offers only rooms that are free and fit; the server's check; confirm; undo | `calendar-move` | `calendar-move.mp4` |
+| `studio-rule-fix` | seeded | A rule from a template; the pre-check against the data; one of its fixes applied | `precheck-fix` | `studio-rule-fix.mp4` |
+| `import-generate` | fresh | The weekly room grid imported (nothing is saved before Apply), the Studio plans week 3, the pre-check, the run report | — | not published: the import report quotes the file's instructor column, which can hold a person's name |
+| `onboarding-intake` | fresh | The Final 2026 exam planning list dropped on `/onboarding` with AI off; classified; the review (instructor names held until masked); commit into 2026-FINAL | `onboarding` | `onboarding-intake.mp4` |
 | `room-booking` | seeded | A free period booked with a note; My bookings | — | `room-booking.mp4` |
 | `admin-user` | seeded | Setup → Users: an account for the planning office ("Planlama Ofisi") with the Planner role | — | `admin-user.mp4` |
-| `login-dashboard` (not recorded on `1210795`: sign-in page being rebuilt) | seeded | Sign in; the dashboard | — | — |
+| `login-dashboard` | seeded | Sign in; the dashboard | — | `login-dashboard.mp4` |
 | `run-report-fix` | seeded | The run report of Güz week 3 and one suggested fix applied | — | `run-report-fix.mp4` |
 
 `chat-edit` (edit the timetable by chat) is not recorded: it needs an Anthropic key in the backend, and the recording
@@ -240,7 +237,7 @@ connection. `scripts/record/check_readme.py` checks that every referenced file e
 
 ## 7. Known limitations
 
-- The journeys run on the UI of `52f96d4` (2026-10-15); a UI redesign needs `refresh.sh` again. A failing step writes `*.failure.png` and keeps
+- The journeys run on the UI of `be652c4e` (2026-12-31); a UI redesign needs `refresh.sh` again. A failing step writes `*.failure.png` and keeps
   the raw take; re-check the selectors after a UI change (they use `data-testid`s with role/label fallbacks).
 - `chat-edit` needs an Anthropic key in the backend, and the model's answer varies between takes. Record it
   more than once and keep the best take.
@@ -249,10 +246,8 @@ connection. `scripts/record/check_readme.py` checks that every referenced file e
   the rest.
 - `import-generate` and `onboarding-intake` upload workbooks during the take. Chrome's screencast stalls while a large
   file is uploaded and imported (no frames for half a minute, then a burst), so these two use Playwright's video
-  (`capture: "video"` in the journey). Under the load of this container (load average 15-30 on 4 cores) the video of
-  `import-generate` still drifts by up to 8 s against the recorder clock during its three long waits, so its captions
-  land on the wrong screens; it was recorded but not published on `1210795`. A take on a quieter machine, or a cut
-  mapping anchored on frame timestamps instead of marker flashes, should fix it.
+  (`capture: "video"` in the journey). The captions of `import-generate` drifted
+  by up to 8 s under a load average of 15-30; on a quiet machine they land on their screens.
 - `onboarding-intake` drops the Final 2026 exam planning list: on this build onboarding refuses the Bahar and Güz
   planning lists ("16376 columns, limit 1024", their sheets declare a full-width range).
 - With `stack.sh`, the backend schema comes from `create_all` (the CLI), not from Alembic, so a

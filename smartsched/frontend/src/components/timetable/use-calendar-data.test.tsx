@@ -56,3 +56,10 @@ describe("pickRun (UX fix: remember term, run and week per user)", () => {
     expect(pickRun({ requested: null, remembered: undefined, runs: [], term: undefined })).toBeNull();
   });
 });
+
+describe("calendarFlags with the planning gate off (#119)", () => {
+  it("enabled: false is the 'no access' state without a request: forbidden, not loading, not 'no timetable'", () => {
+    expect(calendarFlags({ ...base, enabled: false, runsPending: true })).toEqual({ forbidden: true, loading: false, error: false, noRun: false });
+    expect(calendarFlags({ ...base, enabled: true })).toMatchObject({ noRun: true, forbidden: false });
+  });
+});

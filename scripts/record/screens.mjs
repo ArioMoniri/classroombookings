@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { FIXTURES, api, dayGrid, profileLanguage, freeRun, maskBeforeShowing, nextTeachingDay, slotKey } from "./journeys/_shared.mjs";
+import { FIXTURES, api, dayGrid, profileLanguage, freeRun, maskBeforeShowing, nextTeachingDay, roomsToShow, slotKey } from "./journeys/_shared.mjs";
 import { STAFF } from "./journeys/approval-flow.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -66,9 +66,7 @@ async function context(page) {
   const termRun = runs.find((r) => r.is_active && r.kind === "COURSE") ?? runs.find((r) => r.horizon === "TERM" && r.kind === "COURSE");
   const weekRun = runs.find((r) => r.horizon === "WEEK" && r.kind === "COURSE" && (r.diagnosis ?? []).length) ?? runs.find((r) => r.horizon === "WEEK");
   const idx = (await api(page, `/runs/${termRun.id}/calendar-index`)).data;
-  const count = new Map();
-  for (const a of idx.assignments) for (const r of a.rooms ?? []) count.set(r, (count.get(r) ?? 0) + 1);
-  const busiest = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const busiest = roomsToShow(idx.assignments)[0];
   const rooms = (await api(page, "/room-admin/rooms")).data ?? [];
   const a101 = rooms.find((r) => r.code === "A101");
   const groupA = a101?.room_group_id ?? rooms.find((r) => r.room_group_id)?.room_group_id;
@@ -77,12 +75,23 @@ async function context(page) {
   const free = freeRun(grid, 1, { maxPeriod: 5 })[0];
   const features = (await api(page, "/room-admin/features")).data ?? [];
   const pc = features.find((f) => f.solver_tag === "PC");
+  // the first hours of that day with a free computer lab, and the largest group it takes: the picture shows an answer
+  const lab = { start: "10:10", end: "12:30", size: 20 };
+  const hours = [["15:10", "17:30"], ["10:10", "12:30"], ["13:30", "15:50"], ["08:30", "10:00"], ["18:00", "19:30"]];
+  search: for (const [start, end] of pc ? hours : [])
+    for (const headcount of [40, 30, 20]) {
+      const body = { term_id: term.id, date: nextDay, start, end, headcount, features: [{ field: pc.id, op: "eq", value: true }] };
+      const out = (await api(page, "/rooms/find", { method: "POST", body })).data;
+      if (!(out?.results ?? []).some((x) => x.status === "free")) continue;
+      Object.assign(lab, { start, end, size: headcount });
+      break search;
+    }
   // the Term lens needs a term with all its calendar weeks: the Güz grid workbook holds two weeks only,
   // so that shot uses the planner's imported Bahar 2026 board (15 weeks)
   const bahar = terms.find((t) => t.code === "2026-BAHAR");
   const baharRuns = bahar ? (await api(page, `/runs?term_id=${bahar.id}`)).data : [];
   const baharBoard = baharRuns.find((r) => r.kind === "COURSE" && r.params?.source === "GRID_IMPORT")?.id ?? termRun.id;
-  return { termRun: termRun.id, weekRun: weekRun.id, busiest, groupA, a101: a101?.id, nextDay, free, pc, baharBoard };
+  return { termRun: termRun.id, weekRun: weekRun.id, busiest, groupA, a101: a101?.id, nextDay, free, pc, lab, baharBoard };
 }
 
 /** The approvals inbox needs an open request: the academic staff account asks for the approval room (no note). */
@@ -137,26 +146,43 @@ const SHOTS = {
     go: async (page, c) => {
       await page.goto(`/bookings?date=${c.nextDay}&group=${c.groupA}&lens=grid`);
       await visible(page, "booking-grid");
+      await page.getByTestId("toolbar-more").click();
       await page.getByTestId("sync-open").click();
       await visible(page, "sync-sheet");
       const create = page.getByTestId("sync-create");
-      if (await create.isVisible().catch(() => false)) await create.click();
-      await page.getByTestId("sync-url-mine").waitFor({ timeout: 20_000 }).catch(() => undefined);
+      const advanced = page.getByTestId("sync-advanced");
+      await create.or(advanced).or(page.getByTestId("sync-url-mine")).first().waitFor({ timeout: 20_000 });
+      if (await advanced.isVisible()) {
+        // a link of an earlier theme: it is shown only on the device that made it, so this one is a reset
+        await advanced.locator("summary").click();
+        await advanced.getByTestId("sync-reset").click();
+        await page.getByRole("alertdialog").or(page.getByRole("dialog", { name: /reset/i })).getByRole("button", { name: /reset/i }).click();
+      } else if (await create.isVisible()) {
+        await create.click();
+        // the first link asks for the person's own consent (KVKK)
+        const grant = page.getByTestId("calendar-consent-grant");
+        await grant.or(page.getByTestId("sync-url-mine")).first().waitFor({ timeout: 20_000 });
+        if (await grant.isVisible()) await grant.click();
+      }
+      await page.getByTestId("sync-url-mine").waitFor({ timeout: 20_000 });
       await blurFeeds(page);
-      await settle(page, 1200);
+      await settle(page, 6000);
     },
   },
-  "my-bookings": { go: async (page) => { await page.goto("/my-bookings"); await visible(page, "mine-totals"); await blurFeeds(page); await settle(page, 2000); } },
+  "my-bookings": { go: async (page) => { await page.goto("/my-bookings"); await visible(page, "booking-list"); await blurFeeds(page); await settle(page, 2000); } },
   "find-room": {
     go: async (page, c) => {
       await page.goto("/find-room");
       const view = page.getByTestId("find-room");
       await view.waitFor({ timeout: 30_000 });
       await view.getByTestId("fr-date").fill(c.nextDay);
-      await view.getByTestId("fr-start").fill("10:10");
-      await view.getByTestId("fr-end").fill("12:30");
-      await view.getByTestId("fr-headcount").fill("40");
-      if (c.pc) await view.getByTestId(`fr-feature-${c.pc.id}`).click();
+      await view.getByTestId("fr-start").fill(c.lab.start);
+      await view.getByTestId("fr-end").fill(c.lab.end);
+      await view.getByTestId("fr-headcount").fill(String(c.lab.size));
+      // the room features are among the folded "more filters"
+      const chip = c.pc ? view.getByTestId(`fr-feature-${c.pc.id}`) : null;
+      if (chip && !(await chip.isVisible())) await view.getByTestId("fr-advanced").locator("summary").first().click();
+      if (chip) await chip.click();
       await view.getByTestId("fr-search").click();
       await view.getByTestId("fr-summary").waitFor({ timeout: 30_000 });
       await settle(page, 1500);
@@ -165,14 +191,14 @@ const SHOTS = {
   notifications: {
     as: "staff",
     go: async (page) => {
-      await page.goto("/my-bookings");
-      await visible(page, "mine-totals");
+      await page.goto("/bookings");
+      await visible(page, "booking-grid");
       await page.locator('[data-testid="notification-bell"]:visible').click();
       await visible(page, "notification-panel");
       await settle(page, 1200);
     },
   },
-  "my-requests": { as: "staff", go: async (page) => { await page.goto("/my-bookings"); await visible(page, "my-requests"); await scrollTo(page, page.getByTestId("my-requests"), 120); await blurFeeds(page); await settle(page, 1500); } },
+  "my-requests": { as: "staff", go: async (page) => { await page.goto("/moderation/me"); await visible(page, "my-requests"); await scrollTo(page, page.getByTestId("my-requests"), 120); await blurFeeds(page); await settle(page, 1500); } },
   // approvals and administration
   approvals: {
     go: async (page) => {
@@ -201,13 +227,13 @@ const SHOTS = {
   "room-features": { go: async (page) => { await page.goto("/admin/rooms?tab=features"); await visible(page, "features-tab"); await settle(page, 1800); } },
   "admin-users": { go: async (page) => { await page.goto("/admin/users"); await visible(page, "users-table"); await settle(page, 1500); } },
   "admin-roles": { go: async (page) => { await page.goto("/admin/roles"); await visible(page, "role-editor"); await settle(page, 1500); } },
-  "settings-ai": { go: async (page) => { await page.goto("/settings"); await page.getByTestId("tab-ai").click(); await visible(page, "ai-policy"); await settle(page, 1500); } },
+  "settings-ai": { go: async (page) => { await page.goto("/admin/ai"); await visible(page, "ai-overview"); await settle(page, 1500); } },
   // planning (coordinator)
   "studio-scope": { go: async (page) => studio(page, "scope") },
   "studio-rules": {
     go: async (page) => {
       await studio(page, "rules");
-      await scrollTo(page, page.getByTestId("rule-group-must").or(page.getByTestId("rule-group-try")), 220);
+      await scrollTo(page, page.getByTestId("rule-group-must").or(page.getByTestId("rule-group-try")), 132);
     },
   },
   "studio-precheck": {
@@ -225,7 +251,7 @@ const SHOTS = {
   "run-diagnoses": {
     go: async (page, c) => {
       await page.goto(`/runs/${c.weekRun}`);
-      await visible(page, "diagnosis-card");
+      await visible(page, "unplaced-section");
       await scrollTo(page, page.getByTestId("unplaced-section"), 24);
       await settle(page, 800);
     },
@@ -249,7 +275,7 @@ const SHOTS = {
       await page.getByTestId("onboarding-input").setInputFiles(`${FIXTURES}/final_planlama_listesi_2026_v2.xlsx`);
       const ai = page.getByTestId("onboarding-drop").locator('input[type="checkbox"]').first();
       // a styled checkbox: the label takes the click
-      if (await ai.isChecked()) await page.getByTestId("onboarding-drop").getByText(/Use the AI model|yapay zek/i).first().click();
+      if ((await ai.count()) && (await ai.isEnabled()) && (await ai.isChecked())) await page.getByTestId("onboarding-drop").getByText(/Use the AI model|yapay zek/i).first().click();
       await page.getByTestId("onboarding-start").click();
       await visible(page, "onboarding-review", 300_000);
       await scrollTo(page, page.getByTestId("onboarding-review"), 120);

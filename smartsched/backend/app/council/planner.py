@@ -154,6 +154,17 @@ def period_grid(axis_slots: list[list[list[str]]], meetings: list[Record]) -> di
     return {"source": source, "periods": periods, "coverage": coverage}
 
 
+#: routes of a file nobody read: the format is unknown or broken, a scan or free text needs the AI model
+UNREAD_ROUTES = frozenset({"error", "vision", "ai-off"})
+
+
+def unread(f: dict[str, Any], recs: list[Record]) -> bool:
+    """FL-R19-ADM-004: a file that was not read and has no record; its row says why, no term is proposed from it. The
+    same for a file that was read and holds nothing to write (#440): a term "TERM" was offered for it."""
+    nothing = f.get("status") == "DONE" and not f.get("rule_texts")
+    return not recs and (nothing or f.get("status") == "FAILED" or f.get("route") in UNREAD_ROUTES)
+
+
 def plan(
     files: list[dict[str, Any]],
     records: dict[int, list[Record]],
@@ -171,8 +182,12 @@ def plan(
     for f in files:
         idx = f["index"]
         recs = records.get(idx, [])
-        if recs and all(r["type"] in ("room", "staff") for r in recs):
-            global_files.append(idx)  # rooms and staff are not term-scoped: committed with every group
+        if f.get("unread"):
+            continue
+        if recs and all(r["type"] in ("room", "staff", "calendar") for r in recs):
+            # rooms and staff are not term-scoped, an academic calendar covers every term of its year: no term of its
+            # own, committed with every group
+            global_files.append(idx)
             continue
         names = [f["filename"], *f.get("sheets", [])]
         # the file name says what the file is; sheet names only help when it is silent

@@ -23,6 +23,7 @@ import re
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from dataclasses import replace
 from typing import Any
 
 from ortools.sat.python import cp_model  # type: ignore[import-untyped]
@@ -35,6 +36,7 @@ from app.solver.build import (
     hint_assignments,
     make_solver,
     stable_rank,
+    status_name,
 )
 from app.solver.constraints import HANDLERS
 from app.solver.context import ModelContext
@@ -43,6 +45,7 @@ from app.solver.domains import (
     EventDomain,
     TimeOption,
     effective_capacity,
+    near_domains,
     room_fits_alone,
     shares_room,
     sharing_capacity,
@@ -50,7 +53,7 @@ from app.solver.domains import (
     weeks_intersect,
 )
 from app.solver.model import Assignment, Diagnosis, Event, Room
-from app.solver.policy import clamp_priority, loss_reason, policy_name
+from app.solver.policy import better, clamp_priority, loss_reason, policy_name
 from app.solver.seats import seat_conflicts
 
 # --------------------------------------------------------------------------- helpers
@@ -70,7 +73,7 @@ def _top(counter: Counter[str], n: int = 3) -> str:
 
 def reason_category(reason: str) -> str:
     """Planner-level category of a pruning reason string (so "not in the pinned room set (room_pin #6)"
-    ×9 collapses into one ``pin`` line): ``locked``, ``pin``, ``forbid``, ``tags``, ``capacity``,
+    ×9 collapses into one ``pin`` line): ``locked``, ``pin``, ``forbid``, ``reserved``, ``tags``, ``capacity``,
     ``blocked``, ``cohort``, ``instructor`` or the constraint kind named in the reason."""
     r = reason.casefold()
     if r.startswith("locked to another room"):
@@ -79,6 +82,8 @@ def reason_category(reason: str) -> str:
         return "pin"
     if "room_forbid" in r:
         return "forbid"
+    if "room_reserved_for" in r:
+        return "reserved"
     if "tag" in r:
         return "tags"
     if "capacity" in r:
@@ -470,8 +475,29 @@ def _no_room_diagnosis(
         combos = sorted(eligible, key=lambda r: -effective_capacity(r, e))[:3]
         if sum(effective_capacity(r, e) for r in combos) >= e.size:
             sugg.append("split across " + " + ".join(f"{r.code}({effective_capacity(r, e)})" for r in combos))
+    # a split class: the most seats ``max_rooms`` of its rooms give together, and how many rooms would do
+    together = sorted((r for r in rooms if r.id in set(dom.rooms)), key=lambda r: -effective_capacity(r, e))
+    split_seats = sum(effective_capacity(r, e) for r in together[: e.max_rooms])
+    too_large = not kinds and e.max_rooms > 1 and bool(together) and not pin_set and split_seats < e.size
+    needed = next(
+        (n for n in range(1, len(together) + 1) if sum(effective_capacity(r, e) for r in together[:n]) >= e.size), None
+    )
+    if too_large:
+        kinds.append("capacity")
+        names = " + ".join(f"{r.code} ({effective_capacity(r, e)})" for r in together[: e.max_rooms])
+        sugg.append(
+            f"it may use {e.max_rooms} rooms, and the largest it may use seat {split_seats} together ({names}) < "
+            f"{e.size}; " + (f"allow {needed} rooms or split the group" if needed else "split the group")
+        )
     params: dict[str, Any] = {"size": e.size, "missing_pins": missing_pins, "missing_tags": missing_tags}
-    if "capacity" in kinds:
+    if too_large:
+        params.update(
+            split_seats=split_seats,
+            max_rooms=e.max_rooms,
+            rooms_needed=needed,
+            split_rooms=[{"room": r.code, "capacity": effective_capacity(r, e)} for r in together[: e.max_rooms]],
+        )
+    if "capacity" in kinds and not too_large:
         params.update(largest_room=best.code, largest_capacity=effective_capacity(best, e))
     by_id = {r.id: r for r in rooms}
     pinned = [by_id[r] for r in sorted(pin_set) if r in by_id]
@@ -522,6 +548,12 @@ def _no_room_diagnosis(
     )
     params["fitting_rooms"] = [{"room": r.code, "capacity": effective_capacity(r, e)} for r in fitting[:6]]
     params["excluded"] = reason_categories(dom.room_reasons.values())
+    shut = sorted(r for r in (e.locked.room_ids if e.locked is not None else ()) if r in by_id and r not in dom.rooms)
+    if not kinds and shut and all("block" in dom.room_reasons.get(r, "") for r in shut):
+        kinds.append("no_room_overlap")
+        names = ", ".join(by_id[r].code for r in shut)
+        params["locked_blocked"] = [by_id[r].code for r in shut]
+        sugg.append(f"its locked room {names} is blocked at its time; release the block or unlock the event")
     if not kinds:
         reasons = Counter(dom.room_reasons.values())
         kinds.extend(kinds_in_reasons(reasons))
@@ -536,13 +568,15 @@ def _no_room_diagnosis(
         if "capacity" in kinds
         else "pin_vs_lock"
         if params.get("pin_vs_lock")
+        else "locked_blocked"
+        if params.get("locked_blocked")
         else "rules"
     )
     return Diagnosis(
         [e.id],
         kinds or ["capacity"],
         f"{_label(e)} (size {e.size}) has no eligible room"
-        + (f": {sugg[0]}" if params["reason"] in ("capacity", "pin_vs_lock") and sugg else ""),
+        + (f": {sugg[0]}" if params["reason"] in ("capacity", "pin_vs_lock", "locked_blocked") and sugg else ""),
         sugg,
         "error",
         "no_room",
@@ -1001,6 +1035,8 @@ def _suggest_from_reasons(prep: Prepared, e: Event, dom: EventDomain) -> list[st
         out.append("widen or remove the room pin")
     if "room_forbid" in kinds:
         out.append("remove the room ban for this event")
+    if "room_reserved_for" in kinds:
+        out.append("add this class to the reserved rooms' rule or make the rule soft")
     for k in ("building_preference", "evening_programs_in_buildings", "room_preference", "day_window", "room_closed"):
         if k in kinds:
             out.append(f"make the {k} rule soft or exempt this event")
@@ -1038,65 +1074,137 @@ def _assumption_names(ctx: Any) -> dict[int, str]:
     return names
 
 
+#: conflict sets shown to the planner at most: the first one and up to two different ones
+MAX_CONFLICT_SETS = 3
+
+
+class _Cores:
+    """Infeasible subsets of the assumption literals of one "assume" model (events placed + constraint groups)."""
+
+    def __init__(self, prep: Prepared, budget_s: float, clock: Clock) -> None:
+        self.prep, self.budget_s, self.clock = prep, budget_s, clock
+        self.c0 = clock.elapsed()
+        self.probes = 0
+        ctx = build_model(prep, "assume")
+        self.model = ctx.model
+        self.names = _assumption_names(ctx)
+        self.lits: dict[str, Any] = {f"event:{eid}": lit for eid, lit in ctx.placed.items()}
+        self.lits.update(ctx.guards)
+        self.every = [f"event:{e.id}" for e in prep.inp.events] + list(ctx.guard_order)
+
+    def left(self) -> float:
+        return self.budget_s - (self.clock.elapsed() - self.c0)
+
+    def solve(self, assume: Iterable[str], limit_s: float) -> tuple[int, list[str]]:
+        """(status, core): the core names a subset of ``assume`` that is infeasible on its own."""
+        self.model.ClearAssumptions()
+        self.model.AddAssumptions([self.lits[n] for n in assume])
+        solver = make_solver(self.prep.inp, limit_s, workers=1)
+        status = solver.Solve(self.model)
+        self.clock.charge(solver)
+        self.probes += 1
+        if status != cp_model.INFEASIBLE:
+            return status, []
+        return status, [self.names[i] for i in solver.SufficientAssumptionsForInfeasibility() if i in self.names]
+
+    def shrink(self, core: list[str]) -> tuple[list[str], bool]:
+        """Deletion-based: drop an element; still infeasible -> it was not needed.  Minimal only if every element
+        was probed and every probe was decided; a probe stopped by its time limit or the budget leaves the set
+        unproven."""
+        per_probe = max(0.3, min(3.0, self.left() / max(1, len(core))))
+        minimal = True
+        for name in sorted(core, key=lambda n: (0 if n.startswith("event:") else 1, n)):
+            if len(core) <= 1:
+                break
+            if per_probe > self.left():
+                return core, False
+            trial = [n for n in core if n != name]
+            st, _sub = self.solve(trial, per_probe)
+            if st == cp_model.INFEASIBLE:
+                core = trial
+            elif st not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
+                minimal = False
+        return core, minimal
+
+
+def _core_order(name: str) -> tuple[int, str]:
+    """Rules before events: leaving a rule out shows a conflict that rests on other rules."""
+    return (1 if name.startswith("event:") else 0, name)
+
+
+def _other_cores(cores: _Cores, first: list[str], limit_s: float) -> tuple[list[list[str]], list[str]]:
+    """Up to ``MAX_CONFLICT_SETS - 1`` further minimal conflict sets, and the elements that alone resolve everything.
+
+    Without one element of every set found so far the rest is solved again: still infeasible -> its core cannot
+    contain those elements, so it is a new conflict set; feasible and a single element was left out -> changing that
+    element is enough.  Breadth first over the elements to leave out (Reiter's hitting-set tree), in a fixed order."""
+    stop = max(0.0, cores.left() - limit_s)
+    found: list[list[str]] = [first]
+    alone: list[str] = []
+    seen: set[frozenset[str]] = set()
+    queue: list[frozenset[str]] = [frozenset([n]) for n in sorted(first, key=_core_order)]
+    while queue and len(found) < MAX_CONFLICT_SETS:
+        out = queue.pop(0)
+        if out in seen:
+            continue
+        seen.add(out)
+        known = next((c for c in found if not out & set(c)), None)
+        if known is None:
+            room = cores.left() - stop
+            if room < 0.3:
+                break
+            status, core = cores.solve([n for n in cores.every if n not in out], min(3.0, room))
+            if status in (cp_model.FEASIBLE, cp_model.OPTIMAL):
+                if len(out) == 1:
+                    alone.extend(out)
+                continue
+            if status != cp_model.INFEASIBLE or not core or cores.left() - stop < 0.3:
+                continue
+            known, minimal = cores.shrink(core)
+            if not minimal:
+                break
+            found.append(known)
+        queue.extend(out | {n} for n in sorted(known, key=_core_order))
+    return found[1:], alone
+
+
 def core_diagnosis(
     prep: Prepared, budget_s: float, clock: Clock | None = None
 ) -> tuple[list[Diagnosis], dict[str, Any]]:
-    """Assumption core + deletion-based shrinking (single worker, satisfaction only)."""
+    """Assumption core + deletion-based shrinking (single worker, satisfaction only), then up to two different
+    minimal conflict sets in at most half of the budget: one diagnosis per set, the smallest first."""
     t0 = time.perf_counter()
     clock = clock or Clock(prep.inp)
-    c0 = clock.elapsed()
-    stats: dict[str, Any] = {"core_probes": 0}
-    ctx = build_model(prep, "assume")
-    names = _assumption_names(ctx)
-    lit_by_name: dict[str, Any] = {f"event:{eid}": lit for eid, lit in ctx.placed.items()}
-    lit_by_name.update(ctx.guards)
-    all_lits = [ctx.placed[e.id] for e in prep.inp.events] + [ctx.guards[n] for n in ctx.guard_order]
-    model = ctx.model
-    model.AddAssumptions(all_lits)
-    solver = make_solver(prep.inp, max(0.5, budget_s * 0.4), workers=1)
-    status = solver.Solve(model)
-    clock.charge(solver)
-    stats["core_probes"] += 1
-    stats["core_first_status"] = solver.StatusName(status)
+    cores = _Cores(prep, budget_s, clock)
+    status, core = cores.solve(cores.every, max(0.5, budget_s * 0.4))
+    stats: dict[str, Any] = {"core_probes": 1, "core_first_status": status_name(cp_model.CpSolver(), status)}
     if status != cp_model.INFEASIBLE:
         stats["core_s"] = round(time.perf_counter() - t0, 3)
         return [], stats
-    core = [names[i] for i in solver.SufficientAssumptionsForInfeasibility() if i in names]
     stats["core_initial"] = len(core)
-    # deletion-based shrinking: drop an assumption; still infeasible -> it was not needed
-    remaining = budget_s - (clock.elapsed() - c0)
-    per_probe = max(0.3, min(3.0, remaining / max(1, len(core))))
-    ordered = sorted(core, key=lambda n: (0 if n.startswith("event:") else 1, n))
-    # deletion-minimal only if every element was probed and every probe was decided (INFEASIBLE: dropped,
-    # FEASIBLE: needed); a probe stopped by its time limit or the overall budget leaves the set unproven
-    minimal = True
-    for name in ordered:
-        if len(core) <= 1:
-            break
-        if clock.elapsed() - c0 + per_probe > budget_s:
-            minimal = False
-            break
-        trial = [n for n in core if n != name]
-        model.ClearAssumptions()
-        model.AddAssumptions([lit_by_name[n] for n in trial])
-        probe = make_solver(prep.inp, per_probe, workers=1)
-        st = probe.Solve(model)
-        clock.charge(probe)
-        stats["core_probes"] += 1
-        if st == cp_model.INFEASIBLE:
-            core = trial
-        elif st not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
-            minimal = False
-    stats["core_final"] = len(core)
+    core, minimal = cores.shrink(core)
+    others: list[list[str]] = []
+    alone: list[str] = []
+    if minimal and core:
+        others, alone = _other_cores(cores, core, budget_s * 0.5)
+    sets = sorted([core, *others], key=len)  # stable: the first one found wins a tie
+    stats["core_probes"] = cores.probes
+    stats["core_final"] = len(sets[0])
     stats["core_minimal"] = minimal
+    stats["core_sets"] = len(sets)
     stats["core_s"] = round(time.perf_counter() - t0, 3)
+    if not core:
+        return [], stats
+    return [_core_diag(prep, c, minimal, k, len(sets), alone) for k, c in enumerate(sets, start=1)], stats
+
+
+def _core_diag(prep: Prepared, core: list[str], minimal: bool, k: int, sets: int, alone: list[str]) -> Diagnosis:
     event_ids = sorted(int(n.split(":", 1)[1]) for n in core if n.startswith("event:"))
     groups = [n for n in core if not n.startswith("event:")]
     kinds = sorted({_kind_of(n) for n in groups} | {"fixed_time" for n in groups if n.startswith("locked:")})
-    if not event_ids and not groups:
-        return [], stats
     labels = ", ".join(_label(prep.doms.events_by_id[i]) for i in event_ids[:8])
     group_txt = ", ".join(groups[:8])
+    enough = sorted(int(n.split(":", 1)[1]) for n in alone if n in core and n.startswith("event:"))
     msg = (
         ("minimal conflict set" if minimal else "conflict set (not proven minimal: shrinking stopped on its budget)")
         + f": events [{labels}]"
@@ -1104,7 +1212,11 @@ def core_diagnosis(
         + " cannot all be satisfied together"
     )
     sugg = ["relax or remove one element of the conflict set", *[_core_group_suggestion(g) for g in groups[:3]]]
-    return [Diagnosis(event_ids, kinds, msg, sugg, "error", "core", {"minimal": minimal})], stats
+    if enough:
+        names = ", ".join(_label(prep.doms.events_by_id[i]) for i in enough[:5])
+        sugg.insert(0, f"changing one of these alone is enough: {names}")
+    params = {"minimal": minimal, "set": k, "sets": sets, "groups": groups[:20], "enough_event_ids": enough}
+    return Diagnosis(event_ids, kinds, msg, sugg, "error", "core", params)
 
 
 def _core_group_suggestion(guard_name: str) -> str:
@@ -1135,30 +1247,24 @@ def _kind_of(guard_name: str) -> str:
 # --------------------------------------------------------------------------- slack relaxation
 
 
-def relaxation_diagnosis(
+def _place_most(
     prep: Prepared,
+    ctx: ModelContext,
+    wanted: dict[int, Assignment],
+    start: list[Assignment],
     budget_s: float,
-    *,
-    hints: list[Assignment] | None = None,
-    explained: set[int] | frozenset[int] = frozenset(),
-    clock: Clock | None = None,
-) -> tuple[list[Diagnosis], dict[str, Any], dict[int, Assignment]]:
-    """Slack relaxation: maximise the number of placed events (hard rules intact).  ``hints`` (e.g.
-    the greedy placement) warm-start the model; unplaced events whose id is in ``explained`` (already
-    named by a static single-event error) are not explained twice."""
-    t0 = time.perf_counter()
-    clock = clock or Clock(prep.inp)
+    clock: Clock,
+    stats: dict[str, Any],
+) -> tuple[list[Assignment], list[tuple[Any, int]], Any, bool]:
+    """Solve the placement tiers of a relaxation model one after the other from the warm start ``start``.  Lowest tier:
+    stay in the rooms of ``wanted`` (the greedy hint follows the soft preferences, the relaxation itself has none), so
+    maximising the placement does not scatter the planner's rooms.  Returns the assignments, ``(expression, value)`` of
+    every finished stage (the bounds the canonical stage keeps), the last status and whether every stage is proven."""
     c0 = clock.elapsed()
-    stats: dict[str, Any] = {}
-    ctx = build_model(prep, "relax")
-    by_id = {a.event_id: a for a in (hints or [])}
-    by_id.update({a.event_id: a for a in hint_assignments(prep.inp)})
-    # lowest tier: stay in the warm start's rooms (the greedy hint follows the soft preferences, the
-    # relaxation itself has none), so maximising the placement does not scatter the planner's rooms
     stages = list(ctx.relax_stages) or [ctx.relax_objective]  # the policy's placement tiers (app/solver/policy.py)
     devs = []
     for e in prep.inp.events:
-        h = by_id.get(e.id)
+        h = wanted.get(e.id)
         if h is None or e.locked is not None or not e.needs_room:
             continue
         for r in h.room_ids:
@@ -1169,10 +1275,9 @@ def relaxation_diagnosis(
         stats["relax_hint_terms"] = len(devs)
     if len(stages) > 1:
         stats["relax_stages"] = len(stages)
-    ctx.add_hints([by_id[e.id] for e in prep.inp.events if e.id in by_id], unplaced_rest=True)
+    ctx.add_hints(start, unplaced_rest=True)
     if ctx.seats:  # split shared exams: a proportional seat hint may be inconsistent (roadmap Phase 9, L160)
         stats["relax_hint_repaired"] = ctx.repair_derived_hints(min(10.0, max(1.0, budget_s * 0.05)), clock)
-    #: (expression, value) of every finished stage: the bounds the canonical stage keeps
     tiers: list[tuple[Any, int]] = []
     assignments: list[Assignment] = []
     all_optimal = True
@@ -1206,7 +1311,47 @@ def relaxation_diagnosis(
             tiers.append((stage, value))
             ctx.model.ClearHints()
             ctx.add_hints(assignments, unplaced_rest=True)
-    stats["relax_status"] = solver.StatusName(status) if assignments or status != cp_model.UNKNOWN else "UNKNOWN"
+    return assignments, tiers, status, all_optimal
+
+
+#: share of the relaxation's budget for its first stage, which offers every class only the rooms near its size
+NEAR_SHARE = 0.4
+
+
+def relaxation_diagnosis(
+    prep: Prepared,
+    budget_s: float,
+    *,
+    hints: list[Assignment] | None = None,
+    explained: set[int] | frozenset[int] = frozenset(),
+    clock: Clock | None = None,
+) -> tuple[list[Diagnosis], dict[str, Any], dict[int, Assignment]]:
+    """Slack relaxation: maximise the number of placed events (hard rules intact).  ``hints`` (e.g.
+    the greedy placement) warm-start the model; unplaced events whose id is in ``explained`` (already
+    named by a static single-event error) are not explained twice."""
+    t0 = time.perf_counter()
+    clock = clock or Clock(prep.inp)
+    c0 = clock.elapsed()
+    stats: dict[str, Any] = {}
+    by_id = {a.event_id: a for a in (hints or [])}
+    by_id.update({a.event_id: a for a in hint_assignments(prep.inp)})
+    start = [by_id[e.id] for e in prep.inp.events if e.id in by_id]
+    near = near_domains(prep.doms, {i: a.room_ids for i, a in by_id.items()})
+    if near is not None:
+        # first stage (roadmap Phase 1): a model with a fraction of the room options finds a fuller timetable sooner;
+        # it proves nothing, the full model below starts from it
+        small = replace(prep, doms=near)
+        found, *_ = _place_most(small, build_model(small, "relax"), by_id, start, budget_s * NEAR_SHARE, clock, {})
+        stats["relax_near_placed"] = len(found)
+        if better(prep.inp, (a.event_id for a in found), (a.event_id for a in start)):
+            start = found
+    ctx = build_model(prep, "relax")
+    assignments, tiers, status, all_optimal = _place_most(
+        prep, ctx, by_id, start, budget_s - (clock.elapsed() - c0), clock, stats
+    )
+    if not assignments and near is not None:
+        assignments = found  # keeps every hard rule too: only the choice of rooms was smaller
+    stats["relax_status"] = status_name(cp_model.CpSolver(), status)
     stats["relax_s"] = round(time.perf_counter() - t0, 3)
     if not assignments and status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return (
@@ -1238,7 +1383,7 @@ def relaxation_diagnosis(
         if swaps:
             stats["relax_exchanges"] = swaps
     stats["unplaced"] = len(prep.inp.events) - len(placed)
-    return explain_unplaced(prep, placed, explained), stats, placed
+    return explain_unplaced(prep, placed, explained, proven=all_optimal), stats, placed
 
 
 def _interchangeable(u: Event, p: Event, prep: Prepared, a: Assignment) -> bool:
@@ -1376,10 +1521,15 @@ def _contested(prep: Prepared, placed: dict[int, Assignment]) -> set[int]:
 
 
 def explain_unplaced(
-    prep: Prepared, placed: dict[int, Assignment], explained: set[int] | frozenset[int] = frozenset()
+    prep: Prepared,
+    placed: dict[int, Assignment],
+    explained: set[int] | frozenset[int] = frozenset(),
+    *,
+    proven: bool = True,
 ) -> list[Diagnosis]:
     """Summary + one explanation per unplaced event next to the ``placed`` ones (every one: a partial run
-    must give a reason for each class it leaves out, review M3)."""
+    must give a reason for each class it leaves out, review M3).  ``proven=False``: the search ended before it
+    was shown that no other plan places more; the texts say so instead of "cannot be placed"."""
     unplaced = [e for e in prep.inp.events if e.id not in placed]
     out: list[Diagnosis] = []
     if unplaced:
@@ -1387,17 +1537,28 @@ def explain_unplaced(
             Diagnosis(
                 [e.id for e in unplaced],
                 [],
-                f"{len(unplaced)} event(s) cannot be placed even when everything else is scheduled: "
+                (
+                    f"{len(unplaced)} event(s) cannot be placed even when everything else is scheduled: "
+                    if proven
+                    else f"{len(unplaced)} event(s) found no place in the time given: "
+                )
                 + ", ".join(_label(e) for e in unplaced[:10])
                 + (" ..." if len(unplaced) > 10 else ""),
                 ["see the per-event explanations below"],
                 "error",
                 "unplaced_summary",
+                {} if proven else {"proven": False},
             )
         )
         idx = _PlacedIndex(prep, placed)
         for e in [e for e in unplaced if e.id not in explained]:
-            out.append(explain_event(prep, e.id, placed, idx))
+            d = explain_event(prep, e.id, placed, idx)
+            if not proven:
+                d.message = d.message.replace(" cannot be placed: ", " found no place next to the others: ", 1)
+                d.message += " | not proven impossible: another plan or a longer time limit may place it"
+                d.params["proven"] = False
+                d.suggestions.append("raise the time limit")
+            out.append(d)
     return out
 
 
@@ -1493,12 +1654,13 @@ def accepted_exceptions(diagnoses: Iterable[Any], unplaced: int = 0) -> dict[str
     return {c: out[c] for c in CAUSE_ORDER if out.get(c)}
 
 
-def partial_message(placed: int, total: int, exceptions: dict[str, int]) -> str:
+def partial_message(placed: int, total: int, exceptions: dict[str, int], *, proven: bool = True) -> str:
     """The best-effort summary: placement, and the rule exceptions of the placed events by cause."""
     unplaced = total - placed
     kept = {c: n for c, n in exceptions.items() if c != "D3"}
     n = sum(kept.values())
-    text = f"best effort: {placed} of {total} events placed, {unplaced} cannot be placed (reasons below); "
+    rest = "cannot be placed" if proven else "found no place in the time given"
+    text = f"best effort: {placed} of {total} events placed, {unplaced} {rest} (reasons below); "
     if not n:
         return text + "every placed event keeps every hard rule"
     return (

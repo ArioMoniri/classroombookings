@@ -57,3 +57,21 @@ describe("recreate sheet method (R3-M-01 follow-up)", () => {
     expect(bodies[1]).toMatchObject({ mode: "full" });
   }, 20_000);
 });
+
+describe("recreate sheet heading (#123 follow-up)", () => {
+  it("counts subjects, not saves: three priority saves on one section read as one change", async () => {
+    const save = (audit_id: number, priority: number, ts: string) => ({ audit_id, ts, action: "section.priority.set", kind: "priority", entity_type: "section", entity_id: 77, request_ids: [1156, 1157], labels: ["PSY 277"], actor: "A. K.", after: { priority } });
+    const items = [save(3, 2, "2026-10-18T10:02:00Z"), save(2, -1, "2026-10-18T10:01:00Z"), save(1, 2, "2026-10-18T10:00:00Z")];
+    vi.stubGlobal("fetch", vi.fn(async () => json({ term_id: 2, published_run_id: 8, total: 3, counts: {}, changed_request_ids: [1156, 1157], items })));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <I18nProvider initialLocale="tr">
+          <RecreateSheet open onOpenChange={() => undefined} termId={2} baseRunId={8} staged={[1156, 1157]} />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Yayında olmayan değişiklikler (1)" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("change-row")).toHaveLength(1);
+  }, 20_000);
+});

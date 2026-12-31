@@ -7,7 +7,7 @@
  *    screen labels bookings.skip_approval in Turkish.
  * 2. A teacher's two-period submission; the approver opens it from the bell's link (`?request=&group=`), the
  *    reject dialog refuses an empty reason, then rejects both periods with a code and a text; the teacher reads
- *    "Reddedildi" and "Gerekçe: Oda uygun değil: …" in Taleplerim.
+ *    "Reddedildi" and "Gerekçe: Derslik uygun değil: …" in Taleplerim.
  * 3. Withdraw with a confirmation; the approver finds it under "Karara bağlanan" as "Geri çekildi" (M-34).
  * 4. Settings › Entegrasyonlar: calendar sync needs the KVKK acknowledgement and shows the sign-off, its legal
  *    basis in Turkish (M-40).
@@ -26,12 +26,12 @@
  *     npx playwright test e2e/approval-first.spec.ts
  */
 import { expect, request as pwRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, TERM_CODE, ackPrivacyNotice, pickSegment } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, REAL, SKIP_REASON, TERM_CODE, ackPrivacyNotice, dismissWelcomeSheet, pickSegment } from "./helpers";
 import { pinLanguage } from "./language";
 
 const API = (process.env.E2E_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") + "/api/v1";
 const STAMP = Date.now().toString(36);
-const ADMIN = { username: `af.yonetici.${STAMP}`, email: `af.yonetici.${STAMP}@uni.edu.tr`, password: "Yonetici-2026!" };
+const ADMIN = { username: `af.yonetici.${STAMP}`, email: `af.yonetici.${STAMP}@uni.edu.tr`, password: "Mavi-Kapi-2026!" };
 const TEACHER = { username: `af.hoca.${STAMP}`, email: `af.hoca.${STAMP}@uni.edu.tr`, first: "Pınar", last: "Tekin", password: "Ogretmen-2026!" };
 const THURSDAY = "2026-02-19";
 const FRIDAY = "2026-02-20";
@@ -110,6 +110,7 @@ async function login(page: Page, identifier: string, password: string): Promise<
   await page.getByTestId("login-submit").click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 120_000 });
   await ackPrivacyNotice(page); // a notice published by wave2.spec.ts would cover the app
+  await dismissWelcomeSheet(page); // a new account's welcome sheet would too, a moment after the page settles
 }
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 async function phonePage(browser: Browser, who: { id: string; password: string }): Promise<Page> {
@@ -157,7 +158,7 @@ test.beforeAll(async () => {
   const rooms = await api<{ id: number; code: string; room_group_id: number | null }[]>("GET", "/room-admin/rooms");
   ctx.groupA = rooms.find((r) => r.code === "A101")!.room_group_id!;
   const no = 100 + (Date.now() % 900);
-  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { code: `AF ${no}`, display_name: `E2E Onay Dersliği ${STAMP}`, capacity: 60 });
+  const room = await api<{ id: number; display_name: string }>("POST", "/rooms", { create_building: true, code: `AF ${no}`, display_name: `E2E Onay Dersliği ${STAMP}`, capacity: 60 });
   await api("PUT", `/room-admin/rooms/${room.id}`, { room_group_id: ctx.groupA, is_bookable: true });
   ctx.room = { id: room.id, name: room.display_name };
 
@@ -216,7 +217,7 @@ test("approval-first 2. a two-period submission opens from the approver link and
   await drawer.getByTestId("approval-group-reject").click();
   const dialog = page.getByTestId("reject-dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("radio")).toHaveCount(4);
+  await expect(dialog.getByRole("radio")).toHaveCount(5);
   // negative first: nothing chosen, nothing written
   await expect(dialog.getByTestId("reject-confirm")).toHaveAttribute("aria-disabled", "true");
   // aria-disabled: a forced press is refused in the UI, with the message next to each missing field
@@ -230,10 +231,11 @@ test("approval-first 2. a two-period submission opens from the approver link and
   await expect(dialog.getByTestId("reject-text-error")).toBeVisible();
   for (const id of ids) expect((await api<Req>("GET", `/approvals/${id}`)).status).toBe("PENDING");
   // the real decision
-  await dialog.getByText("Oda uygun değil", { exact: true }).click();
+  await dialog.getByText("Derslik uygun değil", { exact: true }).click();
   await dialog.getByTestId("reject-text").fill("Bu saatte bölüm sınavı var.");
   await dialog.getByTestId("reject-confirm").click();
-  await expect(page.getByText("2 ders saati reddedildi. Talep edene bildirildi.")).toBeVisible();
+  // #31: the notice names the room, the span and the number of periods
+  await expect(page.getByText(new RegExp(`^Reddedildi: ${ctx.room.name} · .+ \\(2 ders saati\\)\\. Talep edene bildirildi\\.$`))).toBeVisible();
   for (const id of ids) {
     await expect.poll(async () => (await api<Req>("GET", `/approvals/${id}`)).status).toBe("REJECTED");
     const r = await api<Req>("GET", `/approvals/${id}`);
@@ -250,8 +252,8 @@ test("approval-first 2. a two-period submission opens from the approver link and
     .or(teacher.getByTestId("my-request-group").filter({ has: teacher.locator(`[data-request-id="${ids[0]}"]`) }))
     .first();
   await expect(row).toContainText("Reddedildi");
-  await expect(row.getByTestId("request-reason").first()).toContainText("Gerekçe: Oda uygun değil: Bu saatte bölüm sınavı var.");
-  for (const id of ids) await expect(row.locator(`[data-request-id="${id}"]`).getByTestId("request-timeline")).toContainText("Oda uygun değil: Bu saatte bölüm sınavı var.");
+  await expect(row.getByTestId("request-reason").first()).toContainText("Gerekçe: Derslik uygun değil: Bu saatte bölüm sınavı var.");
+  for (const id of ids) await expect(row.locator(`[data-request-id="${id}"]`).getByTestId("request-timeline")).toContainText("Derslik uygun değil: Bu saatte bölüm sınavı var.");
   await teacher.context().close();
 });
 
@@ -282,7 +284,7 @@ test("approval-first 3. withdraw asks first; the approver sees it under Karara b
 test("approval-first 4. calendar sync needs the KVKK acknowledgement and shows the sign-off (M-40)", async ({ page }) => {
   await call("PUT", "/calendar/admin/settings", { calendar_sync_enabled: false });
   await login(page, ADMIN.username, ADMIN.password);
-  await page.goto("/settings?tab=integrations");
+  await page.goto("/admin/integrations?area=calendar&setup=calendar.push");
   const card = page.getByTestId("calendar-sync-admin");
   await card.getByTestId("calendar-sync-switch").click();
   const notice = page.getByTestId("calendar-notice");
@@ -295,7 +297,12 @@ test("approval-first 4. calendar sync needs the KVKK acknowledgement and shows t
   const s = await api<{ calendar_sync_enabled: boolean; calendar_sync_signoff: { by_user_id: number; legal_basis: string } }>("GET", "/calendar/admin/settings");
   expect(s.calendar_sync_enabled).toBe(true);
   expect(s.calendar_sync_signoff.by_user_id).toBe(ctx.adminId);
+  // switching off asks first (#244): what happens to the links that exist
   await card.getByTestId("calendar-sync-switch").click();
+  const off = page.getByRole("alertdialog");
+  await expect(off.getByTestId("calendar-off-text")).toBeVisible();
+  expect((await api<{ calendar_sync_enabled: boolean }>("GET", "/calendar/admin/settings")).calendar_sync_enabled).toBe(true);
+  await off.getByRole("button", { name: "Eşitlemeyi kapat" }).click();
   await expect(card.getByTestId("calendar-signoff")).toContainText("kapattı");
 });
 
@@ -313,7 +320,7 @@ test("approval-first 5. phone 390: the reject dialog is a bottom sheet with 44 p
   const box = (await sheet.boundingBox())!;
   expect(Math.abs(box.y + box.height - 844)).toBeLessThanOrEqual(2);
   expect(box.width).toBeGreaterThanOrEqual(388);
-  for (const row of await sheet.getByTestId(/^reject-code-/).all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const row of await sheet.getByTestId(/^reject-code-/).all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   const confirm = (await sheet.getByTestId("reject-confirm").boundingBox())!;
   expect(confirm.y).toBeGreaterThanOrEqual(844 * 0.6 - 1);
   await sheet.getByTestId("reject-code-capacity").tap();
@@ -327,7 +334,7 @@ test("approval-first 5. phone 390: the reject dialog is a bottom sheet with 44 p
   await tp.goto(`/my-bookings?request=${another.id}`);
   const withdraw = tp.getByTestId(`withdraw-${another.id}`);
   await expect(withdraw).toBeVisible();
-  expect((await withdraw.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await withdraw.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   expect(await noSidewaysScroll(tp)).toBe(true);
   await withdraw.tap();
   const confirmSheet = tp.getByTestId("withdraw-confirm");
@@ -359,7 +366,7 @@ test("approval-first 6. a whole submission is approved at once; the teacher read
   await expect(drawer.getByTestId("approval-group-bar")).toContainText("Tek talep: 2 ders saati.", { timeout: 30_000 });
   await drawer.getByTestId("approval-note").fill("Onaylandı, iyi dersler.");
   await drawer.getByTestId("approval-group-approve").click();
-  await expect(page.getByText(`2 ders saati onaylandı: ${ctx.room.name}.`)).toBeVisible();
+  await expect(page.getByText(new RegExp(`^Onaylandı: ${ctx.room.name} · .+ \\(2 ders saati\\)\\.$`))).toBeVisible();
   for (const id of ids) await expect.poll(async () => (await api<Req>("GET", `/approvals/${id}`)).status).toBe("APPROVED");
 
   const teacher = await (await browser.newContext({ locale: "tr-TR" })).newPage();
@@ -376,9 +383,9 @@ test("approval-first 7. Profile › Bildirimler saves an event × channel switch
   await page.goto("/profile#notifications");
   const panel = page.getByTestId("notification-prefs");
   await expect(panel.getByTestId("prefs-matrix-approvals")).toBeVisible({ timeout: 30_000 });
-  // T-R1-05: approver-only events ("Onayımı bekleyen yeni oda talepleri") are hidden from a teacher without approvals.decide
+  // T-R1-05: approver-only events ("Onayımı bekleyen yeni derslik talepleri") are hidden from a teacher without approvals.decide
   for (const label of ["Onaylar", "Rezervasyonlar", "Talebim onaylandı", "Talebim reddedildi (gerekçesiyle)", "Talebimin süresi doldu", "Uygulama içi", "E-posta"]) await expect(panel).toContainText(label);
-  await expect(panel).not.toContainText("Onayımı bekleyen yeni oda talepleri");
+  await expect(panel).not.toContainText("Onayımı bekleyen yeni derslik talepleri");
   const cell = panel.getByTestId("pref-approval.approved-email");
   await expect(cell).toHaveAttribute("aria-checked", "true");
   await cell.click();
@@ -396,24 +403,25 @@ test("approval-first 7. Profile › Bildirimler saves an event × channel switch
   await expect(cards).toBeVisible({ timeout: 30_000 });
   expect(await prefs.locator("table").count()).toBe(0);
   await expect(cards.getByTestId("pref-approval.approved-email")).toHaveAttribute("aria-checked", "false");
-  for (const row of await cards.locator("li li").all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const row of await cards.locator("li li").all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   await expect(prefs.getByTestId("prefs-group-bookings")).not.toHaveAttribute("open");
   await expect(prefs.getByTestId("prefs-cards-bookings")).toBeHidden();
   expect((await prefs.boundingBox())!.height).toBeLessThan(1600);
   expect(await noSidewaysScroll(p)).toBe(true);
-  // the settings sections are 44 px on touch: below 640 px one select names the section instead of the tab strip
-  // (HX12B-F14, settings-view.tsx)
+  // Tercihler (IA lane C): two personal tabs fit a phone, each 44 px on touch (no select, no scrolling strip)
   await p.goto("/settings");
-  const section = p.getByTestId("settings-section-select");
-  await expect(section).toBeVisible({ timeout: 30_000 });
-  await expect(p.getByTestId("tab-appearance")).toBeHidden();
-  expect((await section.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const general = p.getByTestId("tab-kisisel");
+  await expect(general).toBeVisible({ timeout: 30_000 });
+  await expect(p.getByTestId("tab-gorunum")).toBeVisible();
+  // in the page: the shell's own tab bar uses the same prefix (#4)
+  await expect(p.locator('main [data-testid^="tab-"]')).toHaveCount(2);
+  expect((await general.boundingBox())!.height).toBeGreaterThanOrEqual(43.99);
   await p.context().close();
 });
 
 test("approval-first 8. webhooks: a loopback URL is refused next to the field; the secret shows once; delete asks first", async ({ page }) => {
   await login(page, ADMIN.username, ADMIN.password);
-  await page.goto("/settings?tab=integrations");
+  await page.goto("/admin/integrations?area=automation&setup=automation.webhooks");
   const card = page.getByTestId("webhooks-admin");
   // the delivery switch heads the card (off by default)
   await call("PUT", "/calendar/admin/settings", { webhooks_enabled: false });

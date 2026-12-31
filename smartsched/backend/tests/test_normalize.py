@@ -69,7 +69,7 @@ def test_display_course_code():
         ("EHM 112 B1+", ["EHM112"]),
         ("MAT 102 / MAT 112", ["MAT102", "MAT112"]),
         ("HAZIRLIK", []),
-        ("NAFİYE HOCA", []),
+        ("CANDAN HOCA", []),
         ("Hemşirelik Bitirme Sınavı", []),
         ("11.12.2026 tarihinde", []),
     ],
@@ -503,20 +503,20 @@ def test_parse_semester(raw, expected):
 @pytest.mark.parametrize(
     "raw,title,canonical",
     [
-        ("Prof. Dr. ATA AKIN", "Prof. Dr.", "ata akın"),
-        ("Dr.Öğr.Üyesi Elçim Elgün Kırımlı", "Dr. Öğr. Üyesi", "elçim elgün kırımlı"),
-        ("Dr. Öğr. Üyesi NAFİYE ÇİĞDEM AKTEKİN", "Dr. Öğr. Üyesi", "nafiye çiğdem aktekin"),
-        ("Dr. Öğr. Üyesi Nafiye Çiğdem Aktekin", "Dr. Öğr. Üyesi", "nafiye çiğdem aktekin"),
-        ("Doç. Dr. Nuray ALACA", "Doç. Dr.", "nuray alaca"),
-        ("Öğr. Gör. Dr. Melin Levent Yuna", "Öğr. Gör. Dr.", "melin levent yuna"),
-        ("Öğr.Gör.Dr. Mahsa Ziraksima", "Öğr. Gör. Dr.", "mahsa ziraksima"),
-        ("Arş. Gör. Meryem BEKTAŞ KARAKUŞ\xa0", "Arş. Gör.", "meryem bektaş karakuş"),
-        ("ARŞ. GÖR. DENİZHAN YILDIZBAŞ\n", "Arş. Gör.", "denizhan yıldızbaş"),
-        ("Uzm. Eğt. Erkan Evrendilek", "Uzm. Eğt.", "erkan evrendilek"),
-        ("Uzm. Eğitmen Rana Güngör", "Uzm. Eğitmen", "rana güngör"),
-        ("PROF. DR. ESRA UĞUR", "Prof. Dr.", "esra uğur"),
+        ("Prof. Dr. ITIR ELGÜR", "Prof. Dr.", "ıtır elgür"),
+        ("Dr.Öğr.Üyesi Kutsoy Sevmen Tokpınar", "Dr. Öğr. Üyesi", "kutsoy sevmen tokpınar"),
+        ("Dr. Öğr. Üyesi CANDAN SEVKUT TUĞGÜR", "Dr. Öğr. Üyesi", "candan sevkut tuğgür"),
+        ("Dr. Öğr. Üyesi Candan Sevkut Tuğgür", "Dr. Öğr. Üyesi", "candan sevkut tuğgür"),
+        ("Doç. Dr. İlkay ŞENYOL", "Doç. Dr.", "ilkay şenyol"),
+        ("Öğr. Gör. Dr. Mahgül Tankız Boler", "Öğr. Gör. Dr.", "mahgül tankız boler"),
+        ("Öğr.Gör.Dr. Tansun Ergunsener", "Öğr. Gör. Dr.", "tansun ergunsener"),
+        ("Arş. Gör. Kumru SÜLÜNER YALSÜREN\xa0", "Arş. Gör.", "kumru sülüner yalsüren"),
+        ("ARŞ. GÖR. AYPERVER ORMANSÖKEN\n", "Arş. Gör.", "ayperver ormansöken"),
+        ("Uzm. Eğt. Gülnur Cevizbilir", "Uzm. Eğt.", "gülnur cevizbilir"),
+        ("Uzm. Eğitmen Seyfi Çambağ", "Uzm. Eğitmen", "seyfi çambağ"),
+        ("PROF. DR. BEDİA ÇİĞ", "Prof. Dr.", "bedia çiğ"),
         ("Biyofizik Anabilim Dalı", None, "biyofizik anabilim dalı"),
-        ("Dr. Öğr. Üyesi Ş. Ecem ÖRKÜ", "Dr. Öğr. Üyesi", "ş. ecem örkü"),
+        ("Dr. Öğr. Üyesi G. Aygün DERE", "Dr. Öğr. Üyesi", "g. aygün dere"),
     ],
 )
 def test_canon_person_name(raw, title, canonical):
@@ -527,8 +527,8 @@ def test_canon_person_name(raw, title, canonical):
 
 
 def test_canon_person_name_same_person_different_case_match():
-    a = n.canon_person_name("Dr. Öğr. Üyesi NAFİYE ÇİĞDEM AKTEKİN")
-    b = n.canon_person_name("Dr. Öğr. Üyesi Nafiye Çiğdem Aktekin")
+    a = n.canon_person_name("Dr. Öğr. Üyesi CANDAN SEVKUT TUĞGÜR")
+    b = n.canon_person_name("Dr. Öğr. Üyesi Candan Sevkut Tuğgür")
     assert a and b and a.canonical == b.canonical
 
 
@@ -668,7 +668,7 @@ def test_parse_grid_cell():
     assert c.kind == "BLOCK" and c.label == "HAZIRLIK"
     assert n.parse_grid_cell("UZEM").label == "UZEM"
     assert n.parse_grid_cell("ETKİNLİK").label == "ETKİNLİK"
-    assert n.parse_grid_cell("NAFİYE HOCA").label == "NAFİYE HOCA"
+    assert n.parse_grid_cell("CANDAN HOCA").label == "CANDAN HOCA"
     assert n.parse_grid_cell("EHM 112 B1+").section_label == "B1+"
     assert n.parse_grid_cell("  ") is None
 

@@ -9,7 +9,7 @@ known people with their courses. :func:`match_person` answers one of
   name says now (the key is used first);
 * ``exact`` -- the folded name (titles stripped, Turkish İ/ı, other diacritics, NBSP, case) is a known person's;
 * ``near`` -- no exact match, but exactly one known person who shares at least one course has the same given names
-  (initials-aware: ``M. B. Karakuş`` = ``Meryem Bektaş Karakuş``; a dropped middle name is allowed) and a surname at
+  (initials-aware: ``K. S. Yalsüren`` = ``Kumru Sülüner Yalsüren``; a dropped middle name is allowed) and a surname at
   most two edits away (``Şahin`` / ``Şahan``; one edit needs a surname of 3+ letters, two edits 5+ letters): the review
   asks "Aynı kişi mi?" (:func:`review_item`) instead of silently creating a second person;
 * ``ambiguous`` -- more than one candidate (never merged automatically, never a merge question);
@@ -103,8 +103,8 @@ def _course_keys(codes: Iterable[str]) -> dict[str, str]:
 
 
 def name_tokens(raw: str) -> list[str]:
-    """Folded name words without titles: ``"Dr.Öğr.Üyesi M. BEKTAŞ-KARAKUŞ"`` -> ``["m", "bektas", "karakus"]``;
-    ``"Karakuş, Meryem"`` -> ``["meryem", "karakus"]``."""
+    """Folded name words without titles: ``"Dr.Öğr.Üyesi K. SÜLÜNER-YALSÜREN"`` -> ``["k", "suluner", "yalsuren"]``;
+    ``"Yalsüren, Kumru"`` -> ``["kumru", "yalsuren"]``."""
     p = n.canon_person_name(raw)
     text = p.full_name if p else (n.clean_text(raw) or "")
     if text.count(",") == 1:  # "Surname, Given names"
@@ -132,7 +132,7 @@ def _edits(a: str, b: str) -> int:
 
 
 def surname_distance(a: str, b: str) -> int:
-    """Edits between two surnames after folding (``ŞAHİN`` = ``sahin``, ``Kırımlı`` = ``Kirimli``)."""
+    """Edits between two surnames after folding (``ŞAHİN`` = ``sahin``, ``Tokpınar`` = ``Tokpinar``)."""
     return _edits(n.fold(a).replace(" ", ""), n.fold(b).replace(" ", ""))
 
 

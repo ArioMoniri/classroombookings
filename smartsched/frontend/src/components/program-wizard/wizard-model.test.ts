@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { PasteRow } from "@/lib/api/program-drafts";
+import { Validation, type PasteRow } from "@/lib/api/program-drafts";
+import { translate } from "@/lib/i18n";
 import {
+  afterTry,
   applyOps,
   cohortsFromYears,
   coursesFromPaste,
   diffOps,
   jointKey,
   jointTotal,
+  mergeCopied,
   neededCapacity,
   newCohortLabel,
   newCourse,
@@ -176,9 +179,67 @@ describe("samePerson (R2-M-07: one person once per section)", () => {
     expect(samePerson({ id: 491 }, { id: 7 })).toBe(false);
     expect(samePerson({ id: 491, name: "Tolga Emre" }, { name: "Tolga Emre" })).toBe(false); // an id against a new name: the server decides
     expect(samePerson({ name: "Tolga Emre" }, { name: "TOLGA\u00a0EMRE" })).toBe(true);
-    expect(samePerson({ name: "Dr. Öğr. Üyesi Elçim Elgün Kırımlı" }, { name: "elçim elgün kırımlı" })).toBe(true);
+    expect(samePerson({ name: "Dr. Öğr. Üyesi Kutsoy Sevmen Tokpınar" }, { name: "kutsoy sevmen tokpınar" })).toBe(true);
     expect(samePerson({ name: "İpek Yılmaz" }, { name: "ipek yılmaz" })).toBe(true);
     expect(samePerson({ name: "Tolga Emre" }, { name: "Tolga Emir" })).toBe(false);
     expect(samePerson({ name: "" }, { name: "" })).toBe(false);
+  });
+});
+
+describe("mergeCopied (P19-C6: copy from an earlier programme)", () => {
+  const from = {
+    program: { faculty_id: 4, faculty_name: "Lisansüstü Eğitim Enstitüsü", prefix: "MBG", years: 2 },
+    courses: [
+      { key: "c1x", course_id: 11, code: "MBG 532", name: "Epigenetik", t: 3, u: 0, l: 0, year: 1, sections: [{ key: "s1x", label: "1", enrolment: 80, enrolment_estimated: true, instructors: [{ id: 5, name: "A. K." }] }], pattern: { theory_blocks: [3], days: [2], start: "10:10", weeks: "1-14" } },
+      { key: "c2x", course_id: 12, code: "MBG 534", name: "Proteomiks", t: 3, u: 0, l: 0, year: 1, sections: [{ key: "s2x", label: "1", enrolment: 75, enrolment_estimated: true, instructors: [] }] },
+    ],
+  };
+
+  it("adds the courses under new keys and fills only the blank programme fields", () => {
+    const { payload: out, added, skipped } = mergeCopied(newPayload(), from);
+    expect(skipped).toBe(0);
+    expect(out.courses.map((c) => c.key)).toEqual(added);
+    expect(added).not.toContain("c1x");
+    expect(out.program).toMatchObject({ faculty_id: 4, prefix: "MBG", name: "", years: 2 });
+    expect(out.courses[0]).toMatchObject({ course_id: 11, pattern: { start: "10:10", days: [2] }, sections: [{ enrolment: 80, enrolment_estimated: true, instructors: [{ id: 5 }] }] });
+  });
+
+  it("keeps what the coordinator typed: unit, prefix, and a course already in the draft", () => {
+    const p = newPayload();
+    p.program = { ...p.program, faculty_name: "Fen Bilimleri Enstitüsü", prefix: "BIO", years: 4 };
+    p.courses = [newCourse({ code: "mbg532", name: "Benim dersim" })];
+    const { payload: out, added, skipped } = mergeCopied(p, from);
+    expect(out.program).toMatchObject({ faculty_id: null, faculty_name: "Fen Bilimleri Enstitüsü", prefix: "BIO", years: 4 });
+    expect(out.courses.map((c) => c.name)).toEqual(["Benim dersim", "Proteomiks"]);
+    expect([added.length, skipped]).toEqual([1, 1]);
+  });
+});
+
+describe("afterTry (R15 ADM-006)", () => {
+  const issue = (step: "program" | "courses", code: string, path: string) => ({ step, level: "error" as const, code, path, text: { tr: code, en: code } });
+  const v = Validation.parse({
+    draft_id: 1,
+    version: 1,
+    can_commit: false,
+    counts: {},
+    summary: {},
+    issues: [issue("program", "no_name", "program.name"), issue("program", "prefix_shape", "program.prefix"), issue("courses", "no_courses", "courses")],
+    steps: [
+      { step: "program", status: "error", errors: [issue("program", "no_name", "program.name"), issue("program", "prefix_shape", "program.prefix")] },
+      { step: "courses", status: "error", errors: [issue("courses", "no_courses", "courses")] },
+    ],
+  });
+
+  it("an empty field is no error before its step was tried; a wrong value is one at once", () => {
+    const fresh = afterTry(v, new Set());
+    expect(fresh.issues.map((i) => i.code)).toEqual(["prefix_shape"]);
+    expect(fresh.steps.map((s) => [s.status, s.errors.length])).toEqual([["error", 1], ["empty", 0]]);
+    expect(afterTry(v, new Set(["program", "courses"] as const))).toBe(v);
+  });
+
+  it("one error is one error", () => {
+    expect(translate("en", "programWizard.rail.errors", { n: 1 })).toBe("1 error");
+    expect(translate("en", "programWizard.errorSummary", { n: 2 })).toBe("This step has 2 errors");
+    expect(translate("en", "moderation.wish.roomGroup", { name: "D Blok", n: 1 })).toBe("D Blok · 1 room");
   });
 });

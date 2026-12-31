@@ -14,10 +14,11 @@
  * The endpoint needs `planning.admin`; other planners see why the flow is closed instead of a 403.
  */
 import { focusWhenSettled } from "@/lib/focus-when-settled";
-import { AlertTriangle, Database, FileCode2, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Database, Eye, EyeOff, FileCode2, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { BareButton } from "@/components/shell/bare-button";
 import { Button } from "@/components/ui/button";
 import { BusyLabel, busyProps } from "@/components/ui/busy-label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,10 +26,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { HttpError } from "@/lib/api/client";
+import { HttpError, pageIsTurkish } from "@/lib/api/client";
 import { SQL_DUMP, changedTables, crbsUpgrade, importerRows, type UpgradeReport, type UpgradeSource } from "@/lib/api/crbs-upgrade";
 import { usePermissions } from "@/lib/api/shell-extra";
 import { useI18n } from "@/lib/i18n/provider";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { MagneticDrop, type UploadState } from "./magnetic-drop";
 import type { FlowStep } from "./room-master-import";
 
@@ -43,10 +45,10 @@ function errorKey(e: unknown): { key: "dsnForbidden" | "dsnRefused" | "changed" 
   if (e.status === 0) return { key: "offline" };
   if (e.status === 403) return { key: "dsnForbidden" };
   if (e.status === 413) return { key: "tooLarge" };
-  if (e.status === 409 && /fingerprint|differs/i.test(e.message)) return { key: "changed" };
+  if (e.status === 409 && /fingerprint|differs/i.test(e.raw)) return { key: "changed" };
   if (e.status === 409 || e.status === 423) return { key: "locked" };
-  if (e.status === 422 && detail && typeof detail === "object" && "issues" in detail) return { key: "dsnRefused", issues: ((detail as { issues?: unknown }).issues as string[] | undefined) ?? [] };
-  if (e.status === 422 && /pymysql|connect|refused/i.test(e.message)) return { key: "unavailable" };
+  if (e.status === 422 && detail && typeof detail === "object" && "issues" in detail) return { key: "dsnRefused", issues: pageIsTurkish() ? (e.messageTr ? [e.messageTr] : []) : (((detail as { issues?: unknown }).issues as string[] | undefined) ?? []) };
+  if (e.status === 422 && /pymysql|connect|refused/i.test(e.raw)) return { key: "unavailable" };
   if (e.status === 400 || e.status === 422) return { key: "badDump" };
   return { key: "failed" };
 }
@@ -59,6 +61,7 @@ export function CrbsUpgrade({ onStep, onBack }: { onStep: (s: FlowStep) => void;
   const [mode, setMode] = useState<Mode>("dump");
   const [files, setFiles] = useState<File[]>([]);
   const [dsn, setDsn] = useState("");
+  const [showDsn, setShowDsn] = useState(false);
   const [busy, setBusy] = useState<"dry" | "commit" | null>(null);
   const [error, setError] = useState<ReturnType<typeof errorKey> | null>(null);
   const [dry, setDry] = useState<{ report: UpgradeReport; source: UpgradeSource } | null>(null);
@@ -79,7 +82,7 @@ export function CrbsUpgrade({ onStep, onBack }: { onStep: (s: FlowStep) => void;
       const report = await crbsUpgrade.dryRun(source);
       setDry({ report, source });
       onStep("preview");
-      requestAnimationFrame(() => diffRef.current?.focus());
+      focusWhenDrawn(() => diffRef.current);
     } catch (e) {
       setError(errorKey(e));
     } finally {
@@ -123,7 +126,7 @@ export function CrbsUpgrade({ onStep, onBack }: { onStep: (s: FlowStep) => void;
         <CardContent className="flex items-start gap-3 py-5">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-label-3" aria-hidden />
           <div className="space-y-2">
-            <p className="type-body font-medium text-label-1">{t("importFlows.crbs.adminOnly")}</p>
+            <h2 id="import-kind-title" tabIndex={-1} className="type-body font-medium text-label-1 outline-hidden">{t("importFlows.crbs.adminOnly")}</h2>
             <p className="type-callout text-label-2">{t("importFlows.crbs.adminOnlyHint")}</p>
             <Button variant="ghost" onClick={onBack}>{t("common.back")}</Button>
           </div>
@@ -258,7 +261,7 @@ export function CrbsUpgrade({ onStep, onBack }: { onStep: (s: FlowStep) => void;
   return (
     <Card className="max-w-3xl" data-testid="crbs-upgrade">
       <CardHeader>
-        <CardTitle>{t("importFlows.crbs.title")}</CardTitle>
+        <CardTitle><h2 id="import-kind-title" tabIndex={-1} className="outline-hidden">{t("importFlows.crbs.title")}</h2></CardTitle>
         <p className="type-callout text-label-2">{t("importFlows.crbs.lead")}</p>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -296,10 +299,16 @@ export function CrbsUpgrade({ onStep, onBack }: { onStep: (s: FlowStep) => void;
               <Database className="size-3.5 text-label-3" aria-hidden />
               {t("import.dsn")}
             </Label>
-            <Input id="crbs-dsn" placeholder="mysql://user:pass@host:3306/crbs" value={dsn} onChange={(e) => setDsn(e.target.value)} autoComplete="off" spellCheck={false} className="font-mono" data-testid="crbs-upgrade-dsn" />
+            {/* FL-R17-ADM-004: the address holds the database password, so it is typed like one */}
+            <div className="relative">
+              <Input id="crbs-dsn" type={showDsn ? "text" : "password"} placeholder="mysql://user:pass@host:3306/crbs" value={dsn} onChange={(e) => setDsn(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} className="pr-11 font-mono" data-testid="crbs-upgrade-dsn" />
+              <BareButton aria-pressed={showDsn} aria-label={t(showDsn ? "importFlows.crbs.dsnHide" : "importFlows.crbs.dsnShow")} onClick={() => setShowDsn((v) => !v)} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-lg text-label-3 hover:text-label-1" data-testid="crbs-upgrade-dsn-show">
+                {showDsn ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+              </BareButton>
+            </div>
             <p className="type-footnote text-label-3">
               {t("importFlows.crbs.dsnHint")}{" "}
-              <Link href="/settings?tab=import" className="font-medium text-tint-text underline-offset-4 hover:underline">
+              <Link href="/admin/planning#import" className="font-medium text-tint-text underline-offset-4 hover:underline">
                 {t("importFlows.crbs.dsnSettings")}
               </Link>
             </p>

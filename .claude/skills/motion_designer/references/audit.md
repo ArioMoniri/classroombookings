@@ -144,10 +144,13 @@ test.describe("motion audit: command palette", () => {
     await dialog.waitFor();
     const style = await dialog.evaluate((el) => {
       const cs = getComputedStyle(el);
-      return { backdrop: cs.backdropFilter, bg: cs.backgroundColor };
+      // glass utilities paint their tint as the last background-image layer: backgroundColor alone reads transparent
+      const paint = `${cs.backgroundImage} ${cs.backgroundColor}`;
+      const alphas = [...paint.matchAll(/rgba?\(([^)]+)\)/g)].map((m) => Number(m[1]!.split(/[,/]/)[3] ?? 1));
+      return { backdrop: cs.backdropFilter, paint, alpha: Math.max(0, ...alphas) };
     });
     expect(style.backdrop === "none" || style.backdrop === "").toBeTruthy();
-    expect(style.bg).not.toMatch(/rgba\(.*, 0\.[0-8]\d*\)$/); // alpha ≥ 0.9
+    expect(style.alpha, style.paint).toBeGreaterThanOrEqual(0.9);
   });
 });
 ```

@@ -135,6 +135,19 @@ class ElicitOut(BaseModel):
     usage: UsageOut = UsageOut()
 
 
+class SourceRow(BaseModel):
+    row: int
+    cells: list[str]
+
+
+class SourceRows(BaseModel):
+    """Rows of an uploaded table around what was read (``app.ai.source_rows``): shown in review, never stored."""
+
+    sheet: str | None = None
+    header: list[str] = []
+    rows: list[SourceRow]
+
+
 class IngestOut(ElicitOut):
     filename: str
     file_kind: Literal["xlsx", "csv", "docx", "pdf", "txt"]
@@ -147,6 +160,14 @@ class IngestOut(ElicitOut):
     needs_ai: bool = False
     #: personal data masked before sending: {"emails": n, "phones": n}
     redactions: dict[str, int] = {}
+    source_rows: list[SourceRows] = []
+
+
+class UploadStageOut(BaseModel):
+    #: ``file``: the file is being read; ``rules``: part ``part`` of ``parts`` is with the reader
+    stage: Literal["file", "rules"]
+    part: int = 0
+    parts: int = 0
 
 
 class AIPolicyIn(BaseModel):

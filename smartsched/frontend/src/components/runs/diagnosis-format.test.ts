@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as adapt from "@/lib/api/adapters";
 import { ScheduleRun } from "@/lib/api/schemas";
-import { formatSuggestion, groupDiagnoses, plannerText, roomLabel, slotLabel } from "./diagnosis-format";
+import { formatSuggestion, groupDiagnoses, plannerText, roomLabel, sectionOf, slotLabel } from "./diagnosis-format";
 
 // trimmed from a real FEASIBLE_PARTIAL run (Bahar week 3, 660/683) on the SQLite backend, 2026-10-08
 const raw = [
@@ -54,5 +54,9 @@ describe("planner-facing run report", () => {
 
   it("never shows raw ids when there is no template", () => {
     expect(plannerText({ message: "ING 302 (#530) and FZT 132 (#620) clash", text: undefined }, "tr")).toBe("ING 302 and FZT 132 clash");
+  });
+
+  it("a class the imported board has no place for is an unplaced class (FL-R13-ADM-002)", () => {
+    for (const code of ["board_no_cell", "board_other_time", "board_group_unclear", "board_weeks_missing", "board_exam_no_cell", "board_exam_other_date", "board_exam_other_time", "board_exam_group_unclear", "board_exam_no_time"]) expect(sectionOf({ code, message: "x", severity: "high" })).toBe("unplaced");
   });
 });

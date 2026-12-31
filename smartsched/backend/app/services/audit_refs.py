@@ -8,6 +8,8 @@ query per record kind for a whole page. It names only what the viewer may alread
 * rooms: ``audit.view`` or ``room.view`` on the room (role or room ACL), as the booking grid;
 * people: ``audit.view``, the viewer themself, or (booking events) ``book_single`` / ``book_recur``
   ``.view_other_users`` on the booking's room, as :func:`app.services.bookings.can_view_user`;
+* the slot of an approval request (``refs["request"]`` = ``{"room", "date", "period"}``, FL-R19-ADM-005: the row said
+  only "#17"): like the room itself;
 * periods, departments, terms, room groups, buildings, schedules and roles: by name (setup data, not personal).
 
 An id that is not named stays a number; the frontend then shows the number with the field's label."""
@@ -18,10 +20,24 @@ from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import AuditEvent, BookingPeriod, BookingSchedule, Building, Program, Role, Room, RoomGroup, Term, User
+from app.models import (
+    ApprovalRequest,
+    AuditEvent,
+    Booking,
+    BookingPeriod,
+    BookingSchedule,
+    BookingSeries,
+    Building,
+    Program,
+    Role,
+    Room,
+    RoomGroup,
+    Term,
+    User,
+)
 from app.services.audit import user_label
 from app.services.bookings_perms import Access
 
@@ -57,6 +73,7 @@ _MODELS: dict[str, Any] = {
     "role": Role,
 }
 
+_REQUEST_ENTITY = "approval_request"
 _BOOKING_ENTITIES = frozenset({"booking", "booking_series", "series"})
 
 
@@ -89,12 +106,49 @@ def _name(kind: str, obj: Any) -> str | None:
     return str(getattr(obj, "name", None) or getattr(obj, "code", None) or "") or None
 
 
+async def _request_slots(session: AsyncSession, events: list[AuditEvent]) -> dict[str, tuple[int, dict[str, str]]]:
+    """request id -> (room id, {date, period} of its first booking) for the approval requests of a page."""
+    ids = sorted({int(str(ev.entity_id)) for ev in events if ev.entity_type == _REQUEST_ENTITY and _digits(ev)})
+    if not ids:
+        return {}
+    first = (
+        select(ApprovalRequest.id.label("rid"), func.min(Booking.date).label("day"))
+        .join(
+            Booking,
+            or_(Booking.id == ApprovalRequest.booking_id, Booking.series_id == ApprovalRequest.series_id),
+        )
+        .where(ApprovalRequest.id.in_(ids))
+        .group_by(ApprovalRequest.id)
+        .subquery()
+    )
+    rows = await session.execute(
+        select(ApprovalRequest.id, ApprovalRequest.room_id, first.c.day, BookingPeriod.name)
+        .outerjoin(first, first.c.rid == ApprovalRequest.id)
+        .outerjoin(Booking, Booking.id == ApprovalRequest.booking_id)
+        .outerjoin(BookingSeries, BookingSeries.id == ApprovalRequest.series_id)
+        .outerjoin(BookingPeriod, BookingPeriod.id == func.coalesce(Booking.period_id, BookingSeries.period_id))
+        .where(ApprovalRequest.id.in_(ids))
+    )
+    out: dict[str, tuple[int, dict[str, str]]] = {}
+    for rid, room_id, day, period in rows:
+        slot = {"date": day.isoformat() if day else "", "period": str(period or "")}
+        out[str(rid)] = (int(room_id), {k: v for k, v in slot.items() if v})
+    return out
+
+
+def _digits(ev: AuditEvent) -> bool:
+    return str(ev.entity_id or "").isdigit()
+
+
 async def refs_for(
     session: AsyncSession, access: Access, events: list[AuditEvent]
 ) -> dict[int, dict[str, dict[str, str]]]:
     full = access.can("audit.view")
     per_event = {ev.id: _fields(ev) for ev in events}
+    slots = await _request_slots(session, events)
     wanted: dict[str, set[int]] = defaultdict(set)
+    for slot in slots.values():
+        wanted["room"].add(slot[0])
     for fields in per_event.values():
         for field, ids in fields.items():
             wanted[FIELD_KINDS[field]].update(ids)
@@ -144,5 +198,8 @@ async def refs_for(
                     names[str(i)] = name
             if names:
                 refs[field] = names
+        asked = slots.get(str(ev.entity_id)) if ev.entity_type == _REQUEST_ENTITY else None
+        if asked is not None and room_ok(asked[0]):
+            refs["request"] = {"room": str(_name("room", rooms[asked[0]])), **asked[1]}
         out[ev.id] = refs
     return out

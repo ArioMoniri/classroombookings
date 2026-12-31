@@ -74,9 +74,14 @@ async function fillTerm(page: Page) {
   const term = terms.find((t) => t.code === TERM_CODE);
   expect(term, `term ${TERM_CODE} is imported`).toBeTruthy();
   const commit = page.getByTestId("onboarding-commit");
+  // the file names a season only ("BAHAR"): with more than one Bahar term here the panel asks which (R20 ADM-008)
+  await expect(commit.getByTestId("onboarding-diff-button").and(page.locator(":enabled")).or(commit.getByTestId("onboarding-term-choice")).first()).toBeVisible();
+  const choice = commit.getByTestId("onboarding-term-choice").getByRole("radio", { name: new RegExp(`^${TERM_CODE} ·`) });
+  if (await choice.count()) await choice.check();
   await commit.getByTestId("term-code").fill(TERM_CODE);
-  // the existing term's own name, so the commit changes nothing about the term itself
-  await commit.getByRole("textbox").nth(1).fill(term!.name);
+  // #439: the code says which term it is; its own name is shown and an import cannot change it
+  await expect(commit.getByTestId("term-name")).toHaveValue(term!.name);
+  await expect(commit.getByTestId("term-name")).not.toBeEditable();
   return commit;
 }
 

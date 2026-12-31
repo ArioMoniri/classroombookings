@@ -14,6 +14,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.catalog import CourseOut, SectionOut
+from app.schemas.names import FacultyName, ProgramName
 from app.schemas.requests import MeetingRequestOut
 
 _STRICT = ConfigDict(extra="forbid")
@@ -24,17 +25,17 @@ Loose = str | int | float | None
 
 class FacultyIn(BaseModel):
     model_config = _STRICT
-    name: str = Field(min_length=1, max_length=255)
+    name: FacultyName
 
 
 class FacultyUpdate(BaseModel):
     model_config = _STRICT
-    name: str | None = Field(default=None, min_length=1, max_length=255)
+    name: FacultyName | None = None
 
 
 class ProgramIn(BaseModel):
     model_config = _STRICT
-    name: str = Field(min_length=1, max_length=255)
+    name: ProgramName
     faculty_id: int | None = None
     #: evening programme (İÖ); default: detected from the name ("Hemşirelik (İÖ)")
     is_evening: bool | None = None
@@ -43,7 +44,7 @@ class ProgramIn(BaseModel):
 
 class ProgramUpdate(BaseModel):
     model_config = _STRICT
-    name: str | None = Field(default=None, min_length=1, max_length=255)
+    name: ProgramName | None = None
     faculty_id: int | None = None
     is_evening: bool | None = None
     description: str | None = Field(default=None, max_length=255)

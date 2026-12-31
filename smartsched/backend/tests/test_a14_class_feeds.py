@@ -82,11 +82,15 @@ async def _feed(env, path: str, **extra) -> tuple[str, list[icalendar.Event]]:  
 
 
 def _monday_psy262(evs: list[icalendar.Event]) -> icalendar.Event:
-    return next(
+    """The live Monday 16 Feb event. The feed also carries a ``STATUS:CANCELLED`` tombstone for the pre-0039 UID of
+    the same slot (so subscribers drop it); since #29 linked the board's cells to their requests the stable UID is
+    keyed by the request, and the tombstone may sort before the live event at the same start."""
+    hits = [
         e
         for e in evs
         if "PSY 262" in str(e["SUMMARY"]) and e.decoded("DTSTART") == datetime(2026, 2, 16, 13, 30, tzinfo=IST)
-    )
+    ]
+    return next((e for e in hits if str(e.get("STATUS")) != "CANCELLED"), hits[0])
 
 
 async def test_room_feed_has_the_published_classes(env):  # noqa: F811

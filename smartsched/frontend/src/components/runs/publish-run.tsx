@@ -12,6 +12,8 @@
  * (and after a 409 `scope_reduction`); a run whose only hard-rule breaks are forced moves lists them with their
  * reasons and needs its own tick (`confirm_forced_breaks`); the request is silent, so a 409 is never the global
  * "someone else changed it" toast.
+ * Round-3 #71: a week run on a term with no published run also says the published timetable will cover those weeks
+ * only, with the same tick; the scope block sits above the unplaced list so the tick is reached first on phones.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Upload } from "lucide-react";
@@ -22,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { BusyButton } from "@/components/ui/busy-label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { HttpError } from "@/lib/api/client";
+import { HttpError, pageIsTurkish } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import { qk } from "@/lib/api/hooks";
 import type { ScheduleRun } from "@/lib/api/schemas";
@@ -42,8 +44,10 @@ export function publishRefusals(e: unknown): string[] {
   if (!(e instanceof HttpError)) return [e instanceof Error ? e.message : String(e)];
   const d = rec(e.detail);
   const inner = rec(d?.detail) ?? d;
-  const issues = Array.isArray(inner?.issues) ? inner.issues.map(String).filter(Boolean) : [];
+  const own = pageIsTurkish() ? inner?.issues_tr : inner?.issues;
+  const issues = Array.isArray(own) ? own.map(String).filter(Boolean) : [];
   if (issues.length) return issues;
+  if (pageIsTurkish()) return [e.message];
   if (typeof inner?.message === "string") return [inner.message];
   if (typeof d?.detail === "string") return [d.detail];
   if (typeof e.detail === "string") return [e.detail];
@@ -61,7 +65,7 @@ export function scopeReductionOf(e: unknown): { weeksLost: number[]; activeId: n
   const next = rec(inner.new);
   // video lane (fix-h-2026-10-18): the dialog words the weeks itself in the UI's language; `message` stays a fallback
   const newWeeks = Array.isArray(next?.weeks) ? next.weeks.map(Number).filter(Number.isFinite) : [];
-  return { weeksLost: lost, activeId: typeof active?.run_id === "number" ? active.run_id : null, runId: typeof next?.run_id === "number" ? next.run_id : null, newWeeks, message: String(inner.message_tr ?? inner.message ?? "") };
+  return { weeksLost: lost, activeId: typeof active?.run_id === "number" ? active.run_id : null, runId: typeof next?.run_id === "number" ? next.run_id : null, newWeeks, message: String((pageIsTurkish() ? inner.message_tr : inner.message_en) ?? inner.message ?? "") };
 }
 
 /** 409 `forced_breaks`: the hard rules the run breaks through forced moves with a reason (round-1 R1-S-01). */
@@ -70,8 +74,8 @@ export function forcedBreaksOf(e: unknown): { breaks: { rule: string; message: s
   if (b?.code !== "forced_breaks") return null;
   const list = Array.isArray(b.breaks) ? b.breaks.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : [];
   return {
-    breaks: list.map((x) => ({ rule: String(x.rule ?? ""), message: String(x.message ?? ""), reason: typeof x.reason === "string" ? x.reason : null })),
-    message: String(b.message_tr ?? b.message ?? ""),
+    breaks: list.map((x) => ({ rule: String(x.rule ?? ""), message: brokenText({ message: String(x.message ?? ""), message_tr: typeof x.message_tr === "string" ? x.message_tr : null, message_en: typeof x.message_en === "string" ? x.message_en : null }, pageIsTurkish()), reason: typeof x.reason === "string" ? x.reason : null })),
+    message: String((pageIsTurkish() ? b.message_tr : b.message_en) ?? b.message ?? ""),
   };
 }
 
@@ -90,6 +94,7 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
   const [scopeOk, setScopeOk] = useState(false);
   const [forcedOk, setForcedOk] = useState(false);
   const tr = locale === "tr";
+  const exam = run.kind === "EXAM"; // FL-R18-ADM-006: a run of exams speaks of exams
   const publish = useMutation({
     mutationFn: (o: { scope: boolean; forced: boolean }) => api.runs.activate(run.id, { confirmScopeReduction: o.scope, confirmForcedBreaks: o.forced }),
     onSuccess: () => {
@@ -147,8 +152,11 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
   // round-2 T-R2-26 (R1-M-14): every unplaced class from the truth's list; the diagnoses' labels only for a truth
   // stored before the list existed
   const unplaced = partial ? (truth?.unplaced_list.length ? truth.unplaced_list.map((u) => u.label) : [...new Set(run.diagnosis.filter((d) => sectionOf(d) === "unplaced").flatMap((d) => d.event_labels))]) : [];
-  // a week run replacing a published run: the weeks outside it leave the published timetable - an explicit tick
-  const needsScope = (weeks.length > 0 && published !== null) || reduction !== null;
+  // a week run: the weeks outside it leave the published timetable (or never get one, #71) - an explicit tick
+  const needsScope = weeks.length > 0 || reduction !== null;
+  const weeksText = weekList(weeks, tr ? "tr" : "en");
+  // "3. haftayı" / "3. ve 4. haftaları": the accusative of the week list
+  const weeksAcc = weeksText.replace(/haftalar$/, "haftaları").replace(/hafta$/, "haftayı");
   const forcedList = forcedRefusal?.breaks ?? (truth?.broken ?? []).filter((b) => b.explained).map((b) => ({ rule: b.rule, message: brokenText(b, tr), reason: b.reason }));
   const needsForced = forcedList.length > 0;
   const blocked = (Boolean(partial) && !partialOk) || (needsScope && !scopeOk) || (needsForced && !forcedOk);
@@ -180,11 +188,11 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
           </DialogHeader>
           <ul className="list-disc space-y-1 pl-5 type-callout text-label-1">
             <li>{published !== null ? t("runs.publish.replaces", { id: published }) : t("runs.publish.first")}</li>
-            {partial ? <li className="text-status-warning-fg">{t("runs.publish.partial", { placed: n(partial.placed), total: n(partial.total), missing: n(partial.total - partial.placed) })}</li> : null}
+            {partial ? <li className="text-status-warning-fg">{t(exam ? "runs.publish.partialExam" : "runs.publish.partial", { placed: n(partial.placed), total: n(partial.total), missing: n(partial.total - partial.placed) })}</li> : null}
             {truth?.verdict === "exceptions"
               ? truth.exceptions.map((e) => (
                   <li key={e.cause} className="text-status-warning-fg">
-                    {tr ? e.label.tr : e.label.en} · {n(e.classes)} {tr ? "ders" : "classes"}
+                    {tr ? e.label.tr : e.label.en} · {n(e.classes)} {tr ? (exam ? "sınav" : "ders") : exam ? "exams" : "classes"}
                   </li>
                 ))
               : null}
@@ -192,28 +200,14 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
               <li key={e.key} className="text-status-warning-fg">{t(`glass.report.exc.${e.key}`, { n: n(e.n), rules: (e.rules ?? []).join(", ") })}</li>
             ))}
           </ul>
-          {partial ? (
-            <div className="grid gap-2 rounded-xl bg-status-warning px-3 py-2" data-testid="publish-partial">
-              <p className="type-callout font-medium text-status-warning-fg">
-                {tr ? `Yerleşmeyen ${n(partial.total - partial.placed)} ders yayımlanan programda olmayacak:` : `${n(partial.total - partial.placed)} unplaced classes will not be in the published timetable:`}
-              </p>
-              {unplaced.length ? (
-                <ul className="max-h-32 overflow-y-auto pl-4 type-footnote text-label-1 [list-style:disc]" data-testid="publish-partial-list">
-                  {unplaced.map((u, i) => <li key={`${u}-${i}`} className="[content-visibility:auto]">{u}</li>)}
-                </ul>
-              ) : null}
-              <label className="flex min-h-11 items-center gap-2 type-callout text-label-1 pointer-fine:min-h-0">
-                <Checkbox checked={partialOk} onCheckedChange={(v) => setPartialOk(Boolean(v))} data-testid="publish-partial-ack" />
-                {tr ? "Eksik derslerle yayımlamayı onaylıyorum" : "I confirm publishing without these classes"}
-              </label>
-            </div>
-          ) : null}
           {needsScope ? (
             <div role={reduction ? "alert" : undefined} className="grid gap-1.5 rounded-xl bg-status-warning px-3 py-2 type-callout text-status-warning-fg" data-testid="publish-scope-reduction">
               <p className="font-medium">
                 {reduction
                   ? t(reduction.activeId ? "runs.publish.scopeLessActive" : "runs.publish.scopeLess", { weeks: weekList(reduction.weeksLost, tr ? "tr" : "en"), active: reduction.activeId ?? "" })
-                  : t("runs.publish.weeksOnly")}
+                  : published !== null
+                    ? t("runs.publish.weeksOnly")
+                    : t("runs.publish.weeksCoverOnly", { weeks: tr ? weeksAcc : weeksText })}
               </p>
               {reduction && reduction.newWeeks.length && reduction.activeId ? (
                 <p className="type-footnote text-label-1">{t("runs.publish.scopeDetail", { id: reduction.runId ?? run.id, weeks: weekList(reduction.newWeeks, tr ? "tr" : "en"), active: reduction.activeId, n: reduction.weeksLost.length })}</p>
@@ -222,17 +216,35 @@ export function PublishRunButton({ run, published, exceptions = [], truth = null
               ) : null}
               <label className="flex min-h-11 items-center gap-2 text-label-1 pointer-fine:min-h-0">
                 <Checkbox checked={scopeOk} onCheckedChange={(v) => setScopeOk(Boolean(v))} data-testid="publish-scope-ack" />
-                {t(weeks.length ? (published !== null ? "runs.publish.scopeAckWeeksActive" : "runs.publish.scopeAckWeeks") : published !== null ? "runs.publish.scopeAckActive" : "runs.publish.scopeAck", { weeks: weeks.length ? weekList(weeks, tr ? "tr" : "en") : "", active: published ?? "" })}
+                {weeks.length && published === null && !reduction
+                  ? t("runs.publish.scopeAckOnlyWeeks")
+                  : t(weeks.length ? (published !== null ? "runs.publish.scopeAckWeeksActive" : "runs.publish.scopeAckWeeks") : published !== null ? "runs.publish.scopeAckActive" : "runs.publish.scopeAck", { weeks: weeks.length ? weeksText : "", active: published ?? "" })}
+              </label>
+            </div>
+          ) : null}
+          {partial ? (
+            <div className="grid gap-2 rounded-xl bg-status-warning px-3 py-2" data-testid="publish-partial">
+              <p className="type-callout font-medium text-status-warning-fg">
+                {tr ? `Yerleşmeyen ${n(partial.total - partial.placed)} ${exam ? "sınav" : "ders"} yayımlanan programda olmayacak:` : `${n(partial.total - partial.placed)} unplaced ${exam ? "exams" : "classes"} will not be in the published timetable:`}
+              </p>
+              {unplaced.length ? (
+                <ul className="max-h-32 overflow-y-auto pl-4 type-footnote text-label-1 [list-style:disc]" data-testid="publish-partial-list">
+                  {unplaced.map((u, i) => <li key={`${u}-${i}`} className="[content-visibility:auto]">{u}</li>)}
+                </ul>
+              ) : null}
+              <label className="flex min-h-11 items-center gap-2 type-callout text-label-1 pointer-fine:min-h-0">
+                <Checkbox checked={partialOk} onCheckedChange={(v) => setPartialOk(Boolean(v))} data-testid="publish-partial-ack" />
+                {tr ? `Eksik ${exam ? "sınavlarla" : "derslerle"} yayımlamayı onaylıyorum` : `I confirm publishing without these ${exam ? "exams" : "classes"}`}
               </label>
             </div>
           ) : null}
           {needsForced ? (
             <div role={forcedRefusal ? "alert" : undefined} className="grid gap-1.5 rounded-xl bg-status-infeasible px-3 py-2 type-callout text-status-infeasible-fg" data-testid="publish-forced-breaks">
-              <p className="font-medium">{tr ? `Bu program ${n(forcedList.length)} kesin kuralı gerekçeli zorunlu taşımalarla bozuyor:` : `This timetable breaks ${n(forcedList.length)} hard rule(s) through forced moves with a reason:`}</p>
+              <p className="font-medium">{tr ? `Bu program ${n(forcedList.length)} kesin kuralı gerekçeli zorunlu taşımalarla bozuyor:` : `This timetable breaks ${n(forcedList.length)} hard ${forcedList.length === 1 ? "rule" : "rules"} through forced moves with a reason:`}</p>
               <ul className="list-disc pl-5 type-footnote text-label-1">
                 {forcedList.slice(0, 10).map((b, i) => (
                   <li key={`${b.rule}-${i}`}>
-                    {(tr ? BROKEN_RULE_TR[b.rule] : null) ?? b.rule}: {b.message}
+                    {(tr ? BROKEN_RULE_TR[b.rule] : null) ?? b.rule.replace(/_/g, " ")}: {b.message}
                     {b.reason ? ` · “${b.reason}”` : ""}
                   </li>
                 ))}

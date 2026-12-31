@@ -4,14 +4,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { stopAtRefusedDate } from "@/components/ui/date-field";
 import { api } from "@/lib/api/endpoints";
 import { useI18n } from "@/lib/i18n/provider";
+import { focusWhenDrawn } from "@/lib/focus-when-drawn";
 import { ConfirmDialog } from "./confirm-dialog";
 import { useStudio } from "./studio-context";
 
 interface GenerateCtx {
   generate: () => Promise<void>;
   busy: boolean;
+  /** why a run cannot start: the scope holds no class / no exam (#202); null = it can */
+  blockedBy: string | null;
 }
 const Ctx = createContext<GenerateCtx | null>(null);
 
@@ -29,6 +33,8 @@ export function GenerateProvider({ children }: { children: ReactNode }) {
   const { termId, kind, flush, runPrecheck, store, summary, local, goStep } = useStudio();
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState<number | null>(null);
+
+  const blockedBy = summary.ready && summary.classesIn === 0 ? t(kind === "EXAM" ? "studio.run.noExams" : "studio.run.noClasses") : null;
 
   const start = useCallback(async () => {
     setBusy(true);
@@ -52,7 +58,7 @@ export function GenerateProvider({ children }: { children: ReactNode }) {
       void qc.invalidateQueries({ queryKey: ["runs"] });
       goStep("run");
       toast.success(t("studio.run.started", { id: res.run_id }), { action: { label: t("studio.run.viewRun"), onClick: () => router.push(`/runs/${res.run_id}`) } });
-      window.requestAnimationFrame(() => document.getElementById("run-status-title")?.focus());
+      focusWhenDrawn(() => document.getElementById("run-status-title"));
     } catch (e) {
       toast.error(t("studio.run.startFailed", { reason: e instanceof Error ? e.message : String(e) }));
     } finally {
@@ -61,7 +67,9 @@ export function GenerateProvider({ children }: { children: ReactNode }) {
   }, [summary.lastGoodRunId, local.params, termId, kind, store, qc, goStep, t, router]);
 
   const generate = useCallback(async () => {
-    if (busy) return;
+    if (busy || stopAtRefusedDate()) return;
+    // the button is disabled; ⌘↵ says why nothing starts
+    if (blockedBy) return void toast(blockedBy);
     setBusy(true);
     const ok = await flush();
     if (!ok) {
@@ -77,21 +85,22 @@ export function GenerateProvider({ children }: { children: ReactNode }) {
     }
     // a failed pre-check never blocks Generate ("Couldn't check right now. You can still generate")
     await start();
-  }, [busy, flush, runPrecheck, start, t]);
+  }, [busy, blockedBy, flush, runPrecheck, start, t]);
 
   return (
-    <Ctx.Provider value={{ generate, busy }}>
+    <Ctx.Provider value={{ generate, busy, blockedBy }}>
       {children}
       <ConfirmDialog
         open={blocked !== null}
         onOpenChange={(v) => !v && setBlocked(null)}
         title={t("studio.check.blocked")}
-        description={t("studio.check.blockedConfirm", { n: blocked ?? 0 })}
+        description={t(kind === "EXAM" ? "studio.check.blockedConfirmExam" : "studio.check.blockedConfirm", { n: blocked ?? 0 })}
         confirmLabel={t("studio.check.fixFirst")}
         cancelLabel={t("studio.check.generateAnyway")}
         onConfirm={() => goStep("check")}
         onCancel={() => void start()}
         testId="blocked-confirm"
+        safeConfirm
       />
     </Ctx.Provider>
   );

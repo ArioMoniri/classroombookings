@@ -8,7 +8,7 @@
  * Pure functions, no React, no fetching: unit-tested.
  */
 import { HttpError } from "@/lib/api/client";
-import { DRAFT_STEPS, DraftIssue as DraftIssueZ, type CreatedIds, type DraftIssue, type DraftOp, type DraftStep, type PasteRow, type StepState, type Validation } from "@/lib/api/program-drafts";
+import { DRAFT_STEPS, DraftIssue as DraftIssueZ, type CopyOut, type CreatedIds, type DraftIssue, type DraftOp, type DraftStep, type PasteRow, type StepState, type Validation } from "@/lib/api/program-drafts";
 
 /* ------------------------------------------------------------------ steps */
 
@@ -56,6 +56,8 @@ export interface SectionP {
   key: string;
   label: string;
   enrolment: number | null;
+  /** the count of an earlier term (copied, not typed): the next import may replace it */
+  enrolment_estimated?: boolean;
   /** first and second instructor, no holes (the server indexes the non-empty refs) */
   instructors: InstructorRef[];
   /** sections of the term taught together (joint teaching: one meeting, the bridge merges them) */
@@ -205,6 +207,7 @@ export function readPayload(raw: unknown): Payload {
           key: str(s.key) || `s${i}x${j}`,
           label: str(s.label, String(j + 1)),
           enrolment: numOrNull(s.enrolment),
+          ...(pick(s, "enrolment_estimated", "enrolmentEstimated") ? { enrolment_estimated: true } : {}),
           instructors: arr(s.instructors).filter(Boolean).map((x) => {
             const o = obj(x);
             const ref: InstructorRef = {};
@@ -402,6 +405,27 @@ export function pasteDuplicates(existing: readonly CourseP[], rows: readonly Pas
   return dup;
 }
 
+/**
+ * An earlier programme's courses added to the draft: a course the draft already has (same code) is left as it is,
+ * the copied rows get keys of their own, and the programme's blank fields (unit, code prefix) are filled. The name
+ * stays the coordinator's.
+ */
+export function mergeCopied(p: Payload, from: Pick<CopyOut, "program" | "courses">): { payload: Payload; added: string[]; skipped: number } {
+  const have = new Set(p.courses.map((c) => normalizeCode(c.code).code).filter(Boolean));
+  const read = readPayload({ courses: from.courses }).courses;
+  const fresh = read
+    .filter((c) => !have.has(normalizeCode(c.code).code))
+    .map((c) => ({ ...c, key: newKey("c"), sections: c.sections.map((s) => ({ ...s, key: newKey("s") })) }));
+  const blankUnit = !p.program.faculty_name.trim() && p.program.faculty_id === null;
+  const program: ProgramP = {
+    ...p.program,
+    ...(blankUnit ? { faculty_id: from.program.faculty_id, faculty_name: from.program.faculty_name } : {}),
+    prefix: p.program.prefix.trim() ? p.program.prefix : from.program.prefix,
+    years: Math.max(p.program.years, from.program.years),
+  };
+  return { payload: { ...p, program, courses: [...p.courses, ...fresh] }, added: fresh.map((c) => c.key), skipped: read.length - fresh.length };
+}
+
 /* ------------------------------------------------------------------ weekly patterns */
 
 /** the theory splits offered for T hours (spec §4.6: T3 → "3 saat tek blok" · "2 + 1" · "1 + 1 + 1") */
@@ -486,6 +510,21 @@ export function hasError(v: Validation | null | undefined, path: string): boolea
 }
 export function stepState(v: Validation | null | undefined, step: Step): StepState | undefined {
   return v?.steps.find((s) => s.step === step);
+}
+const NOT_FILLED_YET = new Set(["no_name", "no_faculty", "no_courses"]);
+/**
+ * R15 ADM-006: what is still empty is not a mistake before the person had a turn at it. The "fill this in" errors of a
+ * step count once the step was tried (Devam was pressed on it, or it was left); every other error shows at once.
+ */
+export function afterTry(v: Validation, tried: ReadonlySet<Step>): Validation {
+  const show = (i: DraftIssue) => !(i.level === "error" && NOT_FILLED_YET.has(i.code) && !tried.has(i.step as Step));
+  if (v.issues.every(show)) return v;
+  const steps = v.steps.map((s): StepState => {
+    const errors = s.errors.filter(show);
+    if (errors.length === s.errors.length) return s;
+    return { ...s, errors, status: errors.length ? "error" : s.warnings.length ? "warning" : "empty" };
+  });
+  return { ...v, issues: v.issues.filter(show), steps };
 }
 /** the first error of a step that names a field (Devam with errors focuses it) */
 export function firstErrorPath(v: Validation | null | undefined, step: Step): string | null {

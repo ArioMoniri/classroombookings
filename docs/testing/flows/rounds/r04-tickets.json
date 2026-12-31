@@ -1,0 +1,757 @@
+{
+  "round": "R04",
+  "variant": "December 2026 finish loop (GitHub issues instead of roadmap lines); TR, tablet 768×1024 on cases 1–4 for all three personas",
+  "date": "2026-12-24",
+  "snapshot": {
+    "frontend": "0343387c",
+    "backend": "0343387c",
+    "note": "the stack holds the round-1/2 fix PRs #27-#31, #50-#53 and the follow-ups #77 but not the round-3 fix PRs #78-#82 (merged after the snapshot): issues #54-#76 keep fixed-pending-retest and are re-tested in R05"
+  },
+  "checked_at": "c606b15c",
+  "reports": [
+    "docs/testing/flows/rounds/r04-naive.md",
+    "docs/testing/flows/rounds/r04-academician.md",
+    "docs/testing/flows/rounds/r04-admin.md"
+  ],
+  "summary": {
+    "rows": {
+      "naive": "7 PASS · 9 FAIL (16 case rows) + 13 M-all rows (12 PASS, 1 FAIL) + 12 re-test rows (9 PASS, 1 FAIL, 2 NOT RUN)",
+      "academician": "12 PASS · 3 FAIL · 3 BLOCKED (18 rows) + re-tests #32 #33 #16 #38 #39 #42 #43 #45 PASS, #34 FAIL, #35 PASS (follow-up), #44 SKIP",
+      "admin": "15 PASS · 2 FAIL · 1 SKIP · 2 INCONCLUSIVE (20 rows) + re-tests #42 #38 #40 #44 #21 #22 PASS, #20 PASS desktop / phone INCONCLUSIVE, #41 FAIL, #43 FAIL"
+    },
+    "findings": 26,
+    "findings_note": "6 naive + 6 academician + 14 admin (ADM-008 is an owner decision, ACA-005 locator drift, ACA-003/NAI-004 re-seen on pending issues #66/#60, ADM-013 split: hub part → ENH, tab-label clipping = roadmap F-MA-2 re-seen, requirements loading = timing on a loaded host)",
+    "tickets": 19,
+    "severity": {
+      "blocker": 0,
+      "major": 5,
+      "minor": 14
+    },
+    "enhancements": 8,
+    "enhancement_issues": 3,
+    "verified": 17,
+    "verified_issues": [
+      16,
+      21,
+      22,
+      32,
+      33,
+      35,
+      36,
+      38,
+      39,
+      40,
+      42,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+    ],
+    "reopened": 3,
+    "reopened_issues": {
+      "37": "root cause at HEAD: include_busy=false drops too_small rows server-side (find_room.py:715) — real bug, label removed",
+      "41": "deep link lands at scrollY 0; search half PASS; remaining half = #99",
+      "43": "focus BODY after one-date cancel and audit undo; toast half fixed"
+    },
+    "label_kept_with_comment": {
+      "34": "PR #82 (after the snapshot) changes the /rooms route gate: re-check R05",
+      "20": "desktop PASS, phone 44 px not measurable (inbox filled): re-check R05"
+    },
+    "reseen_comments": [
+      60,
+      66
+    ],
+    "regressions": 1,
+    "regression_note": "#93: T-R2-20 / T-R1-26 (job id in the address) — severity raised minor → major",
+    "owner_decisions_no_ticket": 1
+  },
+  "tickets": [
+    {
+      "issue": 85,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/85",
+      "title": "FLT R4 · backend · A staff member cannot export her own bookings: GET /bookings/export.csv needs system.export_bookings",
+      "severity": "major",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/api/v1/bookings.py",
+        "smartsched/backend/app/services/bookings_export.py",
+        "smartsched/backend/app/services/bookings_perms.py",
+        "smartsched/backend/tests/test_flt_r4_lane_be.py (new)"
+      ],
+      "cases": [
+        "R04-USR-1 desktop",
+        "R04-USR-1 phone",
+        "R04-USR-1 tablet"
+      ],
+      "findings": [
+        "FL-R4-NAI-001 (backend half)"
+      ],
+      "linked": [
+        88
+      ],
+      "lane": "BE"
+    },
+    {
+      "issue": 86,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/86",
+      "title": "FLT R4 · backend · \"Bu haftayı Excel'e aktar\" answers 422 for week 3 of a 14-week term whose week table holds only weeks 1–2",
+      "severity": "major",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/api/v1/runs.py",
+        "smartsched/backend/app/services/publish_guard.py",
+        "smartsched/backend/tests/test_flt_r4_lane_be.py (new)"
+      ],
+      "cases": [
+        "R04-ADM-7 desktop (F-10 S09)"
+      ],
+      "findings": [
+        "FL-R4-ADM-010 (backend half)"
+      ],
+      "linked": [
+        101
+      ],
+      "lane": "BE"
+    },
+    {
+      "issue": 87,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/87",
+      "title": "FLT R4 · backend · A 0-byte upload is refused in English (\"bos.csv: empty file\") while every other intake refusal is Turkish",
+      "severity": "minor",
+      "area": "backend",
+      "stream": null,
+      "files": [
+        "smartsched/backend/app/api/v1/council.py",
+        "smartsched/backend/app/council/i18n.py",
+        "smartsched/backend/tests/test_flt_r4_lane_be.py (new)"
+      ],
+      "cases": [
+        "R04-ADM-4 desktop",
+        "R04-ADM-4 tablet",
+        "R04-ADM-4 phone"
+      ],
+      "findings": [
+        "FL-R4-ADM-006 (backend half)"
+      ],
+      "linked": [
+        96
+      ],
+      "lane": "BE"
+    },
+    {
+      "issue": 88,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/88",
+      "title": "FLT R4 · shell-bookings · /my-bookings offers no \"Dışa aktar\" to staff and academicians: the export card is gated on the admin-wide permission",
+      "severity": "major",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/bookings/my-bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/my-bookings-view.test.tsx",
+        "smartsched/frontend/src/lib/api/crbs.ts"
+      ],
+      "cases": [
+        "R04-USR-1 desktop",
+        "R04-USR-1 phone",
+        "R04-USR-1 tablet"
+      ],
+      "findings": [
+        "FL-R4-NAI-001 (frontend half)"
+      ],
+      "linked": [
+        85
+      ],
+      "lane": "FE-1"
+    },
+    {
+      "issue": 89,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/89",
+      "title": "FLT R4 · shell-bookings · A holiday renders 360 dead \"Tatil\" cells and a \"Rezerve edilemez\" sheet instead of the closed-day notice with \"sonraki gün\"",
+      "severity": "major",
+      "area": "shell-bookings",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/bookings/closed-day.tsx",
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/free-slots-list.tsx",
+        "smartsched/frontend/src/components/bookings/book-sheet.tsx"
+      ],
+      "cases": [
+        "R04-USR-7 desktop",
+        "R04-USR-7 phone"
+      ],
+      "findings": [
+        "FL-R4-NAI-002"
+      ],
+      "linked": [],
+      "lane": "FE-1"
+    },
+    {
+      "issue": 90,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/90",
+      "title": "FLT R4 · shell-bookings · The empty \"Geçmiş\" and \"Yaklaşan\" states of Rezervasyonlarım tell the user where to go but give no link",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/bookings/my-bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/my-bookings-view.test.tsx"
+      ],
+      "cases": [
+        "R04-USR-6 desktop",
+        "R04-USR-6 phone"
+      ],
+      "findings": [
+        "FL-R4-NAI-003"
+      ],
+      "linked": [],
+      "lane": "FE-1"
+    },
+    {
+      "issue": 91,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/91",
+      "title": "FLT R4 · mobile · Find-room result room links are 37 px wide on touch (M-02): the link is only as wide as \"A 105\"",
+      "severity": "minor",
+      "area": "mobile",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/findroom/find-room-view.tsx",
+        "smartsched/frontend/src/components/findroom/find-room-view.test.tsx"
+      ],
+      "cases": [
+        "R04-M-all@/find-room phone",
+        "RT #35 phone + tablet"
+      ],
+      "findings": [
+        "FL-R4-NAI-006",
+        "FL-R4-ACA-002"
+      ],
+      "linked": [],
+      "lane": "FE-1"
+    },
+    {
+      "issue": 92,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/92",
+      "title": "FLT R4 · mobile · Rezervasyonlarım phone: the fixed \"Boş derslik bul\" capsule covers the Takvime eşitle card at rest",
+      "severity": "minor",
+      "area": "mobile",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/bookings/my-bookings-view.tsx"
+      ],
+      "cases": [
+        "RT-38/39 phone"
+      ],
+      "findings": [
+        "FL-R4-ACA-006"
+      ],
+      "linked": [],
+      "lane": "FE-1"
+    },
+    {
+      "issue": 93,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/93",
+      "title": "FLT R4 · p19-ui · Starting an intake job leaves the browser on /onboarding with no job in the address (regression of T-R2-20 / T-R1-26)",
+      "severity": "major",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/onboarding/onboarding-flow.tsx",
+        "smartsched/frontend/src/components/onboarding/onboarding-flow.test.tsx"
+      ],
+      "cases": [
+        "R04-ADM-1 S03 desktop",
+        "R04-ADM-2 desktop"
+      ],
+      "findings": [
+        "FL-R4-ADM-001"
+      ],
+      "linked": [],
+      "lane": "FE-2"
+    },
+    {
+      "issue": 94,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/94",
+      "title": "FLT R4 · p19-ui · \"Engelleyenlerin hepsini onayla\" leaves \"1 engelleyen · 1 karar bekliyor\" on screen, no confirmation, focus on <body>",
+      "severity": "minor",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/onboarding/review-panel.tsx",
+        "smartsched/frontend/src/components/onboarding/review-panel.test.tsx",
+        "smartsched/frontend/src/components/onboarding/onboarding-flow.tsx"
+      ],
+      "cases": [
+        "R04-ADM-2 S05 desktop"
+      ],
+      "findings": [
+        "FL-R4-ADM-004"
+      ],
+      "linked": [],
+      "lane": "FE-2"
+    },
+    {
+      "issue": 95,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/95",
+      "title": "FLT R4 · p19-ui · No row-level İnceleme before the commit: the rows panel lists only AI-read pending rows, so a 3 104-row job shows none",
+      "severity": "minor",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/onboarding/rows-panel.tsx",
+        "smartsched/frontend/src/components/onboarding/onboarding-flow.tsx",
+        "smartsched/frontend/src/lib/api/council.ts"
+      ],
+      "cases": [
+        "R04-ADM-2 S06 desktop"
+      ],
+      "findings": [
+        "FL-R4-ADM-005"
+      ],
+      "linked": [],
+      "lane": "FE-2"
+    },
+    {
+      "issue": 96,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/96",
+      "title": "FLT R4 · p19-ui · A refused upload shows two toasts: the per-file sentence and the generic \"Sunucu bu isteği kabul etmedi.\"",
+      "severity": "minor",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/onboarding/onboarding-flow.tsx",
+        "smartsched/frontend/src/components/onboarding/file-drop.tsx",
+        "smartsched/frontend/src/lib/api/council.ts"
+      ],
+      "cases": [
+        "R04-ADM-4 desktop",
+        "R04-ADM-4 tablet",
+        "R04-ADM-4 phone"
+      ],
+      "findings": [
+        "FL-R4-ADM-006 (frontend half)"
+      ],
+      "linked": [
+        87
+      ],
+      "lane": "FE-2"
+    },
+    {
+      "issue": 97,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/97",
+      "title": "FLT R4 · p19-ui · Intake copy: the hidden-sheet note repeats per row, phase words carry a space before the colon, the commit toast glues six lines",
+      "severity": "minor",
+      "area": "p19-ui",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/onboarding/council-progress.tsx",
+        "smartsched/frontend/src/components/onboarding/copy.ts",
+        "smartsched/frontend/src/components/onboarding/commit-panel.tsx",
+        "smartsched/frontend/src/components/onboarding/commit-panel.test.ts"
+      ],
+      "cases": [
+        "R04-ADM-1 S03 desktop",
+        "R04-ADM-3 S08 desktop"
+      ],
+      "findings": [
+        "FL-R4-ADM-002",
+        "FL-R4-ADM-007"
+      ],
+      "linked": [],
+      "lane": "FE-2"
+    },
+    {
+      "issue": 98,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/98",
+      "title": "FLT R4 · mobile · The intake commit panel's term-code input is 34 px tall on the tablet (M-02)",
+      "severity": "minor",
+      "area": "mobile",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/onboarding/review-panel.tsx",
+        "smartsched/frontend/src/components/onboarding/review-panel.test.tsx"
+      ],
+      "cases": [
+        "R04-ADM-1 M-all@/onboarding/1 tablet"
+      ],
+      "findings": [
+        "FL-R4-ADM-003"
+      ],
+      "linked": [],
+      "lane": "FE-2"
+    },
+    {
+      "issue": 99,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/99",
+      "title": "FLT R4 · shell-bookings · /admin/settings#approval-mode from the Kurulum search lands at the top of the page: the hash is not honoured once the settings load",
+      "severity": "minor",
+      "area": "shell-bookings",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/admin/org-settings.tsx",
+        "smartsched/frontend/src/components/admin/org-settings-r1.test.tsx"
+      ],
+      "cases": [
+        "RT #41 desktop"
+      ],
+      "findings": [
+        "FL-R4-ADM-014"
+      ],
+      "linked": [
+        41
+      ],
+      "lane": "FE-2"
+    },
+    {
+      "issue": 100,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/100",
+      "title": "FLT R4 · importer-intake · The season hint names \"Bahar 2027\" for a 2026 Bahar file: the year in the file name is ignored",
+      "severity": "minor",
+      "area": "importer-intake",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/import/term-hint.ts",
+        "smartsched/frontend/src/components/import/term-hint.test.ts (new)",
+        "smartsched/frontend/src/components/import/import-preview.tsx"
+      ],
+      "cases": [
+        "R04-ADM-6 desktop"
+      ],
+      "findings": [
+        "FL-R4-ADM-009"
+      ],
+      "linked": [],
+      "lane": "FE-2"
+    },
+    {
+      "issue": 101,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/101",
+      "title": "FLT R4 · studio-calendar · Excel export opens a blank tab or raw 422 JSON: the toolbar uses window.open instead of a download with a busy state and an error toast",
+      "severity": "minor",
+      "area": "studio-calendar",
+      "stream": null,
+      "files": [
+        "smartsched/frontend/src/components/timetable/calendar-view.tsx",
+        "smartsched/frontend/src/components/timetable/capsule-toolbar.tsx",
+        "smartsched/frontend/src/components/timetable/use-calendar-data.test.tsx"
+      ],
+      "cases": [
+        "R04-ADM-7 desktop"
+      ],
+      "findings": [
+        "FL-R4-ADM-010 (frontend half)",
+        "FL-R4-ADM-011"
+      ],
+      "linked": [
+        86
+      ],
+      "lane": "FE-3"
+    },
+    {
+      "issue": 102,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/102",
+      "title": "FLT R4 · mobile · Dashboard heat-map day cells are 40 × 32 px links at 768 (M-02)",
+      "severity": "minor",
+      "area": "mobile",
+      "stream": "mobile",
+      "files": [
+        "smartsched/frontend/src/components/dashboard/utilisation-heatmap.tsx",
+        "smartsched/frontend/src/components/dashboard/fix-k-dashboard.test.tsx"
+      ],
+      "cases": [
+        "R04-M-all@/dashboard tablet"
+      ],
+      "findings": [
+        "FL-R4-ADM-012"
+      ],
+      "linked": [],
+      "lane": "FE-3"
+    },
+    {
+      "issue": 103,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/103",
+      "title": "FLT R4 · p19-ui · Geçmişim term sections: the heading is not the toggle and only a 24 px chevron expands \"Bahar 2026\"",
+      "severity": "minor",
+      "area": "p19-ui",
+      "stream": "design",
+      "files": [
+        "smartsched/frontend/src/components/moderation/request-timeline.tsx",
+        "smartsched/frontend/src/components/moderation/request-timeline.test.tsx (new)"
+      ],
+      "cases": [
+        "R04-ACA-3 desktop",
+        "R04-ACA-3 phone",
+        "R04-ACA-3 tablet"
+      ],
+      "findings": [
+        "FL-R4-ACA-004"
+      ],
+      "linked": [],
+      "lane": "FE-3"
+    }
+  ],
+  "builder_lanes": [
+    {
+      "lane": "BE",
+      "name": "backend · own-bookings CSV scope, week-table fallback for the run export, Turkish empty-file refusal, too_small rows kept for the largest-rooms hint (#37)",
+      "owner_area": "backend",
+      "issues": [
+        85,
+        86,
+        87,
+        37
+      ],
+      "files": [
+        "smartsched/backend/app/api/v1/bookings.py",
+        "smartsched/backend/app/services/bookings_export.py",
+        "smartsched/backend/app/services/bookings_perms.py",
+        "smartsched/backend/app/api/v1/runs.py",
+        "smartsched/backend/app/services/publish_guard.py",
+        "smartsched/backend/app/api/v1/council.py",
+        "smartsched/backend/app/council/i18n.py",
+        "smartsched/backend/app/services/find_room.py",
+        "smartsched/backend/tests/test_flt_r4_lane_be.py (new)"
+      ],
+      "note": "#37's root cause is server-side (find_room.py:715 drops too_small rows when include_busy is false): keep them when nothing is free and a headcount is given; no frontend change. One PR, one commit per issue; every new text carries message_tr + message_en."
+    },
+    {
+      "lane": "FE-1",
+      "name": "shell-bookings · own export card, holiday closed-day notice, empty-state links, find-room link width, phone capsule padding, #43 focus targets",
+      "owner_area": "shell-bookings",
+      "issues": [
+        88,
+        89,
+        90,
+        91,
+        92,
+        43
+      ],
+      "files": [
+        "smartsched/frontend/src/components/bookings/my-bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/my-bookings-view.test.tsx",
+        "smartsched/frontend/src/components/bookings/closed-day.tsx",
+        "smartsched/frontend/src/components/bookings/bookings-view.tsx",
+        "smartsched/frontend/src/components/bookings/free-slots-list.tsx",
+        "smartsched/frontend/src/components/bookings/book-sheet.tsx",
+        "smartsched/frontend/src/components/bookings/booking-detail-sheet.tsx",
+        "smartsched/frontend/src/components/bookings/booking-detail-sheet.test.tsx",
+        "smartsched/frontend/src/components/bookings/focus-after.ts",
+        "smartsched/frontend/src/components/bookings/*.test.tsx",
+        "smartsched/frontend/src/components/audit/audit-view.tsx",
+        "smartsched/frontend/src/components/audit/audit-view.test.tsx",
+        "smartsched/frontend/src/components/findroom/find-room-view.tsx",
+        "smartsched/frontend/src/components/findroom/find-room-view.test.tsx",
+        "smartsched/frontend/src/lib/api/crbs.ts"
+      ],
+      "note": "#43 stays the ticket for the two focus targets (comment of 2026-12-24 has the evidence). Strings: reuse existing keys where possible; new keys go through lane FE-2 (owner of messages/*.json this round) — list them in the PR body."
+    },
+    {
+      "lane": "FE-2",
+      "name": "intake + admin settings + import hint · job address, bulk-approve feedback, row-level review, one toast per refusal, copy polish, term-code height, hash scroll-on-ready, season year, ENH Farkı göster primary — owner of messages/{tr,en}.json this round",
+      "owner_area": "p19-ui",
+      "issues": [
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        106
+      ],
+      "files": [
+        "smartsched/frontend/src/components/onboarding/onboarding-flow.tsx",
+        "smartsched/frontend/src/components/onboarding/onboarding-flow.test.tsx",
+        "smartsched/frontend/src/components/onboarding/review-panel.tsx",
+        "smartsched/frontend/src/components/onboarding/review-panel.test.tsx",
+        "smartsched/frontend/src/components/onboarding/rows-panel.tsx",
+        "smartsched/frontend/src/components/onboarding/file-drop.tsx",
+        "smartsched/frontend/src/components/onboarding/council-progress.tsx",
+        "smartsched/frontend/src/components/onboarding/copy.ts",
+        "smartsched/frontend/src/components/onboarding/commit-panel.tsx",
+        "smartsched/frontend/src/components/onboarding/commit-panel.test.ts",
+        "smartsched/frontend/src/lib/api/council.ts",
+        "smartsched/frontend/src/components/providers.tsx",
+        "smartsched/frontend/src/components/admin/org-settings.tsx",
+        "smartsched/frontend/src/components/admin/org-settings-r1.test.tsx",
+        "smartsched/frontend/src/components/import/term-hint.ts",
+        "smartsched/frontend/src/components/import/term-hint.test.ts (new)",
+        "smartsched/frontend/src/components/import/import-preview.tsx",
+        "smartsched/frontend/messages/tr.json",
+        "smartsched/frontend/messages/en.json"
+      ],
+      "note": "#99 closes together with #41 (label removed). Rows panel (#95): frontend only; if the rows API needs paging, ask lane BE in the PR body, do not edit council.py. After touching messages/*.json run `cd smartsched/backend && python3 -m tools.crbs_lang_import` and commit the derived files."
+    },
+    {
+      "lane": "FE-3",
+      "name": "timetable export download, dashboard heat cells, history header toggle, ENH Kurulum hub disclosure, ENH settings redirects for bookers",
+      "owner_area": "studio-calendar / p19-ui / shell-bookings (disjoint files)",
+      "issues": [
+        101,
+        102,
+        103,
+        104,
+        105
+      ],
+      "files": [
+        "smartsched/frontend/src/components/timetable/calendar-view.tsx",
+        "smartsched/frontend/src/components/timetable/capsule-toolbar.tsx",
+        "smartsched/frontend/src/components/timetable/use-calendar-data.test.tsx",
+        "smartsched/frontend/src/components/dashboard/utilisation-heatmap.tsx",
+        "smartsched/frontend/src/components/dashboard/fix-k-dashboard.test.tsx",
+        "smartsched/frontend/src/components/moderation/request-timeline.tsx",
+        "smartsched/frontend/src/components/moderation/request-timeline.test.tsx (new)",
+        "smartsched/frontend/src/components/admin/admin-overview.tsx",
+        "smartsched/frontend/src/components/admin/admin-overview.test.tsx",
+        "smartsched/frontend/src/components/settings/settings-redirects.ts",
+        "smartsched/frontend/src/components/settings/settings-redirects.test.ts",
+        "smartsched/frontend/src/app/(app)/settings/page.tsx"
+      ],
+      "note": "#101 (export) pairs with #86 (BE): the frontend part lands independently (error toast + blob download). New strings via lane FE-2."
+    }
+  ],
+  "enhancements": [
+    {
+      "rank": 1,
+      "score": 4.5,
+      "personas": "admin",
+      "what": "Kurulum hub progressive disclosure: checklist + group headers first, rows on expand",
+      "maps_to": "PER-F07 / owner: admin UI overwhelming",
+      "flows": "R04-ADM-8",
+      "issue": 104,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/104",
+      "title": "ENH R4 · shell-bookings · Kurulum hub progressive disclosure: checklist and group headers first, the 23 rows on expand",
+      "files": [
+        "smartsched/frontend/src/components/admin/admin-overview.tsx",
+        "smartsched/frontend/src/components/admin/admin-overview.test.tsx"
+      ]
+    },
+    {
+      "rank": 2,
+      "score": 4.0,
+      "personas": "academician, staff",
+      "what": "Old /settings?tab= links for bookers redirect to Tercihler / Profil, not an admin refusal page",
+      "maps_to": "new (#42 follow-up)",
+      "flows": "RT #42 (ACA)",
+      "issue": 105,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/105",
+      "title": "ENH R4 · shell-bookings · Old /settings?tab= links for bookers land on an admin refusal page: redirect them to Tercihler / Profil instead",
+      "files": [
+        "smartsched/frontend/src/components/settings/settings-redirects.ts",
+        "smartsched/frontend/src/components/settings/settings-redirects.test.ts",
+        "smartsched/frontend/src/app/(app)/settings/page.tsx"
+      ]
+    },
+    {
+      "rank": 3,
+      "score": 3.0,
+      "personas": "admin",
+      "what": "Commit panel: \"Farkı göster\" primary until the diff has run, then \"Yaz\"",
+      "maps_to": "F-08 order",
+      "flows": "R04-ADM-3",
+      "issue": 106,
+      "url": "https://github.com/ariomoniri/classroombookings/issues/106",
+      "title": "ENH R4 · p19-ui · Intake commit panel: \"Farkı göster\" is the primary action until the diff has run; \"Yaz\" becomes primary after",
+      "files": [
+        "smartsched/frontend/src/components/onboarding/commit-panel.tsx",
+        "smartsched/frontend/src/components/onboarding/commit-panel.test.ts"
+      ]
+    },
+    {
+      "rank": 4,
+      "score": 2.0,
+      "personas": "admin",
+      "what": "Compare page with an incompatible ?a=&b= pair pre-selects a compatible B instead of keeping the bad pair in both pickers",
+      "maps_to": "new",
+      "flows": "R04-ADM-7 compare"
+    },
+    {
+      "rank": 5,
+      "score": 1.5,
+      "personas": "admin",
+      "what": "Timetable toolbar at 1440: \"Pano biçimi\" and \"Konu\" behind \"Diğer\" (14 controls + search today)",
+      "maps_to": "new",
+      "flows": "R04-ADM-7"
+    },
+    {
+      "rank": 6,
+      "score": 1.5,
+      "personas": "admin",
+      "what": "Intake commit: one \"Hangi döneme?\" control listing the existing terms + \"Yeni dönem…\" instead of a radio and a free-text term code apart",
+      "maps_to": "new",
+      "flows": "R04-ADM-3"
+    },
+    {
+      "rank": 7,
+      "score": 1.0,
+      "personas": "admin",
+      "what": "Intake review groups the 25 \"bilinmeyen derslik\" warnings into one card with a single decision",
+      "maps_to": "new",
+      "flows": "R04-ADM-2 S05"
+    },
+    {
+      "rank": 8,
+      "score": 1.0,
+      "personas": "admin",
+      "what": "/import kind cards collapse once a file is dropped (the detected-kind banner already names the kind)",
+      "maps_to": "new",
+      "flows": "R04-ADM-6"
+    }
+  ],
+  "roadmap_reseen": [
+    {
+      "item": "F-MA-2 (ROADMAP: tab labels clipped at 320/390, part done)",
+      "evidence": "R04-ADM-8 phone+tablet: 'Talepler 99+' label clipped on every route (logs/M-phone-admin.json m09)",
+      "action": "no issue; the badge count is the planning requests needing review, correct data"
+    },
+    {
+      "item": "P19-T1 (academician's own timetable) + CAL-04 (.ics engine built)",
+      "evidence": "R04-ACA-1 BLOCKED: /timetable?subject=instructor:157 refused page-level, no export-ics",
+      "action": "comment on #66 (Takvime ekle via PR #81, pending retest); no new issue"
+    }
+  ],
+  "owner_decisions": [
+    {
+      "topic": "Intake commit undo (P19-I-09): the confirm says 'Geri alınamaz' while F-08 S14 adopts a 30-day undo",
+      "evidence": "R04-ADM-3 FL-R4-ADM-008",
+      "recommended": "keep the honest 'Geri alınamaz' until the undo is built; update F-08 S14 to report which one the product says (tests area)"
+    }
+  ],
+  "notes": [
+    "FL-R4-ACA-005 locator drift (book-notes, mine-totals, Kullanımım, my-load on the phone, timetable-no-access): trivial, for the test planner; no issue.",
+    "FL-R4-ADM-013 requirements card still loading at 4 s: host load 4.7-6.3 with three testers; measure again on an idle stack before a perf ticket.",
+    "'Administrator' as the creator name in on-behalf lines is the seeded admin account's display name on the recording stack: stack note, not a bug.",
+    "R04-ADM-2 column mapping SKIP: both structured files took the fast:planning-list path; the case needs a file with ambiguous headers (test planner).",
+    "Department catalogue duplicates/typo (PER-F23 reopened by the tester) remain importer data (PER-F05); folded in the picker by PR #82 (#60); an admin rename in /admin/departments is the product path (case R11-ACA-7)."
+  ],
+  "retest_list_r05": {
+    "naive": [
+      "#57 #59 #60 #61 #62 (PR #82) on /bookings + /rooms",
+      "#37 after the BE fix (200 kişi → fr-largest with 156)",
+      "#85 #88 #90 (own export)",
+      "#89 holiday 2027-04-23 desktop+phone",
+      "#91 #92 phone M-02/M-05"
+    ],
+    "academician": [
+      "#34 + #57 room page (PR #82)",
+      "#63 #55 Taleplerim terms (PR #81/#79)",
+      "#64 #65 #66 Derslerim today marker, phone sheets, Takvime ekle (PR #81)",
+      "#58 #54 theme on the account",
+      "#103 Geçmişim header toggle"
+    ],
+    "admin": [
+      "#41 + #99 deep link scroll",
+      "#43 focus after cancel/undo",
+      "#20 phone 44 px on an empty inbox",
+      "#67-#76 studio/calendar (PR #78/#80)",
+      "#86 #101 week export",
+      "#93-#98 intake",
+      "#102 heat cells tablet"
+    ]
+  }
+}

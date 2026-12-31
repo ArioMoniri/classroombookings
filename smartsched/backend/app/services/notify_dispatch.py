@@ -31,6 +31,19 @@ timetable is published, sent by :func:`app.services.moderation.publish_digest`).
 as the outbox ``kind`` with ``_`` for ``.`` (``booking_created``, ``approval_requested``, ``timetable_published``), so
 the outbox screen and its filters keep their names.
 
+Quiet hours
+-----------
+A person may set quiet hours (:class:`QuietHours`, e.g. 22:00-07:00 institution time) next to the switches. A notice
+raised inside them lands in the app at once, but its e-mail and its messages to the person's linked addresses are
+queued for the end of the quiet hours (``Notice.not_before``). :data:`URGENT` events and mandatory ones go out as
+always, and so does a post in a department channel, which belongs to nobody's night.
+
+Digest
+------
+``Preferences.digest`` (``off`` by default, ``daily``, ``weekly``) asks for one summary in the app and by e-mail
+(:mod:`app.services.notify_digest`, event :data:`DIGEST_EVENT`). The choice is its only switch, so the event is not in
+the matrix.
+
 Extension point: a third channel
 --------------------------------
 An external integration provider (chosen after the research in docs/product/2026-10-15-integrations-options.md) is
@@ -60,12 +73,15 @@ import json
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, time, timedelta
 from typing import Any, ClassVar
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.importers import normalize as n
 from app.models import InAppNotification, NotificationDelivery, User
 from app.models.base import utcnow
 from app.services import bookings_notify as mail
@@ -77,7 +93,7 @@ PREFS_KEY = "notification_prefs"  # settings row user.<id>.notification_prefs (J
 
 #: event -> (Turkish label, English label) as shown in the preferences screen
 EVENTS: dict[str, tuple[str, str]] = {
-    "approval.requested": ("Onayımı bekleyen yeni oda talepleri", "New room requests awaiting my approval"),
+    "approval.requested": ("Onayımı bekleyen yeni derslik talepleri", "New room requests awaiting my approval"),
     "approval.approved": ("Talebim onaylandı", "My request was approved"),
     "approval.rejected": ("Talebim reddedildi (gerekçesiyle)", "My request was declined (with the reason)"),
     "approval.withdrawn": (
@@ -88,7 +104,7 @@ EVENTS: dict[str, tuple[str, str]] = {
     # the CRBS booking e-mails (app.services.bookings_notify), same templates and outbox kinds as before
     "booking.created": ("Biri benim adıma rezervasyon yaptı", "Someone booked a room for me"),
     "booking.cancelled": ("Rezervasyonum iptal edildi", "My booking was cancelled"),
-    "room_owner.booking": ("Sorumlu olduğum odaya rezervasyon yapıldı", "A room I look after was booked"),
+    "room_owner.booking": ("Sorumlu olduğum dersliğe rezervasyon yapıldı", "A room I look after was booked"),
     # Phase 19 publish digest (owner decision: in-app + one e-mail digest per affected academician;
     # app.services.moderation.publish_digest, POST /runs/{id}/activate {"notify_people": true})
     "timetable.published": ("Yayınlanan planda derslerim değişti", "My classes changed in a published timetable"),
@@ -96,6 +112,11 @@ EVENTS: dict[str, tuple[str, str]] = {
     "booking.conflict_resolved": (
         "Rezervasyonum yayınlanan programa göre değişti",
         "My booking changed to fit a published timetable",
+    ),
+    # W3E-20: a published timetable took the room of a booking (app.services.booking_conflicts.detect)
+    "booking.displaced": (
+        "Rezervasyonum yayınlanan programla çakıştı",
+        "My booking clashes with a published timetable",
     ),
     # P19-T2 "Tercih ekle": the coordinator's decision on an academician's own preference
     # (app.services.teacher_preferences.decide; a rejection carries the coordinator's reason)
@@ -123,6 +144,15 @@ EVENTS: dict[str, tuple[str, str]] = {
         "My recurring booking (or a series I approved) changed",
     ),
     "approval.submitted": ("Talebim alındı", "My request was received"),
+    # W3E-23: the running offer of the waiting list (app.services.booking_waits, kind waitlist_offer)
+    "waitlist.offer": ("Beklediğim derslik boşaldı", "A room I am waiting for is free"),
+}
+#: events only these permissions receive (app.services.ops_alerts, app.api.v1.integrations): the switches are not
+#: offered to anybody else (#295)
+ADMIN_EVENTS: dict[str, frozenset[str]] = {
+    "ops.alert": frozenset({"setup.settings", "planning.admin"}),
+    "integration.error": frozenset({"setup.settings"}),
+    "integration.secret_expiring": frozenset({"setup.settings"}),
 }
 
 #: Mandatory events (owner decision 2026-10-18, emails.md §8): security and legal notices. They always reach the
@@ -141,6 +171,10 @@ MANDATORY: dict[str, tuple[str, str]] = {
     ),
 }
 MANDATORY_CHANNELS = ("in_app", "email")
+DIGEST_EVENT = "digest.periodic"
+DIGESTS = ("off", "daily", "weekly")
+#: sent during quiet hours too: a system alert is acted on now, a reminder is worthless after its booking
+URGENT = frozenset({"ops.alert", "booking.reminder"})
 
 
 def is_mandatory(event: str) -> bool:
@@ -175,6 +209,13 @@ class Notice:
     read: bool = False
     #: a security / legal notice: reaches the built-in channels whatever the preferences (see :data:`MANDATORY`)
     mandatory: bool = False
+    #: the in-app row's ``kind`` when it is finer than the preference event (#38: ``booking.created_for_you`` under
+    #: the ``booking.created`` switch); the e-mail keeps the event's outbox kind and template
+    kind: str | None = None
+    #: set by :func:`dispatch` during the recipient's quiet hours (naive UTC): a channel that rings holds until then
+    not_before: datetime | None = None
+    #: only these channels (the person's switches still apply); ``None`` = every channel
+    channels: frozenset[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -215,7 +256,7 @@ class InAppChannel(ChannelAdapter):
     async def send(self, session: AsyncSession, user: User, notice: Notice) -> Delivery:
         row = InAppNotification(
             user_id=user.id,
-            kind=notice.event[:32],
+            kind=(notice.kind or notice.event)[:32],
             title=notice.title[:255],
             body=notice.body,
             link=notice.link,
@@ -238,6 +279,8 @@ class EmailChannel(ChannelAdapter):
         return bool(user.email)
 
     async def send(self, session: AsyncSession, user: User, notice: Notice) -> Delivery:
+        from app.services import mail_details  # imports this module through the channel texts
+
         row = await mail.notify(
             session,
             kind=notice.event.replace(".", "_")[:32],
@@ -249,7 +292,11 @@ class EmailChannel(ChannelAdapter):
             # wave 3b W3-MAIL: the themed HTML's button and language (the plain text stays the bell's body)
             link=notice.link,
             locale=await mail._language(session, user),
+            details=mail_details.facts(notice.data),
         )
+        if notice.not_before is not None and row.status == mail.QUEUED:
+            row.next_attempt_at = notice.not_before
+            await session.flush()
         # the outbox row is the e-mail's own record (PENDING -> SENT / FAILED, or UNSENT without SMTP / address)
         return Delivery(self.name, "sent", ref_id=row.id, detail=row.status)
 
@@ -286,13 +333,58 @@ def unregister_channel(name: str) -> None:
 # --------------------------------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class QuietHours:
+    """``start`` to ``end`` as ``HH:MM`` in the institution's time zone; past midnight when ``end`` is earlier."""
+
+    enabled: bool = False
+    start: str = "22:00"
+    end: str = "07:00"
+
+    @classmethod
+    def parse(cls, raw: Any) -> QuietHours:
+        if not isinstance(raw, Mapping):
+            return cls()
+        start, end = _clock(raw.get("start")), _clock(raw.get("end"))
+        if start is None or end is None or start == end:
+            return cls()
+        return cls(bool(raw.get("enabled")), start, end)
+
+    def dump(self) -> dict[str, Any]:
+        return {"enabled": self.enabled, "start": self.start, "end": self.end}
+
+    def ends_at(self, now: datetime, tz: ZoneInfo) -> datetime | None:
+        """When the quiet hours that hold at ``now`` end (both naive UTC); ``None`` outside them."""
+        if not self.enabled:
+            return None
+        local = now.replace(tzinfo=UTC).astimezone(tz)
+        start, end, at = time.fromisoformat(self.start), time.fromisoformat(self.end), local.time()
+        if start < end:
+            inside, days = start <= at < end, 0
+        else:
+            inside, days = at >= start or at < end, 1 if at >= start else 0
+        if not inside:
+            return None
+        until = datetime.combine(local.date() + timedelta(days=days), end, tzinfo=tz)
+        return until.astimezone(UTC).replace(tzinfo=None)
+
+
+def _clock(value: Any) -> str | None:
+    """``22:00``, ``22.00`` or ``7.30`` as ``HH:MM``; ``None`` when it is not a time of day."""
+    parsed = n.parse_time(value) if value not in (None, "") else None
+    return parsed.strftime("%H:%M") if parsed is not None else None
+
+
 @dataclass
 class Preferences:
     """``channels``: a master switch per channel (off = off for every event); ``events``: event -> channel -> on.
-    Anything not chosen: the channel's ``default_enabled``."""
+    Anything not chosen: the channel's ``default_enabled``. ``quiet``: the quiet hours, off by default. ``digest``:
+    one of :data:`DIGESTS`."""
 
     channels: dict[str, bool] = field(default_factory=dict)
     events: dict[str, dict[str, bool]] = field(default_factory=dict)
+    quiet: QuietHours = field(default_factory=QuietHours)
+    digest: str = "off"
 
     @classmethod
     def parse(cls, raw: str | None) -> Preferences:
@@ -307,10 +399,14 @@ class Preferences:
         for ev, per in (data.get("events") or {}).items():
             if isinstance(per, dict):
                 events[str(ev)] = {str(k): bool(v) for k, v in per.items() if isinstance(v, bool)}
-        return cls(chans, events)
+        digest = data.get("digest") if data.get("digest") in DIGESTS else "off"
+        return cls(chans, events, QuietHours.parse(data.get("quiet")), str(digest))
 
     def dump(self) -> str:
-        return json.dumps({"channels": self.channels, "events": self.events}, ensure_ascii=False, sort_keys=True)
+        data: dict[str, Any] = {"channels": self.channels, "events": self.events, "quiet": self.quiet.dump()}
+        if self.digest != "off":
+            data["digest"] = self.digest
+        return json.dumps(data, ensure_ascii=False, sort_keys=True)
 
     def channel_on(self, adapter: ChannelAdapter) -> bool:
         return self.channels.get(adapter.name, True)
@@ -331,6 +427,8 @@ async def update_preferences(
     user_id: int,
     channels_in: Mapping[str, bool] | None = None,
     events_in: Mapping[str, Mapping[str, bool]] | None = None,
+    quiet_in: Mapping[str, Any] | None = None,
+    digest_in: str | None = None,
 ) -> Preferences:
     """Merge the given switches into the stored preferences (what is not named keeps its value)."""
     names = {a.name for a in _CHANNELS}
@@ -357,13 +455,33 @@ async def update_preferences(
         for name, on in per.items():
             check_channel(name)
             prefs.events.setdefault(event, {})[name] = bool(on)
+    if quiet_in is not None:
+        wanted = {**prefs.quiet.dump(), **{k: v for k, v in quiet_in.items() if v is not None}}
+        start, end = _clock(wanted["start"]), _clock(wanted["end"])
+        if start is None or end is None or start == end:
+            raise DispatchError(
+                "quiet_hours",
+                "quiet hours need a start and an end time that differ, e.g. 22:00 and 07:00",
+                "Sessiz saatler için birbirinden farklı bir başlangıç ve bitiş saati girin (ör. 22.00 ve 07.00)",
+            )
+        prefs.quiet = QuietHours(bool(wanted["enabled"]), start, end)
+    if digest_in is not None and digest_in != prefs.digest:
+        from app.services import notify_digest
+
+        prefs.digest = digest_in
+        await notify_digest.chosen(session, user_id, digest_in)
     await set_user_value(session, user_id, PREFS_KEY, prefs.dump())
     return prefs
 
 
 async def preferences_out(session: AsyncSession, user: User) -> dict[str, Any]:
+    from app.services.bookings_perms import load_access
+
     prefs = await load_preferences(session, user.id)
+    perms = set((await load_access(session, user)).perms)
     return {
+        "quiet": prefs.quiet.dump(),
+        "digest": prefs.digest,
         "channels": [
             {
                 "name": a.name,
@@ -383,6 +501,7 @@ async def preferences_out(session: AsyncSession, user: User) -> dict[str, Any]:
                 "channels": {a.name: prefs.enabled(ev, a) for a in _CHANNELS},
             }
             for ev, (tr, en) in EVENTS.items()
+            if ev not in ADMIN_EVENTS or ADMIN_EVENTS[ev] & perms
         ],
     }
 
@@ -390,6 +509,15 @@ async def preferences_out(session: AsyncSession, user: User) -> dict[str, Any]:
 # --------------------------------------------------------------------------------------------------
 # Dispatch
 # --------------------------------------------------------------------------------------------------
+
+
+async def _zone(session: AsyncSession) -> ZoneInfo:
+    from app.services import settings_service
+
+    try:
+        return ZoneInfo(str(await settings_service.get_value(session, "timezone") or "Europe/Istanbul"))
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo("Europe/Istanbul")
 
 
 async def _delivered(session: AsyncSession, key: str, user_id: int, name: str) -> bool:
@@ -403,12 +531,18 @@ async def _delivered(session: AsyncSession, key: str, user_id: int, name: str) -
 
 async def dispatch(session: AsyncSession, user: User, notice: Notice) -> list[Delivery]:
     """Fan ``notice`` out to ``user``'s channels, at most once per (``notice.key``, user, channel)."""
-    if notice.event not in EVENTS and notice.event not in MANDATORY:
+    if notice.event not in EVENTS and notice.event not in MANDATORY and notice.event != DIGEST_EVENT:
         raise ValueError(f"unknown notification event {notice.event!r}")
     mandatory = notice.mandatory or is_mandatory(notice.event)
     prefs = await load_preferences(session, user.id)
+    if prefs.quiet.enabled and not mandatory and notice.event not in URGENT:
+        until = prefs.quiet.ends_at(utcnow(), await _zone(session))
+        if until is not None:
+            notice = replace(notice, not_before=until)
     out: list[Delivery] = []
     for adapter in list(_CHANNELS):
+        if notice.channels is not None and adapter.name not in notice.channels:
+            continue
         forced = mandatory and adapter.name in MANDATORY_CHANNELS
         if not forced and not prefs.enabled(notice.event, adapter):
             out.append(Delivery(adapter.name, "off"))

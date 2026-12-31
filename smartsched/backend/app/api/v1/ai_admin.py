@@ -22,7 +22,7 @@ import time
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai import gateway as gw
@@ -35,7 +35,9 @@ from app.api.deps import DB, CurrentUser, require_permission
 from app.core.security import redact_keys, validate_api_key
 from app.models import User
 from app.services import ai_usage as meter
-from app.services import audit
+from app.services import audit, transfer_register
+from app.services import settings_service as ss
+from app.services.transfer_register import TransferIn
 
 router = APIRouter(tags=["ai-admin"])
 AIAdmin = Annotated[User, Depends(require_permission("planning.admin", "setup.settings"))]
@@ -54,13 +56,7 @@ def _provider(p: str) -> str:
 # ---------------------------------------------------------------------------------------------- schemas
 
 
-class TransferIn(BaseModel):
-    region: str | None = Field(default=None, max_length=64)
-    retention: str | None = Field(default=None, max_length=200)
-    kvkk_mechanism: str | None = None
-    contract_date: str | None = Field(default=None, max_length=20)
-    notification_date: str | None = Field(default=None, max_length=20)
-    note: str | None = Field(default=None, max_length=500)
+class ProviderTransferIn(TransferIn):
     #: voice (VO-04): this provider receives recordings, and what it does with them (from the agreement)
     processes_voice: bool | None = None
     audio_retention: str | None = Field(default=None, max_length=200)
@@ -78,7 +74,7 @@ class ProviderIn(BaseModel):
     enabled: bool | None = None
     #: openai_compatible only: the explicit opt-in for a local server (Ollama, vLLM) on loopback / a private network
     allow_local: bool | None = None
-    transfer: TransferIn | None = None
+    transfer: ProviderTransferIn | None = None
 
 
 class TestIn(BaseModel):
@@ -118,8 +114,11 @@ class LimitsIn(BaseModel):
     org_monthly_cost_usd: float | None = Field(default=None, ge=0)
     user_daily_tokens: int | None = Field(default=None, ge=0)
     user_monthly_tokens: int | None = Field(default=None, ge=0)
-    roles: dict[str, dict[str, int]] | None = None
-    users: dict[str, dict[str, int]] | None = None
+    #: role code or id / user id -> ``daily``, ``monthly`` (AI units), ``audio_daily``, ``audio_monthly`` (seconds):
+    #: a missing key follows the default, ``null`` = no limit, 0 = blocked (only with ``limits_version`` 2)
+    roles: dict[str, dict[str, int | None]] | None = None
+    users: dict[str, dict[str, int | None]] | None = None
+    limits_version: int | None = Field(default=None, ge=1, le=gw.LIMITS_VERSION)
     soft_pct: int | None = Field(default=None, ge=1, le=99)
     alert_recipients: list[int] | None = None
     requests_per_minute: int | None = Field(default=None, ge=0, le=600)
@@ -184,9 +183,10 @@ async def _provider_out(db: DB, p: str) -> dict[str, Any]:
         "models": synced.get("models") or [],
         "fetched_at": synced.get("fetched_at"),
         "sync_error": synced.get("error"),
-        "last_test": await gw.get_json(db, f"ai.provider.{p}.test", {}),
+        "last_test": await gw.last_test(db, p, secrets),
         "transfer": transfer,
         "transfer_ok": gw.transfer_ok(p, cfg, transfer, local=local),
+        "transfer_missing": gw.transfer_missing(p, cfg, transfer, local=local),
         "local": local,
         "allow_local": allow_local,
         "warnings": ([LOCAL_WARNING] if allow_local else []) + await _context_warnings(db, p),
@@ -308,8 +308,7 @@ async def put_provider(provider: str, body: ProviderIn, db: DB, user: AIAdmin) -
         changed.append("enabled")
     await gw.put_json(db, f"ai.provider.{p}.config", {k: v for k, v in cfg.items() if v is not None})
     if body.transfer is not None:
-        t = body.transfer.model_dump()
-        if t.get("kvkk_mechanism") not in (None, "", "none", *gw.KVKK_MECHANISMS):
+        if not transfer_register.known_mechanism(body.transfer.kvkk_mechanism):
             raise _err(
                 422,
                 "invalid_mechanism",
@@ -317,8 +316,7 @@ async def put_provider(provider: str, body: ProviderIn, db: DB, user: AIAdmin) -
                 "Invalid KVKK transfer mechanism.",
                 field="kvkk_mechanism",
             )
-        t.update(recorded_by=user.id, recorded_at=datetime.now(UTC).isoformat(timespec="seconds"))
-        await gw.put_json(db, f"ai.provider.{p}.transfer", {k: v for k, v in t.items() if v not in (None, "")})
+        await gw.put_json(db, f"ai.provider.{p}.transfer", transfer_register.entry(body.transfer, user.id))
         changed.append("transfer")
     if any(c.startswith("set:") for c in changed):
         # owner 2026-11-02: a saved key switches the AI on for every user (app/ai/activation.py; an existing helper
@@ -470,9 +468,17 @@ async def test_provider(
         "model": model,
         "kind": "text",
     }
-    await gw.put_json(db, f"ai.provider.{p}.test", result)
+    await _store_test(db, p, result)
     await db.commit()
     return result
+
+
+async def _store_test(db: DB, p: str, result: dict[str, Any]) -> None:
+    """The provider card's last test and, for the organisation's Anthropic key, the status on the Overview."""
+    secrets = await gw.provider_secrets(db, p)
+    await gw.store_test(db, p, result, secrets)
+    if p == "anthropic" and secrets.get("api_key"):
+        await ss.record_key_test(db, secrets["api_key"], bool(result["ok"]), str(result["detail"]))
 
 
 async def _probe(db: DB, p: str, model: str, adapter: Any, user: User) -> dict[str, Any]:
@@ -510,7 +516,7 @@ async def _probe(db: DB, p: str, model: str, adapter: Any, user: User) -> dict[s
         "kind": "probe",
         "capabilities": found,
     }
-    await gw.put_json(db, f"ai.provider.{p}.test", result)
+    await _store_test(db, p, result)
     await audit.record(
         db,
         "ai.provider.probe",
@@ -631,7 +637,7 @@ async def _test_speech(db: DB, p: str, model: str, user: User) -> dict[str, Any]
         "kind": "stt",
         "transcript_preview": preview,
     }
-    await gw.put_json(db, f"ai.provider.{p}.test", result)
+    await _store_test(db, p, result)
     await db.commit()
     return result
 
@@ -770,22 +776,33 @@ async def get_limits(db: DB, _: AIAdmin) -> dict[str, Any]:
 @router.put("/ai/admin/limits")
 async def put_limits(body: LimitsIn, db: DB, user: AIAdmin) -> dict[str, Any]:
     before = await gw.get_limits(db)
-    changes = body.model_dump(exclude_none=True)
+    # only the top-level "not sent" is dropped: a ``null`` inside ``roles`` / ``users`` means "no limit"
+    changes = {k: v for k, v in body.model_dump().items() if v is not None}
+    version = int(changes.pop("limits_version", 1))
     for key in ("roles", "users"):
         for k, v in (changes.get(key) or {}).items():
             allowed = {"daily", "monthly", "audio_daily", "audio_monthly"}
-            if not isinstance(v, dict) or any(x not in allowed or int(n) < 0 for x, n in v.items()):
+            if any(x not in allowed or (n is not None and n < 0) for x, n in v.items()):
                 raise _err(
                     422,
                     "invalid_limit",
-                    "Sınırlar günlük / aylık (jeton ya da ses saniyesi) ve 0 ya da daha büyük olmalı.",
-                    "Limits are daily / monthly (tokens or audio seconds) and >= 0.",
+                    "Sınırlar günlük / aylık (yapay zekâ birimi ya da ses saniyesi) ve 0 ya da daha büyük olmalı.",
+                    "Limits are daily / monthly (AI units or audio seconds) and >= 0.",
+                    field=f"{key}.{k}",
+                )
+            # a page opened before the update still means "no limit" with 0: refuse, never block or free by accident
+            if version < gw.LIMITS_VERSION and 0 in v.values():
+                raise _err(
+                    422,
+                    "limit_zero_changed",
+                    "0 artık bu kişiyi ya da rolü engeller. Sayfayı yenileyin, değeri denetleyip yeniden kaydedin.",
+                    "0 now blocks this person or role. Reload the page, check the value and save again.",
                     field=f"{key}.{k}",
                 )
     for f in changes.get("features") or {}:
         if f not in FEATURES:
             raise _err(422, "unknown_feature", "Bilinmeyen özellik.", "Unknown feature.", field=f"features.{f}")
-    stored = await gw.get_json(db, gw.LIMITS_KEY, {})
+    stored = await gw.stored_limits(db)
     stored.update(changes)
     errors, warnings = await meter.check_allocations(db, {**before, **stored})
     if errors:
@@ -1047,6 +1064,36 @@ async def helper_settings_put(body: HelperSettingsIn, db: DB, user: AIAdmin) -> 
     return await _helper_out(db)
 
 
+class ReadinessFixIn(BaseModel):
+    action: Literal["route_helper", "helper_enable", "helper_ai_mode", "enable_provider"]
+    provider: str | None = Field(default=None, max_length=40)
+
+
+@router.get("/ai/admin/readiness")
+async def readiness(request: Request, db: DB, _: AIAdmin) -> dict[str, Any]:
+    """Every gate between a saved key and an AI answer, with the repair for each (:mod:`app.ai.readiness`)."""
+    from app.ai import readiness as rd
+    from app.ai.helper import status as hst
+
+    return await rd.readiness(db, turn_available=hst.turn_registered(request.app))
+
+
+@router.post("/ai/admin/readiness/fix")
+async def readiness_fix(body: ReadinessFixIn, request: Request, db: DB, user: AIAdmin) -> dict[str, Any]:
+    """One-click repair from the readiness list (audited): ``route_helper`` · ``helper_enable`` · ``helper_ai_mode``
+    · ``enable_provider`` (``provider``). Keys and the KVKK default are never written here. Returns the new list."""
+    from app.ai import readiness as rd
+    from app.ai.helper import status as hst
+
+    try:
+        applied = await rd.fix(db, body.action, actor=user, provider=body.provider)
+    except rd.ReadinessError as exc:
+        await db.rollback()
+        raise _err(exc.status, exc.code, exc.tr, exc.en) from exc
+    await db.commit()
+    return {**await rd.readiness(db, turn_available=hst.turn_registered(request.app)), "applied": applied}
+
+
 @router.get("/ai/admin/helper/summary")
 async def helper_summary(db: DB, _: AIAdmin, days: int = Query(7, ge=1, le=90)) -> dict[str, Any]:
     """Helper telemetry as aggregates (HB-14): turns by mode and outcome, fallback share, deflection, the action
@@ -1065,6 +1112,14 @@ async def my_usage(db: DB, user: CurrentUser) -> dict[str, Any]:
     ``org_soft`` / ``none``)."""
     state = await meter.user_state(db, user)
     return {**state, "user_id": user.id, "by_feature": await meter.report(db, "feature", user_id=user.id)}
+
+
+@router.get("/ai/me/destination")
+async def my_destination(
+    db: DB, user: CurrentUser, feature: Annotated[str, Query(max_length=32)] = "other"
+) -> dict[str, Any]:
+    """The provider and region a request of ``feature`` goes to, for the AI notice (no key, address or model)."""
+    return await gw.destination(db, feature if feature in FEATURES else "other")
 
 
 __all__ = ["router"]

@@ -1106,7 +1106,11 @@ if not steps:
 BUDGET = 11500  # characters of this whole block (SSM keeps ~24 000 of the diagnostics)
 used = 0
 # part 1: every failed gate gets its share first (titles + summary, then the failure details / the log tail)
-gate_cap = max(1200, (BUDGET * 2 // 3) // max(1, len(steps)))
+# (the watchdog never blocks and says little; a page outline without its texts says less than an error, so the
+# outlines only get what is left)
+WATCHDOG_CAP = 600
+real = [s for s in steps if s[0] != "watchdog"]
+gate_cap = max(1200, (BUDGET - WATCHDOG_CAP * (len(steps) - len(real))) // max(1, len(real)))
 TITLE = re.compile("^\\s+(✘|x)\\s+\\d+ ")
 SUMMARY = re.compile(r"^\s+\d+ (failed|flaky|passed|skipped|did not run|interrupted)\b")
 HEADER = re.compile(r"^\s+\d+\) \[")
@@ -1128,7 +1132,29 @@ def e2e_lines(lines):
                 if DETAIL.search(nxt):
                     details.append("      " + nxt.strip())
                     shown += 1
-    return (picked + details)[:tail] if (picked or details) else lines[-tail:]
+    # (25 lines, the size of other gates' log tail, ended after the third of six failures: run #274)
+    return (picked + details)[:80] if (picked or details) else lines[-tail:]
+
+
+# pytest and vitest: the names of the failed tests and the totals come first. The end of a pytest log is its list of the
+# slowest tests, which used to fill a gate's share before the first failed test was printed (run #261)
+ANSI = re.compile("\x1b\\[[0-9;]*m")
+UNIT_FAIL = re.compile(r"^(FAILED|ERROR) tests/|^\s*FAIL\s+\S")
+UNIT_TOTAL = re.compile(r"^=*\s*\d+ (failed|passed)\b.* in [\d.]+s|^\s*(Test Files|Tests)\s+\d+ ")
+UNIT_WHY = re.compile(r"^E   +\S|^\s*(AssertionError|TypeError|ReferenceError|TestingLibraryElementError|Error): ")
+SLOW = re.compile(r"^=+ slowest|^[\d.]+s (setup|call|teardown) |^\(\d+ durations")
+
+
+def unit_lines(lines):
+    lines = [ANSI.sub("", ln) for ln in lines]
+    failed = list(dict.fromkeys(ln.strip() for ln in lines if UNIT_FAIL.match(ln)))
+    if not failed:
+        return [ln for ln in lines if not SLOW.match(ln)][-tail:]
+    # (without pytest's "E": "E KeyError" would be redacted as a name)
+    why = list(dict.fromkeys(re.sub(r"^E\s+", "", ln).strip()[:160] for ln in lines if UNIT_WHY.match(ln)))
+    more = [f"... {len(failed) - 15} more failed tests"] if len(failed) > 15 else []
+    return failed[:15] + more + [ln.strip() for ln in lines if UNIT_TOTAL.match(ln) or "TIMEOUT after" in ln][-3:] + [
+        redact(ln, False) for ln in why[:6]]
 
 
 # redaction of everything taken from the app (backend errors, error-context.md), done here on the pod
@@ -1141,6 +1167,10 @@ QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
 CAP = "[A-ZÇĞİÖŞÜ][\\w.'-]*"
 NAME = re.compile(r"\b" + CAP + r"(\s+" + CAP + r")+")
 ARIA = re.compile(r"^(\s*-\s+)(/?[\w-]+)(.*)$")
+
+
+BACKEND_CAUSE = re.compile(r"\" 5\d\d |held by: |"
+                           r"^\s*[A-Za-z_][\w.]*(?:Error|Exception|Timeout|NotFound|Closed)\b(?::|$)")
 
 
 def redact(line, snapshot):
@@ -1169,6 +1199,7 @@ art = os.path.join(state, "logs", str(run[0]), "artifacts")
 
 
 for name, st, code, log_path in steps:
+    cap = WATCHDOG_CAP if name == "watchdog" else gate_cap
     head = f"==== {name}: {st} (exit {code}) {log_path}"
     print(head)
     used += len(head) + 1
@@ -1179,8 +1210,8 @@ for name, st, code, log_path in steps:
         print(f"(log unreadable: {exc})")
         continue
     # Playwright: failing titles + summary first, then each failure's Error / Expected / Received / locator / spec
-    # lines; any other gate: the end of its log (the pytest / ruff / mypy summary)
-    chosen = e2e_lines(lines) if name.startswith("e2e-real") else lines[-tail:]
+    # lines; pytest / vitest: the failed tests by name; any other gate: the end of its log (ruff / mypy summary)
+    chosen = e2e_lines(lines) if name.startswith("e2e-real") else unit_lines(lines)
     if name.startswith("e2e-real-"):
         # the shard's backend side of the failure (gates/e2e-real.sh: 500s, tracebacks, "database is locked")
         bpath = os.path.join(art, "backend-errors-" + name.rsplit("-", 1)[-1] + ".log")
@@ -1190,13 +1221,16 @@ for name, st, code, log_path in steps:
         except OSError:
             berr = []
         if berr:
+            # what failed (the 500s and each traceback's last line, once) before the frames: the output is cut early
+            named = list(dict.fromkeys(ln for ln in berr if BACKEND_CAUSE.search(ln)))
+            berr = named + [ln for ln in berr if ln not in set(named)]
             chosen = chosen + [f"---- backend errors ({len(berr)} lines kept, first 20)"] + [
                 "  " + redact(ln, False) for ln in berr[:20]]
     spent = 0
     for line in chosen:
         line = line[:240]
-        if spent + len(line) + 1 > gate_cap:
-            print(f"... ({name}: cut at {gate_cap} chars)")
+        if spent + len(line) + 1 > cap:
+            print(f"... ({name}: cut at {cap} chars)")
             break
         print(line)
         spent += len(line) + 1
@@ -1288,6 +1322,7 @@ for rid, branch, sha, st, created, started, finished, summary in db.execute(
 done_re = re.compile(r"^\s+(✓|✔|✘|-|ok|x)\s+\d+ ")
 total_re = re.compile(r"Running (\d+) tests?")
 fail_re = re.compile(r"^\s+(\u2718|x)\s+\d+ ")
+unit_re = re.compile(r"^(FAILED|ERROR) tests/|^\s*FAIL\s+\S")
 for rid, branch, sha, started in db.execute(
         "SELECT id, branch, sha, started_at FROM runs WHERE state = 'running' ORDER BY id"):
     print(f"==== RUNNING run #{rid} {branch}@{sha[:7]} for {mins(now - started if started else None)}")
@@ -1304,6 +1339,8 @@ for rid, branch, sha, started in db.execute(
             except OSError:
                 text = []
         titles = [ln for ln in text if fail_re.match(ln) and "(retry" not in ln]
+        if "unit" in name:  # the names of the failed tests, without the values pytest prints after them
+            titles = list(dict.fromkeys(ln.split(" - ")[0] for ln in text if unit_re.match(ln)))
         if name.startswith("e2e-real") and st == "running":
             total = next((int(m.group(1)) for ln in text for m in [total_re.search(ln)] if m), None)
             ran = [ln for ln in text if done_re.match(ln) and "(retry" not in ln]
@@ -1333,6 +1370,22 @@ POD_DIAG = (
     + POD_STATUS_PY.lstrip("\n") + "PODCI_STATUS\necho\n"
     + f"python3 - /var/lib/smartsched-ci {FAILED_GATE_TAIL} <<'PODCI_PY' 2>&1 | head -c 12500\n"
     + POD_FAILED_GATES_PY.lstrip("\n") + "PODCI_PY\necho\n"
+    # why the CI worker ended (run #256 was "requeued after an interrupted worker"; the [pod-ci] lines below never say
+    # why): systemd's own lines about the unit, what the worker wrote outside its log format (a traceback), the kernel's
+    # out-of-memory kills and the memory now
+    "echo '==== CI worker'; "
+    # (the worker's timer starts an idle worker every 5 minutes: its three lines per start are left out)
+    "journalctl _PID=1 UNIT=smartsched-ci-worker.service --since '-36h' --no-pager -o short-iso 2>&1 "
+    "| grep -vE 'Starting |Finished |Deactivated successfully' | cut -c1-220 | tail -12; "
+    # what the system's automatic updates did (run #256's worker got a SIGTERM at 06:35, no memory kill)
+    "journalctl -u apt-daily-upgrade.service --since '-36h' --no-pager -o short-iso 2>&1 | cut -c1-200 | tail -6; "
+    "grep -E '^(Start-Date|Upgrade|Install)' /var/log/apt/history.log 2>&1 | cut -c1-260 | tail -6; "
+    "command -v needrestart 2>&1 || echo 'needrestart: not installed'; "
+    "journalctl _SYSTEMD_UNIT=smartsched-ci-worker.service -n 300 --no-pager -o cat 2>&1 | grep -v '\\[pod-ci\\]' "
+    "| cut -c1-220 | tail -12; "
+    "journalctl -k --since '-6h' --no-pager -o short-iso 2>&1 "
+    "| grep -iE 'out of memory|oom-kill|killed process' | cut -c1-260 | tail -6; "
+    "free -m 2>&1 | cut -c1-90; "
     # owners/modes of the deploy checkout (git refuses a checkout owned by another user) and its .env
     "stat -c '%U %a %n' /opt/smartsched/src /opt/smartsched/src/.git /opt/smartsched/src/smartsched/deploy/.env 2>&1; "
     "systemctl list-timers 'smartsched-*' --no-pager 2>&1 | head -8; "

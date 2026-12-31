@@ -52,7 +52,7 @@ async def _setup(env, monkeypatch):  # type: ignore[no-untyped-def]  # noqa: F81
         headers=env.admin,
     )
     assert r.status_code == 200, r.text
-    await env.user("gozde.ayrancigil@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}])
+    await env.user("cantan.kuzudizen@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}])
     r = await env.client.post(
         "/api/v1/approval-rules", json={"name": "TIP", "entity_type": "tag", "tag": "TIP"}, headers=env.admin
     )
@@ -66,12 +66,12 @@ async def test_notifications_are_queued_and_sent_after_the_commit(env, monkeypat
     r = await env.book(ayse, "A201", WED, "P3")
     assert r.status_code == 202, r.text
     (row,) = await _rows("approval_requested")
-    assert row.status in ("PENDING", "RUNNING", "SENT") and row.to_email == "gozde.ayrancigil@uni.edu.tr"
+    assert row.status in ("PENDING", "RUNNING", "SENT") and row.to_email == "cantan.kuzudizen@uni.edu.tr"
     await worker.wait_idle()
     (row,) = await _rows("approval_requested")
     assert row.status == "SENT" and row.attempts == 1 and row.sent_at is not None
     # the approver's notice and (RF-11) the requester's receipt
-    assert sorted(m["To"] for m in FakeSMTP.sent) == ["ayse.yilmaz@uni.edu.tr", "gozde.ayrancigil@uni.edu.tr"]
+    assert sorted(m["To"] for m in FakeSMTP.sent) == ["ayse.yilmaz@uni.edu.tr", "cantan.kuzudizen@uni.edu.tr"]
 
 
 async def test_failures_back_off_then_fail(env, monkeypatch):  # noqa: F811
