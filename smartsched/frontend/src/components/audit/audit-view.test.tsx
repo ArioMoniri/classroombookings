@@ -91,6 +91,19 @@ describe("audit undo · flow-loop round 2 (#43)", () => {
     await waitFor(() => expect(document.activeElement).toBe(row), { timeout: 2000 });
   });
 
+  it("phones: the rule that hides the lead still finds it, so the first event starts high", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <I18nProvider initialLocale="tr">
+          <AuditView />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    const head = (await screen.findByRole("heading", { level: 1 })).closest("header")!;
+    expect(head.className).toContain("max-sm:[&_[data-slot=page-lead]]:hidden");
+    expect(head.querySelector("[data-slot=page-lead]")).toHaveTextContent(/\S/);
+  });
+
   it("motion audit re-run: the last page takes 'Daha fazla' away and the first new row has the focus", async () => {
     state.paged = true;
     render(

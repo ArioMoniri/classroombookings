@@ -180,7 +180,7 @@ export function AuditView() {
       {/* mobile-b phase 2 (CLS 1.32 at 390 with filters): the phone / desktop split is CSS (max-sm), not useIsPhone,
           which reads false until hydration and painted the six-field desktop form first on every phone */}
       <PageTitle
-        className="max-sm:mb-1 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:[&>div>p]:hidden"
+        className="max-sm:mb-1 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:[&_[data-slot=page-lead]]:hidden"
         title={t("wave1.audit.title")}
         subtitle={t("wave1.audit.lead")}
         actions={
