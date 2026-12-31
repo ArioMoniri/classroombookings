@@ -2942,11 +2942,11 @@
     "subtitle": "Drop the files you have about your schedule, in any format or language. The Ingestion Council reads them one by one, you review what it was unsure about, then commit into a term.",
     "drop": "Drop files here or click to choose",
     "dropHint": "Room lists, course or request lists, existing timetables, exam lists, calendars, staff lists, rule memos: .xlsx, .csv, .docx, .pdf, .txt, .json, images.",
-    "filesSelected": "{count} file(s) selected",
+    "filesSelected": "{count, plural, one {# file} other {# files}} selected",
     "remove": "Remove",
     "useAi": "Use the AI model when a key is configured",
     "forceGeneral": "Read every file with the council (skip the fast path for known formats)",
-    "start": "Analyse {count} file(s)",
+    "start": "Analyse {count, plural, one {# file} other {# files}}",
     "progress": "Council progress",
     "aiLlm": "AI council",
     "aiHeuristic": "Deterministic (no AI)",
@@ -2966,17 +2966,17 @@
     "commit": "Commit into a term",
     "commitHint": "The planner proposes term groups from the files; edit the term before writing.",
     "group": "Term group",
-    "weeks": "{count} weeks",
+    "weeks": "{count, plural, one {# week} other {# weeks}}",
     "noGroups": "No term group was found; enter a term code. All files are written.",
     "termCode": "Term code",
     "termName": "Term name",
     "weekCount": "Weeks",
     "includeRules": "Write accepted rule proposals as constraints",
-    "blockingBeforeCommit": "{count} blocking review item(s) are still open.",
+    "blockingBeforeCommit": "{count, plural, one {# blocking review item is} other {# blocking review items are}} still open.",
     "commitButton": "Commit",
     "committed": "Written into {code}",
     "fastOnly": "written by the importers",
-    "rulesCreated": "{count} constraint(s) created",
+    "rulesCreated": "{count, plural, one {# constraint} other {# constraints}} created",
     "newJob": "New onboarding",
     "kinds": {
       "classification": "Sheet kind",
@@ -5666,7 +5666,7 @@
       "api": {
         "title": "API",
         "uptime": "Up for {v}",
-        "workers": "{n} processes",
+        "workers": "{n, plural, one {# process} other {# processes}}",
         "release": "Release {sha}",
         "version": "Version {v}",
         "deployed": "Deployed {when}"
@@ -5685,7 +5685,7 @@
         "title": "Job queues",
         "line": "{queued} queued · {running} running",
         "failed": "{n} failed in 24 h",
-        "stalled": "{n} jobs not responding"
+        "stalled": "{n, plural, one {# job} other {# jobs}} not responding"
       },
       "mail": {
         "title": "E-mail",
@@ -5706,8 +5706,8 @@
       },
       "errors": {
         "title": "Errors",
-        "open": "{n} new error groups",
-        "day": "{n} groups seen in 24 h"
+        "open": "{n, plural, one {# new error group} other {# new error groups}}",
+        "day": "{n, plural, one {# group} other {# groups}} seen in 24 h"
       },
       "grafana": {
         "title": "Grafana"
@@ -5769,7 +5769,7 @@
         "ignored": "No ignored errors.",
         "all": "No errors recorded yet."
       },
-      "retention": "Error groups are deleted {days} days after they were last seen; their text is scrubbed of personal data.",
+      "retention": "Error groups are deleted {days, plural, one {# day} other {# days}} after they were last seen; their text is scrubbed of personal data.",
       "status": {
         "open": "New",
         "acknowledged": "Acknowledged",
@@ -5780,11 +5780,11 @@
         "backend": "Server",
         "frontend": "Browser"
       },
-      "count": "{n} times",
+      "count": "{n, plural, one {# time} other {# times}}",
       "role": "role {role}",
       "release": "release {sha}",
       "seen": "First: {first} · Last: {last}",
-      "reopened": "reopened {n} times",
+      "reopened": "reopened {n, plural, one {# time} other {# times}}",
       "noStack": "No stack trace.",
       "plain": {
         "dbLocked": "Database busy: the operation did not finish and should be retried.",

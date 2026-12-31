@@ -5,6 +5,7 @@
 import { useRef } from "react";
 import { useChartApi } from "./chart-api";
 import type { BarFormProps } from "./chart-form-types";
+import { valueTicks } from "./chart-tokens";
 import { EChartsBarChart } from "./evil/charts/echarts-bar-chart";
 
 export function BarForm(p: BarFormProps) {
@@ -27,7 +28,7 @@ export function BarForm(p: BarFormProps) {
           <EChartsBarChart.Bar key={key} dataKey={key} bufferBar={p.partialLast} />
         ))}
         <EChartsBarChart.XAxis dataKey={p.xKey} tickFormatter={p.xTickFormatter} />
-        <EChartsBarChart.YAxis tickFormatter={(v) => p.tickFormatter(Number(v))} />
+        <EChartsBarChart.YAxis splitNumber={valueTicks(p.height)} tickFormatter={(v) => p.tickFormatter(Number(v))} />
         <EChartsBarChart.Grid />
         <EChartsBarChart.Tooltip
           variant="default"

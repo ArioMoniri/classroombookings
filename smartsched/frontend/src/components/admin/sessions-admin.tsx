@@ -220,7 +220,7 @@ export function DatePainter({ session }: { session: Session }) {
     dispatch({ type: "up" });
     if (mode === "range") setAnchor(date);
   };
-  const cols = phone ? "grid-cols-7" : "grid-cols-[28px_repeat(7,1fr)]";
+  const cols = phone ? "grid-cols-7" : "grid-cols-[28px_repeat(7,1fr)] pointer-coarse:grid-cols-[44px_repeat(7,minmax(44px,1fr))]";
 
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     if (!state.stroke) return;
@@ -298,7 +298,7 @@ export function DatePainter({ session }: { session: Session }) {
       <p className="type-footnote text-label-3" aria-live="polite" data-testid="painter-howto">
         {touch ? (anchor ? t("crbs.painter.rangeHint", { date: fmt.short(anchor) }) : t("crbs.painter.howtoPhone")) : t("crbs.painter.howto")}
       </p>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" onPointerMove={touch ? undefined : onMove} data-testid="painter">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 pointer-coarse:grid-cols-[repeat(auto-fill,minmax(min(100%,25rem),1fr))]" onPointerMove={touch ? undefined : onMove} data-testid="painter">
         {months.map((m) => (
           <Card key={m.key} variant="plain" className="gap-1 px-3 py-3 max-sm:px-2">
             <p className="type-headline text-label-1">{formatPattern(`${m.key}-01`, "MMMM yyyy", locale)}</p>

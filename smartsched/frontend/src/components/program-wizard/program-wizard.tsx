@@ -412,7 +412,7 @@ function WizardBody({ initial }: { initial: DraftOut }) {
         {/* R2-M-20 / T-R2-22: the shell renders the page's one <main>; the step body is a labelled section */}
         <section className="flex min-w-0 flex-col gap-4" aria-labelledby="wizard-step-title" data-testid="wizard-step">
           <details className="rounded-xl border border-hairline px-3 py-2 xl:hidden" data-testid="preview-disclosure">
-            <summary className="min-h-11 cursor-pointer content-center type-callout font-semibold md:min-h-8">{t("programWizard.preview.label")}</summary>
+            <summary className="min-h-11 cursor-pointer content-center type-callout font-semibold md:min-h-8 pointer-coarse:min-h-11">{t("programWizard.preview.label")}</summary>
             <Preview p={p} v={v} termCode={termCode} />
           </details>
           <h2 id="wizard-step-title" ref={heading} tabIndex={-1} className="rounded-sm type-title-2 outline-hidden focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-solid focus-visible:outline-(--focus)">

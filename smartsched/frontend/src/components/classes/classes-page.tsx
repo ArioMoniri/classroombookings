@@ -717,7 +717,7 @@ export function ClassesPage() {
       </section>
 
       {active && !mobile ? (
-        <div className={cn("flex min-h-0 w-[400px] shrink-0 flex-col", !wide && "fixed top-20 right-3 bottom-3 z-40")}>{inspector}</div>
+        <div className={cn("flex min-h-0 w-[400px] shrink-0 flex-col", !wide && "fixed top-20 right-3 bottom-[calc(var(--shell-bottom-h)+0.75rem)] z-40")}>{inspector}</div>
       ) : null}
       {mobile ? (
         <Sheet open={active !== null} onOpenChange={(o) => !o && setParam({ id: null })}>

@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applySessionLanguage } from "@/components/bookings/use-booking-format";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { translate } from "@/lib/i18n";
 import { errorBody } from "./sign-in-page";
@@ -50,6 +51,21 @@ describe("idp_mfa_missing after the exchange", () => {
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/my-bookings"));
     expect(toasts.warning).toHaveBeenCalledTimes(1);
     expect(toasts.warning).toHaveBeenCalledWith("Kimlik sağlayıcınız çok adımlı doğrulama bildirmedi.", expect.objectContaining({ description: "Kimlik sağlayıcınızda çok adımlı doğrulamayı açın.", id: "idp-mfa-missing" }));
+  });
+});
+
+describe("the welcome toast after the exchange (R20 ADM-001)", () => {
+  it("speaks the person's language, not the sign-in page's", async () => {
+    vi.mocked(applySessionLanguage).mockResolvedValueOnce("en");
+    vi.stubGlobal("fetch", vi.fn(async () => res(200, { user: { id: 3, full_name: "R. A.", permissions: [] }, next: "/my-bookings" })));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider initialLocale="tr">
+          <SsoExchange logoUrl={null} kvkkUrl={null} />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Welcome, R."));
   });
 });
 

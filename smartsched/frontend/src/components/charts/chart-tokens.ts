@@ -49,6 +49,14 @@ export function legendItems(series: readonly SeriesSpec[]): LegendItem[] {
  */
 export const AXIS_FONT_PX = 12;
 
+/**
+ * How many value-axis steps to ask ECharts for at a plot height (R20 ADM-006: /admin/ops printed "1K 800 600" on top of
+ * each other in its 86 px charts). About 36 px go to the category labels and the top margin. ECharts rounds a step to 1 /
+ * 2 / 3 / 5 / 10, so it may draw half as many again as asked: 24 px a step keeps them at least 16 px apart. Five is its
+ * own default, so a chart of a normal height does not change.
+ */
+export const valueTicks = (height: number): number => Math.max(1, Math.min(5, Math.floor((height - 36) / 24)));
+
 /** hover emphasis on a series: `--dur-fast`; 0 under reduced motion (charts.md §8) */
 export const EMPHASIS_MS = 120;
 

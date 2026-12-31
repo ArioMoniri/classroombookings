@@ -138,6 +138,9 @@ describe("/admin/sessions calendar (phones)", () => {
     const cell = () => screen.getByRole("button", { name: /^2026-02-16,/ });
     expect(cell()).not.toHaveClass("touch-none");
     expect(screen.getAllByRole("button", { name: /haftasını boya/ }).length).toBeGreaterThan(0);
+    // R20 ADM-004: a month is as wide as eight 44 px cells need, so a 768 px tablet shows one per row
+    expect(cell().closest("[role=row]")).toHaveClass("pointer-coarse:grid-cols-[44px_repeat(7,minmax(44px,1fr))]");
+    expect(screen.getByTestId("painter")).toHaveClass("pointer-coarse:grid-cols-[repeat(auto-fill,minmax(min(100%,25rem),1fr))]");
     expect(screen.getByTestId("painter-howto")).toHaveTextContent("dokunun");
     fireEvent.pointerDown(cell()); // the start of a scroll paints nothing
     expect(screen.getByTestId("painter-save")).toBeDisabled();
