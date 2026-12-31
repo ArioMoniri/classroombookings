@@ -418,3 +418,62 @@ describe("removing a passkey (#230, #231)", () => {
     expect(screen.getByTestId("passkey-remove-confirm")).toBeInTheDocument();
   });
 });
+
+describe("FL-R20-ACA-003: passkeys that can no longer be added", () => {
+  const PK = { id: 1, name: "Chrome · Linux", created_at: "2026-10-17T08:00:00", last_used_at: null, transports: [], backed_up: true, aaguid: null };
+  const OFF = { ...STATUS.policy, passkeys_enabled: false };
+  const gone = [
+    ["no panel address", { passkeys_available: false }, "genel adresi"],
+    ["switched off by policy", { passkeys_available: false, policy: OFF }, "Kurumunuz geçiş anahtarlarını kapattı."],
+    ["two-step sign-in off", { available: false, reason: "mfa_off", passkeys_available: false, policy: { ...STATUS.policy, mfa_policy: "off" } }, "Kurumunuz geçiş anahtarlarını kapattı."],
+  ] as const;
+
+  it.each(gone)("%s: the enrolled one is listed and can be removed, none can be added", async (_name, over, why) => {
+    let left: object[] = [PK];
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, ...over, passkeys: left });
+    routes["POST /api/v1/auth/passkeys/1/remove"] = () => {
+      left = [];
+      return res(204);
+    };
+    wrap();
+    const user = userEvent.setup();
+    expect(await screen.findByTestId("passkey-name")).toHaveTextContent("Chrome · Linux");
+    expect(screen.getByTestId("security-passkeys")).toHaveTextContent(why);
+    expect(screen.queryByTestId("passkey-add")).toBeNull();
+    await user.click(screen.getByTestId("passkey-menu"));
+    await user.click(await screen.findByTestId("passkey-remove"));
+    await user.click(await screen.findByTestId("passkey-remove-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("passkey-row")).toBeNull());
+    expect(calls.some((c) => c.key === "POST /api/v1/auth/passkeys/1/remove")).toBe(true);
+  });
+
+  it("after the last one the focus is on the row's heading, not on the page body", async () => {
+    let left: object[] = [PK];
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, passkeys_available: false, passkeys: left });
+    routes["POST /api/v1/auth/passkeys/1/remove"] = () => ((left = []), res(204));
+    wrap();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("passkey-menu"));
+    await user.click(await screen.findByTestId("passkey-remove"));
+    await user.click(await screen.findByTestId("passkey-remove-confirm"));
+    await waitFor(() => expect(within(screen.getByTestId("security-passkeys")).getByRole("heading")).toHaveFocus(), { timeout: 3000 });
+  });
+
+  it("switched off for a required role: it is no second step any more, so the last one can go", async () => {
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, passkeys_available: false, policy: OFF, required: true, passkeys: [PK] });
+    wrap();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("passkey-menu"));
+    await user.click(await screen.findByTestId("passkey-remove"));
+    const dialog = await screen.findByTestId("passkey-remove-dialog");
+    expect(dialog).not.toHaveTextContent("son ikinci adım");
+    expect(screen.getByTestId("passkey-remove-confirm")).toBeInTheDocument();
+  });
+
+  it("nobody's passkey, two-step sign-in off: no row, as before", async () => {
+    routes["GET /api/v1/auth/mfa"] = () => res(200, { ...STATUS, ...gone[2][1] });
+    wrap();
+    await screen.findByTestId("security-mfa");
+    expect(screen.queryByTestId("security-passkeys")).toBeNull();
+  });
+});

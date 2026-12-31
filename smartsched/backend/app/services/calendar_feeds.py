@@ -1115,6 +1115,22 @@ FRESHNESS = {
 }
 
 
+def link_channel(enabled: bool, base: str) -> dict[str, Any]:
+    """Whether a subscription link can be offered. CAL10-F02: without a panel address a link cannot subscribe ("never a
+    fake button"): not offered, said why. One answer for the export sheet and ``GET /calendar/sync``
+    (FL-R20-ACA-001)."""
+    if enabled and not base:
+        return {
+            "available": False,
+            "reason": "no_public_url",
+            "message_tr": "Abonelik bağlantısı için yöneticinizin panel adresini girmesi gerekiyor. "
+            "Şimdilik .ics dosyasını indirebilirsiniz.",
+            "message_en": "A subscription link needs the panel address, which your administrator has not "
+            "set yet. You can download an .ics file for now.",
+        }
+    return {"available": enabled}
+
+
 async def export_options(session: AsyncSession, access: Access) -> dict[str, Any]:
     """``GET /calendar/export/options``: per scope whether it is available (with the reason when not), the upcoming
     count and a sample, the departments the person may export, the configured channels and the consent state."""
@@ -1173,20 +1189,8 @@ async def export_options(session: AsyncSession, access: Access) -> dict[str, Any
                 "freshness_en": FRESHNESS["push"][1],
                 "verification": verification,
             },
-            # CAL10-F02: without a panel address a link cannot subscribe ("never a fake button"): not offered, said why
             "link": {
-                "available": enabled and bool(base),
-                **(
-                    {
-                        "reason": "no_public_url",
-                        "message_tr": "Abonelik bağlantısı için yöneticinizin panel adresini girmesi gerekiyor. "
-                        "Şimdilik .ics dosyasını indirebilirsiniz.",
-                        "message_en": "A subscription link needs the panel address, which your administrator has not "
-                        "set yet. You can download an .ics file for now.",
-                    }
-                    if enabled and not base
-                    else {}
-                ),
+                **link_channel(enabled, base),
                 "freshness_tr": FRESHNESS["link"][0],
                 "freshness_en": FRESHNESS["link"][1],
             },

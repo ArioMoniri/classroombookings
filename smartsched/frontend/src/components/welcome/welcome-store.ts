@@ -124,6 +124,12 @@ export function focusPageHeading(timeoutMs = 2000, opts: { afterNavigation?: boo
   window.setTimeout(tick, 0);
 }
 
+/** FL-R20-ACA-004, for a link that leaves with its page (`onClick`): the next page's heading takes the focus, not <body>.
+ *  A press that opens a new tab or window stays here and moves nothing. */
+export function focusNextPageHeading(e: Pick<MouseEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey">): void {
+  if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) focusPageHeading(8000, { afterNavigation: true });
+}
+
 /** Open the existing "Yenilikler" sheet (its header button owns the sheet; we press the visible one). */
 export function openWhatsNew(): void {
   const buttons = [...document.querySelectorAll<HTMLElement>('[data-testid="whats-new"]')];

@@ -37,7 +37,7 @@ import { pct } from "@/lib/i18n/turkish";
 import { springs, tween, useReduce } from "@/lib/motion";
 import { usePermissions } from "@/lib/permissions";
 import { singleKeysBlocked } from "@/lib/single-keys";
-import { focusPageHeading } from "@/components/welcome/welcome-store";
+import { focusNextPageHeading, focusPageHeading } from "@/components/welcome/welcome-store";
 import { cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ClassesTab } from "./classes-tab";
@@ -724,7 +724,7 @@ export function MyRequests() {
             </>
           ) : (own || dept) && linked ? (
             <>
-              {dept ? null : <Button variant="outline" render={<Link href={`/moderation/people/${own}`} />} nativeButton={false} data-testid="mine-history">{t("moderation.mine.history")}</Button>}
+              {dept ? null : <Button variant="outline" render={<Link href={`/moderation/people/${own}`} onClick={focusNextPageHeading} />} nativeButton={false} data-testid="mine-history">{t("moderation.mine.history")}</Button>}
               {canWish ? (
                 <Button onClick={() => setWishFor([])} data-testid="wish-open">
                   <Plus aria-hidden />

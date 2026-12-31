@@ -29,7 +29,7 @@ export function SecurityRow({ title, status, action, testId, children }: { title
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0" data-testid={testId}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="type-headline text-label-1">{title}</h3>
+          <h3 tabIndex={-1} className="type-headline text-label-1 outline-hidden">{title}</h3>
           <div className="type-callout text-label-2">{status}</div>
         </div>
         {action ? <div className="flex shrink-0 flex-wrap gap-2 max-sm:[&>*]:w-full">{action}</div> : null}

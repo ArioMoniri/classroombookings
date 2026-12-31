@@ -6753,6 +6753,8 @@
       "fileTitle": "Dosya indirildi",
       "fileName": "{name} indirildi.",
       "fileNote": "Güncel kalmasını istiyorsanız bağlantı ya da hesap seçeneğini kullanın.",
+      "fileNoteLink": "Güncel kalmasını istiyorsanız bağlantı seçeneğini kullanın.",
+      "fileNoteAccount": "Güncel kalmasını istiyorsanız hesap seçeneğini kullanın.",
       "fileAgain": "Yeniden indir",
       "finish": "Bitti",
       "another": "Başka bir şey ekle",

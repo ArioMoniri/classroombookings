@@ -517,6 +517,8 @@ export const SyncStatus = z.object({
   feeds: z.object({
     tokens: z.array(z.object({ id: z.number(), label: z.string().nullish(), created_at: z.string().nullish(), last_used_at: z.string().nullish(), hint: z.string() })).default([]),
     url_templates: FeedTemplates,
+    /** whether a link can be offered at all; the reason in words when not (`no_public_url`: no panel address) */
+    link: z.object({ available: z.boolean(), reason: z.string().nullish(), message_tr: z.string().nullish(), message_en: z.string().nullish() }).optional(),
   }),
   connectors: z.array(SyncConnector).default([]),
   /** consent gates (2026-10-16): with sync on, links and connections need the person's calendar_sync consent */

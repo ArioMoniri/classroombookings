@@ -41,11 +41,14 @@ SettingsAdmin = Annotated[User, Depends(require_permission("setup.settings"))]
 
 @router.get("/sync")
 async def sync_status(db: DB, access: CurrentAccess) -> dict[str, Any]:
+    enabled = await feeds.sync_enabled(db)
+    base, _ = await feeds.public_base(db)
     return {
-        "enabled": await feeds.sync_enabled(db),
+        "enabled": enabled,
         "feeds": {
             "tokens": [feeds.token_out(t) for t in await feeds.list_tokens(db, access.user_id)],
             "url_templates": await feeds.url_templates(db),
+            "link": feeds.link_channel(enabled, base),
         },
         "connectors": await conn_svc.connectors_out(db, access.user),
         # consent gates: with sync on, links and connections need the person's calendar_sync consent

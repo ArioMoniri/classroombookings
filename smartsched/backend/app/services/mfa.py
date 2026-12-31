@@ -980,6 +980,8 @@ async def register_verify(
 ) -> dict[str, Any]:
     if ch.user_id != user.id or not ch.challenge:
         raise _expired()
+    if not (await get_policy(db)).passkeys_enabled:  # switched off since the options were handed out
+        raise _passkeys_off()
     rp = await _rp(db, origin)
     ch.used_at = clock()  # single use, also when it fails
     try:
@@ -1037,7 +1039,10 @@ async def remove_passkey(db: AsyncSession, user: User, pid: int, password: str |
         raise reauth_failed()
     row = await _row(db, user.id)
     others = len(await _passkeys(db, user.id)) - 1
-    if others == 0 and not (row and row.totp_secret_enc) and await required_for(db, user):
+    policy = await get_policy(db)
+    # FL-R20-ACA-003: switched off by the institution, a passkey is no second factor (methods()): nothing to keep it for
+    counts = policy.passkeys_enabled
+    if counts and others == 0 and not (row and row.totp_secret_enc) and await required_for(db, user, policy):
         raise MfaError(
             409,
             "mfa_required_by_policy",
@@ -1109,12 +1114,14 @@ async def mfa_passkey_verify(
 ) -> dict[str, Any]:
     ch = await resolve(db, token, "mfa")
     user = await _challenge_user(db, ch)
+    if not (await get_policy(db)).passkeys_enabled:  # switched off since the options were handed out
+        raise _passkeys_off()
     await _check_lock(db, user.id)
     await _assert(db, user, ch, credential, origin, require_uv=False)
     return await _complete(db, user, ch, "passkey", trust_device=trust_device)
 
 
-async def first_factor_options(db: AsyncSession, origin: str | None) -> dict[str, Any]:
+async def _first_factor_allowed(db: AsyncSession) -> None:
     policy = await get_policy(db)
     if not (policy.passkeys_enabled and policy.passkey_first_factor) or policy.mfa_policy == "off":
         raise MfaError(
@@ -1123,6 +1130,10 @@ async def first_factor_options(db: AsyncSession, origin: str | None) -> dict[str
             "Geçiş anahtarıyla giriş bu kurumda açık değil.",
             "Passkey sign-in is not turned on at this institution.",
         )
+
+
+async def first_factor_options(db: AsyncSession, origin: str | None) -> dict[str, Any]:
+    await _first_factor_allowed(db)
     rp = await _rp(db, origin)
     challenge = passkeys.new_challenge()
     token, ch = await issue_challenge(db, None, "passkey", challenge=challenge)
@@ -1138,6 +1149,7 @@ async def first_factor_verify(
 ) -> dict[str, Any]:
     """Passkey-only sign-in: the credential names the account; user verification is required."""
     ch = await resolve(db, token, "passkey")
+    await _first_factor_allowed(db)  # also when it was switched off since the options were handed out
     cid = passkeys.credential_id_of(credential)
     cred = (
         (
