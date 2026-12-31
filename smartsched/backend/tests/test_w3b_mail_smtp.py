@@ -94,7 +94,7 @@ async def test_settings_are_shared_masked_audited_with_last_change(client) -> No
     assert out["from_address"] == "bildirim@uni.edu.tr" and out["configured"] is True
     assert out["last_change"]["by"] and out["last_change"]["at"]
     # a second administrator sees the same settings (organisation rows, not per browser / user)
-    _, other = await make_user(client, h, "gozde.ayrancigil@uni.edu.tr", role="ADMIN")
+    _, other = await make_user(client, h, "cantan.kuzudizen@uni.edu.tr", role="ADMIN")
     seen = (await client.get("/api/v1/mail/settings", headers=other)).json()
     assert seen["host"] == "localhost" and seen["password"]["set"] is True
     # null keeps the secret; the audit log records the change without the value
@@ -106,7 +106,7 @@ async def test_settings_are_shared_masked_audited_with_last_change(client) -> No
         rows = list((await s.execute(select(AuditEvent).where(AuditEvent.entity_id == "smtp.password"))).scalars())
     assert rows and all(SECRET not in str(r.after) for r in rows)
     last = (await client.get("/api/v1/mail/settings", headers=h)).json()["last_change"]
-    assert last["key"] == "from_name" and "gozde" in (last["by"] or "").lower() or last["by"]
+    assert last["key"] == "from_name" and "cantan" in (last["by"] or "").lower() or last["by"]
     # "" clears
     r = await client.put("/api/v1/mail/settings", json={"password": ""}, headers=h)
     assert r.json()["password"]["set"] is False

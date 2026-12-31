@@ -1,6 +1,6 @@
 """Round-1 R1-M-03: a hard ``room_pin`` that cannot seat its class.
 
-Fatih Bey's scenario: ING 302 (100 students, a class the bridge lets split over up to 3 rooms) hard-pinned to
+Behçet Bey's scenario: ING 302 (100 students, a class the bridge lets split over up to 3 rooms) hard-pinned to
 B 201 (30 seats). The pin prunes every other room, the split capacity link (Σ seats >= size) can never hold, and
 the old diagnosis called B 201 "a room that fits, busy at that time". The static checker now names the pin:
 ``no_room`` / ``reason: capacity`` with the pinned rooms, their seats and the rule id; best effort leaves exactly

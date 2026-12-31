@@ -8,7 +8,7 @@ import { PresetMenu } from "./presets";
 vi.mock("./studio-context", () => ({ useStudio: () => ({ kind: "COURSE", local: { preset_id: null } }) }));
 vi.mock("@/lib/api/studio-hooks", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/studio-hooks")>()),
-  usePresets: () => ({ data: [{ id: 1, name: "Bahar varsayılan", author: "Fatih", rules: [], created_at: "2026-10-01T00:00:00Z", updated_at: null }] }),
+  usePresets: () => ({ data: [{ id: 1, name: "Bahar varsayılan", author: "Behçet", rules: [], created_at: "2026-10-01T00:00:00Z", updated_at: null }] }),
 }));
 
 describe("PresetMenu (admin persona M-12: the menu crashed with Base UI error #31)", () => {

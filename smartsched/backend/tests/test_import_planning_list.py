@@ -56,7 +56,7 @@ def test_first_bahar_row_parsed_exactly(parsed_bahar_list):
     assert r.day.days == [4]
     assert (r.periods.start_period, r.periods.end_period) == (7, 9)
     assert r.definitive.room_codes == ["A204"]
-    assert r.instructors == ["Dr.Öğr.Üyesi Elçim Elgün Kırımlı"]
+    assert r.instructors == ["Dr.Öğr.Üyesi Kutsoy Sevmen Tokpınar"]
 
 
 def test_guz_rows_quirks(parsed_guz_list):

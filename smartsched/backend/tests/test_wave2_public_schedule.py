@@ -149,7 +149,7 @@ async def test_rate_limited_per_address(env):  # noqa: F811
 
 def test_labels_keep_course_codes_only():
     assert public_schedule._class_label("HEM 334 / NRS 304") == {"tr": "HEM 334 / NRS 304", "en": "HEM 334 / NRS 304"}
-    assert public_schedule._class_label("NAFİYE HOCA") == {"tr": "Ders", "en": "Class"}
+    assert public_schedule._class_label("CANDAN HOCA") == {"tr": "Ders", "en": "Class"}
     assert public_schedule._block_label("hazırlık") == {"tr": "Hazırlık", "en": "Preparatory school"}
     assert public_schedule._block_label("Adli Tıp Staj") == {"tr": "Ayrılmış", "en": "Reserved"}
 

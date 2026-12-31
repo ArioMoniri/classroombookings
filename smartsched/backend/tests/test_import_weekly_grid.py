@@ -56,7 +56,7 @@ def test_bahar_grid_combined_codes_comments_and_fills(parsed_bahar_grid):
     assert any("/" in e.cell.raw or "\n" in e.cell.raw for e in combined)
     noted = [e for e in g.entries if e.note]
     assert noted, "cell comments must be attached as notes"
-    assert not any(n.startswith("Fatih Demir") for n in (e.note for e in noted))
+    assert not any(n.startswith("Behçet Orak") for n in (e.note for e in noted))
     tagged = Counter(e.tag for e in g.entries if e.tag)
     assert tagged, "fill colours must be recorded as tags"
     multi = [e for e in g.entries if e.end_period > e.start_period]
@@ -73,7 +73,7 @@ def test_guz_grid_prep_school_blocks(parsed_guz_grid):
     assert len(hz) >= 600
     assert all(e.tag == "YELLOW" for e in hz[:50])
     assert wk1.start_date == date(2026, 9, 21)
-    assert "NAFİYE HOCA" in {e.cell.label for e in wk1.entries}
+    assert "CANDAN HOCA" in {e.cell.label for e in wk1.entries}
     assert g.sheets[1].start_date == date(2026, 9, 28)
 
 

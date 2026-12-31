@@ -221,7 +221,7 @@ async def test_113_label_lang_bell_and_mail_follow_the_reader(crbs):  # type: ig
     env = crbs  # noqa: F811
     r = await env.client.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)
     assert r.status_code == 200, r.text
-    gid, gozde = await env.user(
+    gid, cantan = await env.user(
         "g.a@uni.edu.tr", role="ADMIN", firstname="G.", lastname="A.", approves_for=[{"type": "all"}]
     )
     aid, ayse = await env.user("a.y@uni.edu.tr", firstname="A.", lastname="Y.")
@@ -233,7 +233,7 @@ async def test_113_label_lang_bell_and_mail_follow_the_reader(crbs):  # type: ig
     r = await env.book(ayse, "A102", THU, "P1")
     assert r.status_code == 202, r.text
     (req,) = (await env.client.get("/api/v1/approvals/mine", headers=ayse)).json()
-    r = await env.client.post(f"/api/v1/approvals/{req['id']}/decide", json={"decision": "approve"}, headers=gozde)
+    r = await env.client.post(f"/api/v1/approvals/{req['id']}/decide", json={"decision": "approve"}, headers=cantan)
     assert r.status_code == 200, r.text
     r = await env.book(baris, "A102", date(2026, 2, 26), "P1")  # the next Thursday (P3 is held by PSI 216)
     assert r.status_code == 202, r.text

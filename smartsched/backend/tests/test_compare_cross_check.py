@@ -59,7 +59,7 @@ def test_board_capacity_and_instructor_errors_count_in_either_group() -> None:
     res = _res(
         planner_errors=[
             {**err, "request_id": 257, "rule": "capacity"},  # 80 students in B 407 (30 seats)
-            {**err, "request_id": 29, "rule": "instructor_clash", "text": "Cemre SAVAŞAN in A 204 and A 207"},
+            {**err, "request_id": 29, "rule": "instructor_clash", "text": "Şengen ÇAYGÜN in A 204 and A 207"},
             {**err, "request_id": 31, "rule": "capacity"},
         ]
     )

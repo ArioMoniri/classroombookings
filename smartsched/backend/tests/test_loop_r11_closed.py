@@ -218,7 +218,7 @@ async def test_one_closed_date_of_several_does_not_refuse_the_room(env):  # noqa
 
 async def _submission(env):  # type: ignore[no-untyped-def]  # noqa: F811
     c = env.client
-    _, gozde = await env.user("gozde.ayrancigil@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}])
+    _, cantan = await env.user("cantan.kuzudizen@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}])
     r = await c.post(
         "/api/v1/approval-rules",
         json={"name": "TIP derslikleri", "entity_type": "tag", "tag": "TIP"},
@@ -236,8 +236,8 @@ async def _submission(env):  # type: ignore[no-untyped-def]  # noqa: F811
         headers=ayse,
     )
     assert r.status_code in (200, 201, 202), r.text
-    (entry,) = (await c.get("/api/v1/approvals/inbox", params={"grouped": 1}, headers=gozde)).json()
-    return uid, gozde, entry
+    (entry,) = (await c.get("/api/v1/approvals/inbox", params={"grouped": 1}, headers=cantan)).json()
+    return uid, cantan, entry
 
 
 async def _told(uid: int) -> list[str]:
@@ -255,11 +255,11 @@ async def _told(uid: int) -> list[str]:
 
 
 async def test_a_decision_on_one_of_several_requests_names_the_ones_that_still_wait(env):  # noqa: F811
-    uid, gozde, entry = await _submission(env)
+    uid, cantan, entry = await _submission(env)
     ids = [r["id"] for r in entry["requests"]]
 
     async def decide(rid: int, **body: object) -> None:
-        r = await env.client.post(f"/api/v1/approvals/{rid}/decide", json=body, headers=gozde)
+        r = await env.client.post(f"/api/v1/approvals/{rid}/decide", json=body, headers=cantan)
         assert r.status_code == 200, r.text
 
     await decide(ids[0], decision="approve")
@@ -274,9 +274,9 @@ async def test_a_decision_on_one_of_several_requests_names_the_ones_that_still_w
 
 
 async def test_a_submission_decided_together_waits_for_nothing(env):  # noqa: F811
-    uid, gozde, entry = await _submission(env)
+    uid, cantan, entry = await _submission(env)
     r = await env.client.post(
-        f"/api/v1/approvals/groups/{entry['group_id']}/decide", json={"decision": "approve"}, headers=gozde
+        f"/api/v1/approvals/groups/{entry['group_id']}/decide", json={"decision": "approve"}, headers=cantan
     )
     assert r.status_code == 200, r.text
     (text,) = await _told(uid)

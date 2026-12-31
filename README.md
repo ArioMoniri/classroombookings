@@ -148,9 +148,10 @@ cd smartsched/deploy
 ```
 
 This starts PostgreSQL, the backend, the frontend and nginx, runs the migrations, creates the administrator and
-loads the seed profile from `smartsched/deploy/profile.env`: `institution` loads the 2026 workbooks, `empty`
-starts with the welcome guide and `/onboarding`. Every setting can be changed later in the admin panel, and a
-redeploy never overwrites those changes.
+loads the seed profile from `smartsched/deploy/profile.env`: `institution` loads the
+room list and the administrator uploads the timetable workbooks under Veri > İçe aktar, `empty` starts with the
+welcome guide and `/onboarding`. Every setting can be changed later in the admin panel, and a redeploy never
+overwrites those changes.
 
 > [!TIP]
 > [docs/deploy/ONE-CLICK.md](docs/deploy/ONE-CLICK.md) is the full one-click guide: both seed profiles, every
@@ -409,6 +410,6 @@ To cite SmartSched, use [CITATION.cff](CITATION.cff) or GitHub's "Cite this repo
 
 <!-- AUTO:last-updated -->
 
-Generated blocks last synced on top of commit `34c059a` (committed 2026-12-30 21:16 UTC) by `python3 -I scripts/docs/sync_docs.py`.
+Generated blocks last synced on top of commit `0f0fed9` (committed 2026-12-30 21:38 UTC) by `python3 -I scripts/docs/sync_docs.py`.
 
 <!-- /AUTO:last-updated -->

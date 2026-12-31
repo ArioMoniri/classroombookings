@@ -99,8 +99,24 @@ Both branches carry the same code; `profile.env` decides what a one-click deploy
 
 | Branch | `SEED_PROFILE` | First deploy |
 |---|---|---|
-| `claude/gracious-cerf-w1598m` | `institution` | imports the owner's Bahar / Güz / Final workbooks and the room master (`smartsched/backend/tests/fixtures`, the files the e2e / record stacks use), the soft preference rules the planning / exam importers derive from their free-text columns, publishes each term's imported board where nothing is published yet (`publish-boards`), then the learning extraction |
+| `claude/gracious-cerf-w1598m` | `institution` | sets `bookings.approval_mode=all` and loads the room master. The timetable workbooks are **not** loaded (see below) |
 | `claude/smartsched-universal` | `empty` | nothing: the setup wizard + `/onboarding` |
+
+**The timetable workbooks.** They name staff, so they do not come from the repository: the copies in
+`smartsched/backend/tests/fixtures` are test data with invented names. On a new server do one of these:
+
+- sign in as administrator, upload your files under **Veri > İçe aktar** (`/import`), then publish the imported
+  board (**Yayınla**). This is the normal way;
+- or give the deploy a folder of your own, outside the repository:
+  `SEED_FILES_DIR=/srv/our-files ./deploy.sh --no-build`. It needs the seven files under the names
+  `seed.py` lists (six workbooks and `room_master.csv`). The deploy then also derives the soft preference rules
+  from the free-text columns, publishes each term's board where nothing is published yet (`publish-boards`) and runs
+  the learning extraction.
+
+Until then the deploy prints `waiting for your files [...]` and what to do. A step that waits is not recorded as done
+and does not fail the deploy. If somebody uploaded terms on the import page first, a folder given later does not
+import over them (`SEED_FORCE=1` overrides). A server that loaded the workbooks with an earlier version keeps its data
+and its marker; nothing changes for it.
 
 `deploy.sh` runs `seed/seed.py` after the stack is healthy (`up` and `--update`), in the backend image with
 the files mounted read-only. Each finished step is recorded in the settings row `deploy.seed_profile`, so later

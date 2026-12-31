@@ -203,7 +203,7 @@ async def test_archived_namesake_in_another_programme_is_a_tr_en_issue_not_a_raw
         name = person.full_name
     # another programme, one new course taught by a person written like the archived instructor (Turkish case
     # folding and a non-breaking space must not hide the match)
-    typed = name.replace("i", "İ").replace("ı", "I").upper().replace(" ", "\xa0", 1)  # "AHMET\xa0CAN TİMUÇİN"
+    typed = name.replace("i", "İ").replace("ı", "I").upper().replace(" ", "\xa0", 1)  # "AHMET\xa0KÖŞK ÇAMTAŞ"
     assert n.canon_person_name(typed) and n.canon_person_name(typed).canonical == person.canonical_name  # type: ignore[union-attr]
     other = {
         "program": {

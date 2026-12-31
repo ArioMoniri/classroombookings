@@ -52,7 +52,7 @@ def test_upgrade_keeps_users_matches_the_models_and_round_trips(tmp_path):
     con = sqlite3.connect(path)
     con.execute(
         "insert into users (id, email, full_name, role, is_active, created_at, auth_source, token_version) "
-        "values (7, 'sehriban.serbest@uni.edu.tr', 'Şehriban Serbest', 'TEACHER', 1, '2026-02-16 08:00:00', 'local', 0)"
+        "values (7, 'muserref.tekcali@uni.edu.tr', 'Müşerref Tekçalı', 'TEACHER', 1, '2026-02-16 08:00:00', 'local', 0)"
     )
     con.commit()
     con.close()
@@ -62,7 +62,7 @@ def test_upgrade_keeps_users_matches_the_models_and_round_trips(tmp_path):
     assert _sso_diff(path) == []
     con = sqlite3.connect(path)
     con.execute("pragma foreign_keys=on")
-    assert con.execute("select full_name from users where id = 7").fetchone() == ("Şehriban Serbest",)
+    assert con.execute("select full_name from users where id = 7").fetchone() == ("Müşerref Tekçalı",)
     ident = (
         "insert into user_identities (user_id, provider, issuer, tenant_id, subject, origin, created_at) "
         "values (?, 'entra', 'https://login.microsoftonline.com/t/v2.0', 't', ?, 'provision', '2026-10-15')"
@@ -96,7 +96,7 @@ def test_upgrade_keeps_users_matches_the_models_and_round_trips(tmp_path):
     con = sqlite3.connect(path)
     names = {r[0] for r in con.execute("select name from sqlite_master where type = 'table'")}
     assert not names & set(TABLES)
-    assert con.execute("select email from users where id = 7").fetchone() == ("sehriban.serbest@uni.edu.tr",)
+    assert con.execute("select email from users where id = 7").fetchone() == ("muserref.tekcali@uni.edu.tr",)
     con.close()
     _run(url, command.upgrade, IDP_REV)
     assert _sso_diff(path) == []

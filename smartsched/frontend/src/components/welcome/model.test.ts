@@ -100,7 +100,7 @@ describe("copy helpers", () => {
   it("first name skips titles and initials", () => {
     expect(firstNameOf(undefined, "Dr. A. Tekin")).toBe("Tekin");
     expect(firstNameOf(undefined, "Doç. Dr. Ayşe Tekin")).toBe("Ayşe");
-    expect(firstNameOf(makeState({ first_name: "Fatih" }), "x")).toBe("Fatih");
+    expect(firstNameOf(makeState({ first_name: "Behçet" }), "x")).toBe("Behçet");
   });
   it("excluded routes never call the API", () => {
     for (const p of ["/setup", "/login", "/welcome", "/reset-password", "/public/rooms/1"]) expect(isExcludedRoute(p, null)).toBe(true);

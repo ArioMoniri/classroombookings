@@ -113,7 +113,7 @@ async def test_export_zip_has_my_data_and_no_one_elses_address(env):  # noqa: F8
     assert others
     for u in others:
         assert u.email.lower() not in whole.lower(), u.email
-    assert "Mehmet" not in whole and "Fatih Bey" not in whole
+    assert "Mehmet" not in whole and "Behçet Bey" not in whole
     # other users cannot download it; after 7 days it is gone
     assert (await env.client.get(f"/api/v1/me/data-requests/{rid}/download", headers=mehmet)).status_code == 404
     async with dbmod.get_session_factory()() as s:

@@ -35,7 +35,9 @@ IST = ZoneInfo("Europe/Istanbul")
 
 async def _setup(env):  # type: ignore[no-untyped-def]  # noqa: F811
     c = env.client
-    _, gozde = await env.user("gozde.ayrancigil@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}])
+    _, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr", role="ADMIN", approves_for=[{"type": "tag", "tag": "tip"}]
+    )
     r = await c.post(
         "/api/v1/approval-rules",
         json={"name": "TIP derslikleri", "entity_type": "tag", "tag": "TIP"},
@@ -56,7 +58,7 @@ async def _setup(env):  # type: ignore[no-untyped-def]  # noqa: F811
         headers=ayse,
     )
     assert r.status_code in (200, 201, 202), r.text
-    return gozde, ayse, mb["id"]
+    return cantan, ayse, mb["id"]
 
 
 async def _vevents(env, headers):  # type: ignore[no-untyped-def]  # noqa: F811
@@ -69,26 +71,26 @@ async def _vevents(env, headers):  # type: ignore[no-untyped-def]  # noqa: F811
 
 async def test_one_submission_is_one_group_one_inbox_entry_one_decision_one_event(env):  # noqa: F811
     c = env.client
-    gozde, ayse, gid = await _setup(env)
+    cantan, ayse, gid = await _setup(env)
     mine = (await c.get("/api/v1/bookings/mine", params={"status": "ALL"}, headers=ayse)).json()
     assert len(mine) == 3 and {b["group_id"] for b in mine} == {gid}
     totals = (await c.get("/api/v1/bookings/dashboard", headers=ayse)).json()["totals"]
     # W3-SLOT (round-3 academician, orchestrator 2026-10-17): an open submission is shown apart, as one, not as a booking
     assert totals["pending"] == 1 and totals["all"] == 0 and totals["all_periods"] == 0
 
-    grouped = (await c.get("/api/v1/approvals/inbox", params={"grouped": 1}, headers=gozde)).json()
+    grouped = (await c.get("/api/v1/approvals/inbox", params={"grouped": 1}, headers=cantan)).json()
     (entry,) = grouped
     assert entry["group_id"] == gid and len(entry["requests"]) == 3
     assert (entry["start_period"], entry["end_period"]) == (3, 5) and entry["room_name"] == "A 201"
     assert entry["requester_name"] == "Ayşe Yılmaz"
     # the flat inbox is unchanged (three requests), each naming its group
-    flat = (await c.get("/api/v1/approvals/inbox", headers=gozde)).json()
+    flat = (await c.get("/api/v1/approvals/inbox", headers=cantan)).json()
     assert len(flat) == 3 and {x["group_id"] for x in flat} == {gid}
 
-    r = await c.post(f"/api/v1/approvals/groups/{gid}/decide", json={"decision": "approve"}, headers=gozde)
+    r = await c.post(f"/api/v1/approvals/groups/{gid}/decide", json={"decision": "approve"}, headers=cantan)
     assert r.status_code == 200, r.text
     assert [x["ok"] for x in r.json()["results"]] == [True, True, True]
-    assert (await c.get("/api/v1/approvals/inbox", headers=gozde)).json() == []
+    assert (await c.get("/api/v1/approvals/inbox", headers=cantan)).json() == []
 
     (ev,) = await _vevents(env, ayse)
     assert ev.decoded("DTSTART") == datetime(2026, 2, 18, 10, 10, tzinfo=IST)
@@ -98,14 +100,14 @@ async def test_one_submission_is_one_group_one_inbox_entry_one_decision_one_even
 
 async def test_per_period_decisions_stay_possible(env):  # noqa: F811
     c = env.client
-    gozde, ayse, gid = await _setup(env)
-    (entry,) = (await c.get("/api/v1/approvals/inbox", params={"grouped": 1}, headers=gozde)).json()
+    cantan, ayse, gid = await _setup(env)
+    (entry,) = (await c.get("/api/v1/approvals/inbox", params={"grouped": 1}, headers=cantan)).json()
     p5 = next(r for r in entry["requests"] if r["bookings"][0]["period_name"] == "P5")
     r = await c.post(
-        f"/api/v1/approvals/{p5['id']}/decide", json={"decision": "reject", "note": "P5 dolu"}, headers=gozde
+        f"/api/v1/approvals/{p5['id']}/decide", json={"decision": "reject", "note": "P5 dolu"}, headers=cantan
     )
     assert r.status_code == 200, r.text
-    r = await c.post(f"/api/v1/approvals/groups/{gid}/decide", json={"decision": "approve"}, headers=gozde)
+    r = await c.post(f"/api/v1/approvals/groups/{gid}/decide", json={"decision": "approve"}, headers=cantan)
     assert r.status_code == 200 and len(r.json()["results"]) == 2  # only the open ones
     booked = [e for e in await _vevents(env, ayse) if str(e["STATUS"]) == "CONFIRMED"]
     (block,) = booked  # P3 + P4 merged

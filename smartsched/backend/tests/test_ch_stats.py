@@ -3,7 +3,7 @@ these shapes in ``smartsched/frontend/src/lib/api/stats.ts``). All three routes 
 
 Real Bahar 2026 data (``tests/crbs_env``; clock Monday 16 Feb 2026 08:00, Bahar week 3). The term runs 2 Feb - 28 Jun
 2026 with 19 week rows: weeks 1-15 lectures, 16 "Yaz Dönemi", 17-18 "Final" (EXAM), 19 "BÜT 22 - 24 Haziran"
-(MAKEUP). A 101 and A 102 are free at P1 on the days booked here; PSY 262 (instructor Ezgi Soncu Büyükişcan) is on the
+(MAKEUP). A 101 and A 102 are free at P1 on the days booked here; PSY 262 (instructor Füsun Sevsun Cevizgezer) is on the
 published board on Mondays P7-P9.
 """
 
@@ -35,15 +35,15 @@ APPR = "/api/v1/approvals"
 
 
 async def _people(env):  # type: ignore[no-untyped-def]  # noqa: F811
-    _, gozde = await env.user(
-        "gozde.ayrancigil@uni.edu.tr",
+    _, cantan = await env.user(
+        "cantan.kuzudizen@uni.edu.tr",
         role="ADMIN",
-        firstname="Gözde",
-        lastname="Ayrancıgil",
+        firstname="Cantan",
+        lastname="Kuzudizen",
         approves_for=[{"type": "all"}],
     )
     aid, ayse = await env.user("ayse.yilmaz@uni.edu.tr", firstname="Ayşe", lastname="Yılmaz")
-    return gozde, aid, ayse
+    return cantan, aid, ayse
 
 
 async def _submitted_at(request_id: int, when_utc: datetime) -> None:
@@ -56,7 +56,7 @@ async def _submitted_at(request_id: int, when_utc: datetime) -> None:
 async def _weekly_activity(env):  # type: ignore[no-untyped-def]  # noqa: F811
     """Three live bookings, one cancelled; four requests: approved, rejected, pending, withdrawn."""
     c = env.client
-    gozde, _, ayse = await _people(env)
+    cantan, _, ayse = await _people(env)
     assert (await env.book(ayse, "A101", TODAY, "P1", notes="FZT 132 telafi")).status_code == 201  # week 3
     assert (await env.book(ayse, "A102", date(2026, 2, 19), "P1")).status_code == 201  # week 3
     assert (await env.book(ayse, "A102", date(2026, 2, 26), "P1")).status_code == 201  # week 4
@@ -72,12 +72,12 @@ async def _weekly_activity(env):  # type: ignore[no-untyped-def]  # noqa: F811
     mine = sorted((await c.get(f"{APPR}/mine", headers=ayse)).json(), key=lambda x: x["id"])
     ids = [m["id"] for m in mine]
     assert len(ids) == 4
-    r = await c.post(f"{APPR}/{ids[0]}/decide", json={"decision": "approve"}, headers=gozde)
+    r = await c.post(f"{APPR}/{ids[0]}/decide", json={"decision": "approve"}, headers=cantan)
     assert r.status_code == 200, r.text
     r = await c.post(
         f"{APPR}/{ids[1]}/decide",
         json={"decision": "reject", "reason_code": "policy", "reason": "Bölüm sınavı var"},
-        headers=gozde,
+        headers=cantan,
     )
     assert r.status_code == 200, r.text
     r = await c.post(f"{APPR}/{ids[3]}/withdraw", json={}, headers=ayse)
@@ -190,7 +190,7 @@ async def _events_at(*stamps: datetime) -> None:
             s.add(
                 AuditEvent(
                     ts=ts,
-                    actor_label="Gözde Ayrancıgil",
+                    actor_label="Cantan Kuzudizen",
                     action="booking.create",
                     entity_type="booking",
                     entity_id=str(900_000 + i),
@@ -279,9 +279,9 @@ async def _board_cells(env, instructor_id: int) -> dict[int, set[int]]:  # type:
 
 async def test_ch_11_my_load_is_the_published_board_of_my_own_instructor_record(env):  # noqa: F811
     p = await psy262(env)
-    uid, ezgi = await env.user("ezgi.soncu@uni.edu.tr", firstname="Ezgi", lastname="Soncu Büyükişcan")
+    uid, fusun = await env.user("fusun.sevsun@uni.edu.tr", firstname="Füsun", lastname="Sevsun Cevizgezer")
     await link_instructor(uid, p.instructor_id)
-    r = await env.client.get(LOAD, headers=ezgi)
+    r = await env.client.get(LOAD, headers=fusun)
     assert r.status_code == 200, r.text
     body = r.json()
     assert set(body) == {"linked", "instructor_id", "term_id", "run_id", "days", "total_periods"}
@@ -302,7 +302,7 @@ async def test_ch_11_my_load_is_the_published_board_of_my_own_instructor_record(
     }
     assert {d["day"]: d["minutes"] for d in body["days"]} == minutes
     assert body["total_periods"] == sum(d["periods"] for d in body["days"])
-    same = (await env.client.get(LOAD, params={"term_id": env.term_id}, headers=ezgi)).json()
+    same = (await env.client.get(LOAD, params={"term_id": env.term_id}, headers=fusun)).json()
     assert same == body
 
 
@@ -315,7 +315,7 @@ async def test_ch_11_a_user_never_sees_another_instructors_load(env):  # noqa: F
             .first()
         )
     assert other is not None
-    uid_e, ezgi = await env.user("ezgi.soncu@uni.edu.tr", firstname="Ezgi", lastname="Soncu Büyükişcan")
+    uid_e, fusun = await env.user("fusun.sevsun@uni.edu.tr", firstname="Füsun", lastname="Sevsun Cevizgezer")
     uid_o, okan = await env.user("okan.diger@uni.edu.tr", firstname="Okan", lastname="Işık")
     await link_instructor(uid_e, p.instructor_id)
     await link_instructor(uid_o, other)
@@ -346,13 +346,13 @@ async def test_ch_11_without_an_instructor_record_the_load_is_empty_and_unlinked
 
 async def test_ch_11_no_published_run_means_no_run_and_no_days(env):  # noqa: F811
     p = await psy262(env)
-    uid, ezgi = await env.user("ezgi.soncu@uni.edu.tr", firstname="Ezgi", lastname="Soncu Büyükişcan")
+    uid, fusun = await env.user("fusun.sevsun@uni.edu.tr", firstname="Füsun", lastname="Sevsun Cevizgezer")
     await link_instructor(uid, p.instructor_id)
     from app.models import ScheduleRun
 
     async with dbmod.get_session_factory()() as s:
         await s.execute(update(ScheduleRun).where(ScheduleRun.id == env.run_id).values(is_active=False))
         await s.commit()
-    body = (await env.client.get(LOAD, headers=ezgi)).json()
+    body = (await env.client.get(LOAD, headers=fusun)).json()
     assert body["linked"] is True and body["instructor_id"] == p.instructor_id
     assert body["run_id"] is None and body["days"] == [] and body["total_periods"] == 0

@@ -15,7 +15,7 @@ from tests.api_fixtures import client, login  # noqa: F401
 from tests.au_b_support import API, PASSWORD, audit_rows, bearer, make_user, outbox, password_step, set_policy
 from tests.webauthn_soft import SoftAuthenticator
 
-EMAIL = "gozde.ayrancigil@uni.edu.tr"
+EMAIL = "cantan.kuzudizen@uni.edu.tr"
 HOST = "plan.uni.edu.tr"
 ORIGIN = f"https://{HOST}"
 
@@ -25,7 +25,7 @@ async def setup(client):  # type: ignore[no-untyped-def]  # noqa: F811
     admin = await login(client)
     r = await client.put(f"{API}/calendar/admin/settings", json={"public_url": ORIGIN}, headers=admin)
     assert r.status_code == 200, r.text
-    uid, headers = await make_user(client, admin, EMAIL, firstname="Gözde", lastname="Ayrancıgil")
+    uid, headers = await make_user(client, admin, EMAIL, firstname="Cantan", lastname="Kuzudizen")
     return client, admin, uid, headers
 
 
@@ -195,7 +195,7 @@ async def test_another_persons_passkey_does_not_answer_my_challenge(setup) -> No
     c, admin, _uid, headers = setup
     mine = SoftAuthenticator(HOST, ORIGIN)
     await _register(c, headers, mine)
-    _bid, bheaders = await make_user(c, admin, "fatih.demir@uni.edu.tr")
+    _bid, bheaders = await make_user(c, admin, "behcet.orak@uni.edu.tr")
     theirs = SoftAuthenticator(HOST, ORIGIN)
     await _register(c, bheaders, theirs)
     step = await password_step(c, EMAIL)
@@ -295,7 +295,7 @@ async def test_someone_elses_passkey_id_is_not_found(setup) -> None:  # type: ig
     c, admin, _uid, headers = setup
     await _register(c, headers, SoftAuthenticator(HOST, ORIGIN))
     pid = (await c.get(f"{API}/auth/passkeys", headers=headers)).json()[0]["id"]
-    _bid, bheaders = await make_user(c, admin, "fatih.demir@uni.edu.tr")
+    _bid, bheaders = await make_user(c, admin, "behcet.orak@uni.edu.tr")
     r = await c.patch(f"{API}/auth/passkeys/{pid}", json={"name": "x"}, headers=bheaders)
     assert r.status_code == 404
 

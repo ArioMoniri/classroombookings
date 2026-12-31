@@ -180,7 +180,7 @@ def test_precomposed_body_keeps_the_plain_text_and_themes_lists_and_reasons() ->
         "booking_created",
         "en",
         subject="A booking was made for you",
-        body="Fatih Bey made 2 booking(s) for you:\n- A 101, Tuesday, 17 February 2026 P1 08:30-09:10\n- A 102, x\n",
+        body="Behçet Bey made 2 booking(s) for you:\n- A 101, Tuesday, 17 February 2026 P1 08:30-09:10\n- A 102, x\n",
     )
     assert items.html.count('data-block="item"') == 2
 
@@ -291,7 +291,7 @@ def test_composed_mode_never_shows_an_unfillable_shipped_part() -> None:
         "booking_created",
         "tr",
         subject="Sizin adınıza rezervasyon yapıldı",
-        body="Fatih Bey sizin adınıza 1 rezervasyon yaptı:\n- A 101",
+        body="Behçet Bey sizin adınıza 1 rezervasyon yaptı:\n- A 101",
     )
     assert not PLACEHOLDER.search(out.html + out.text) and "<h1" in out.html
     kv = render(

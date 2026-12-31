@@ -69,7 +69,7 @@ describe("helpers", () => {
   });
   it("masks the identifier for the account line (§5.1)", () => {
     expect(maskIdentifier("ayse.yilmaz@ornek.edu.tr")).toBe("ay•••@ornek.edu.tr");
-    expect(maskIdentifier("fatih")).toBe("fa•••");
+    expect(maskIdentifier("behcet")).toBe("be•••");
     expect(maskIdentifier("a@b.c")).toBe("a•••@b.c");
   });
   it("normalises a recovery code: case, spaces, hyphens, O→0, I/L→1 (§5.3)", () => {

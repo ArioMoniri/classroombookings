@@ -195,7 +195,7 @@ Not adopted and why: beUI *Availability Scheduler* (it is a weekday × time-rang
 
 1. Should the default zoom be **day** (Excel-like) or **week** (overview)? Spec assumes day; week is one key away.
 2. Exam weeks: does the grid show **exam capacity** in the room header automatically (data says A 101 58→30)? Spec assumes yes, from `terms.kind` / `weeks.type`.
-3. TIP release: who can toggle "released for others" on A 201–203 — only admin or also the medicine planner (Gözde Hanım)? Affects the lock/unlock affordance.
+3. TIP release: who can toggle "released for others" on A 201–203 — only admin or also the medicine planner? Affects the lock/unlock affordance.
 4. Move scope default: *all weeks* vs *this week only*. Spec defaults to all weeks for lecture terms and *this week only* for exam weeks.
 5. Do combined lectures (`HEM 334 / NRS 304`) move as one unit always? Spec: yes, with a warning if their enrolments differ.
 6. Saturday/Sunday: hide by default when a week has no weekend events? Spec: show muted tabs, hide columns in week zoom when empty.

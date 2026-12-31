@@ -151,13 +151,13 @@ def test_cal_02_fields_allow_list_and_co_instructors_switch() -> None:
         instructor_ids=(203, 204),
         fingerprint="x" * 64,
     )
-    names = {203: "Ezgi Soncu Büyükişcan", 204: "İsmail Işık"}
+    names = {203: "Füsun Sevsun Cevizgezer", 204: "İsmail Işık"}
     on = cc.EventContext(cc.Fields(), frozenset({203}), PANEL, names)
     assert o.summary() == "PSY 262 · Şube 1" and o.location == "A 308"
     assert cc.description(o, on) == f"Klinik Psikolojiye Giriş\nBölüm: Psikoloji\nSmartSched: {PANEL}/profile"
     co = cc.EventContext(cc.Fields(co_instructors=True), frozenset({203}), "", names)
     text = cc.description(o, co) or ""
-    assert "İsmail Işık" in text and "Ezgi" not in text
+    assert "İsmail Işık" in text and "Füsun" not in text
     bare = cc.EventContext(cc.Fields(course_title=False, department=False, link=False), frozenset(), PANEL, names)
     assert cc.description(o, bare) is None
     assert set(cc.Fields().as_dict()) == set(cc.FIELD_KEYS) and cc.Fields().as_dict()["co_instructors"] is False

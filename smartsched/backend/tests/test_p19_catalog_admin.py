@@ -231,9 +231,9 @@ async def test_duplicates_answer_409_naming_the_existing_row(client: AsyncClient
     r = await client.post(f"{API}/programs", json={"name": n.tr_upper(row.program)}, headers=h)
     assert r.status_code == 409 and r.json()["detail"]["existing"]["id"] == prog.json()["id"]
     person = await client.post(f"{API}/instructors", json={"full_name": row.instructors[0]}, headers=h)
-    assert person.status_code == 201 and person.json()["full_name"] == "Eda TAHİR TURANLI"
+    assert person.status_code == 201 and person.json()["full_name"] == "Nil GÜLTEN KOÇYAKA"
     assert person.json()["title"] == "Prof. Dr."
-    r = await client.post(f"{API}/instructors", json={"full_name": "Prof. Dr. Eda Tahir Turanlı"}, headers=h)
+    r = await client.post(f"{API}/instructors", json={"full_name": "Prof. Dr. Nil Gülten Koçyaka"}, headers=h)
     assert r.status_code == 409 and r.json()["detail"]["existing"]["id"] == person.json()["id"]
     # a placeholder is not a person: "not yet assigned" is a section without instructors
     r = await client.post(
@@ -273,7 +273,7 @@ async def test_viewers_and_users_without_planning_edit_get_403(client: AsyncClie
         ("POST", "/courses", {"code": "MBG 534"}),
         ("PUT", f"/courses/{course['id']}", {"name": "Epigenetik"}),
         ("DELETE", f"/courses/{course['id']}", None),
-        ("POST", "/instructors", {"full_name": "Prof.Dr. Eda TAHİR TURANLI"}),
+        ("POST", "/instructors", {"full_name": "Prof.Dr. Nil GÜLTEN KOÇYAKA"}),
         ("POST", "/sections", {"term_id": term_id, "course_id": course["id"]}),
         ("PUT", f"/sections/{sid}", {"enrolment": 30}),
         ("DELETE", f"/sections/{sid}", None),

@@ -1,7 +1,7 @@
 """Personas for the helper tests on the real Bahar 2026 data (``tests/crbs_env``; clock Monday 16 Feb 2026 08:00).
 
 * ``teacher``  - Ayşe Yılmaz, built-in TEACHER role (room.view, book_single.create);
-* ``approver`` - Gözde Ayrancıgil, a custom "Onaylayıcı" role (room.view, book_single.create, approvals.decide),
+* ``approver`` - Cantan Kuzudizen, a custom "Onaylayıcı" role (room.view, book_single.create, approvals.decide),
   designated approver for every room;
 * ``planner``  - the seeded planner account (PLANNER);
 * ``admin``    - the seeded administrator.
@@ -42,17 +42,17 @@ async def personas(env) -> dict[str, Persona]:  # type: ignore[no-untyped-def]
     r = await env.client.post(
         "/api/v1/users",
         json={
-            "email": "gozde.ayrancigil@uni.edu.tr",
+            "email": "cantan.kuzudizen@uni.edu.tr",
             "role_id": r.json()["id"],
             "password": "parola-1234",
-            "firstname": "Gözde",
-            "lastname": "Ayrancıgil",
+            "firstname": "Cantan",
+            "lastname": "Kuzudizen",
             "approves_for": [{"type": "all"}],
         },
         headers=env.admin,
     )
     assert r.status_code == 201, r.text
-    approver = await login(env.client, "gozde.ayrancigil@uni.edu.tr", "parola-1234")
+    approver = await login(env.client, "cantan.kuzudizen@uni.edu.tr", "parola-1234")
     for name, h in (("teacher", teacher), ("approver", approver), ("planner", env.planner), ("admin", env.admin)):
         uid, perms = await _me(env, h)
         out[name] = Persona(name, uid, h, perms)

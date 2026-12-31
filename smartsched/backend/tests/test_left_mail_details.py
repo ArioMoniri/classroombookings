@@ -68,7 +68,7 @@ async def test_approval_mails_carry_the_card_and_the_export_covers_it(env, monke
     c = env.client
     assert (await c.put("/api/v1/org/settings", json={"approval_mode": "all"}, headers=env.admin)).status_code == 200
     gid, _ = await env.user(
-        "onayci@uni.edu.tr", role="ADMIN", firstname="Gözde", lastname="Ayrancıgil", approves_for=[{"type": "all"}]
+        "onayci@uni.edu.tr", role="ADMIN", firstname="Cantan", lastname="Kuzudizen", approves_for=[{"type": "all"}]
     )
     aid, ayse = await env.user("talep@uni.edu.tr", firstname="Ayşe", lastname="Yılmaz")
     assert (await env.book(ayse, "A102", THU, "P1")).status_code == 202
@@ -94,7 +94,7 @@ async def test_approval_mails_carry_the_card_and_the_export_covers_it(env, monke
     (asked,) = [m for m in theirs["emails"] if m["kind"] == "approval_requested"]
     assert asked["details"]["room"] == "A 102" and "Yılmaz" not in str(asked)
     (mail,) = [m for m in out["emails"] if m["kind"] == "approval_submitted"]
-    assert mail["details"]["room"] == "A 102" and all("Gözde" not in str(m) for m in out["emails"])
+    assert mail["details"]["room"] == "A 102" and all("Cantan" not in str(m) for m in out["emails"])
 
 
 def test_migration_round_trip(tmp_path) -> None:

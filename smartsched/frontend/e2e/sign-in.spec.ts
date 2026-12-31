@@ -340,10 +340,10 @@ test.describe("invite and welcome", () => {
     expect((await page.locator("a, button").allInnerTexts()).filter((x) => SIGNUP.test(x))).toEqual([]);
     await page.reload();
     await page.waitForURL((u) => u.pathname !== "/welcome");
-    const invited = mintTicket(process.env.E2E_ADMIN_EMAIL ?? "admin@smartsched.local", "invited", "Fatih Demir");
+    const invited = mintTicket(process.env.E2E_ADMIN_EMAIL ?? "admin@smartsched.local", "invited", "Behçet Orak");
     await page.goto(invited!);
     await page.waitForURL(/\/welcome\?invited=1$/);
-    await expect(page.getByTestId("welcome-invited")).toContainText("Fatih Demir");
+    await expect(page.getByTestId("welcome-invited")).toContainText("Behçet Orak");
     await page.getByTestId("welcome-continue").click();
     await page.waitForURL((u) => u.pathname === "/dashboard" || u.pathname === "/bookings");
   });

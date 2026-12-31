@@ -44,9 +44,9 @@ async def test_hb_09_notes_consent_limits_and_switches(env) -> None:  # noqa: F8
     assert r.status_code == 201, r.text
     note = r.json()
     assert note["text"] == "Tercih edilen bina: B blok" and note["source"] == "user_button"
-    # another person's name is refused (the approver is Gözde Ayrancıgil); one's own preferences are fine
+    # another person's name is refused (the approver is Cantan Kuzudizen); one's own preferences are fine
     r = await post(
-        f"{H}/notes", json={"text": "gozde ayrancigil ile toplantı", "source": "user_button"}, headers=t.headers
+        f"{H}/notes", json={"text": "cantan kuzudizen ile toplantı", "source": "user_button"}, headers=t.headers
     )
     assert r.status_code == 422 and r.json()["detail"]["code"] == "names_a_person", r.text
     # ≤ 200 characters, ≤ 20 notes
